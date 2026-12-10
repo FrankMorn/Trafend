@@ -10,7 +10,7 @@
 // TrafendSetCallbacks. Process information crosses as JSON, which keeps the
 // ABI to a handful of functions.
 //
-// UNVERIFIED: not built yet (needs macOS). M0 V1, V2, V7.
+// Built and run on macOS 15+ (see macos/README.md for what was verified).
 package main
 
 /*
@@ -35,15 +35,20 @@ static int trafend_peer_token(int fd, audit_token_t *tok) {
 import "C"
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"net/netip"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"trafend.local/core/internal/platform"
@@ -77,7 +82,10 @@ func (b *bridgeInterceptor) Resume(id uint64, d platform.Decision) {
 	mu.Unlock()
 	C.trafend_call_verdict(f, C.uint64_t(id), C.int(d))
 }
-func (b *bridgeInterceptor) Update(id uint64, d platform.Decision) { b.Resume(id, d) }
+
+// Update is never called while CanRetroDrop is false. It must not reach
+// Swift's resume: a flow that was not paused cannot be resumed.
+func (b *bridgeInterceptor) Update(uint64, platform.Decision) {}
 
 // TrafendSetCallbacks registers Swift's callbacks: verdict resumes a paused
 // flow; verify checks an API client's code signature by audit token.
@@ -99,7 +107,11 @@ func TrafendStart(dataDir, socketPath *C.char) C.int {
 	if eng != nil {
 		return 0
 	}
-	e, err := engine.New(engine.Options{DataDir: C.GoString(dataDir), Interceptor: icpt})
+	dir := C.GoString(dataDir)
+	logger := openLog(dir)
+	slog.SetDefault(logger)
+	e, err := engine.New(engine.Options{DataDir: dir, Interceptor: icpt, Logger: logger,
+		LearnFirstRun: 15 * time.Minute, SelfCheckByClients: true})
 	if err != nil {
 		slog.Error("trafend init", "err", err)
 		return 1
@@ -117,6 +129,7 @@ func TrafendStart(dataDir, socketPath *C.char) C.int {
 		return 3
 	}
 	os.Chmod(path, 0o666) // access is decided by the code signature check
+	slog.Info("trafend core started", "pid", os.Getpid(), "data", dir, "api", path)
 	closeAPI = e.ServeListener(context.Background(), ln, verifyPeer)
 	eng = e
 	return 0
@@ -216,18 +229,22 @@ func TrafendFlowClosed(id C.uint64_t) {
 //
 //export TrafendDNSQuery
 func TrafendDNSQuery(query *C.uchar, n C.int, procJSON *C.char, out *C.uchar, outCap C.int) C.int {
-	if icpt.h == nil {
-		return 0
-	}
 	raw := C.GoBytes(unsafe.Pointer(query), n)
-	var proc *platform.Process
-	if procJSON != nil {
-		var p platform.Process
-		if json.Unmarshal([]byte(C.GoString(procJSON)), &p) == nil {
-			proc = &p
+	var ans []byte
+	if icpt.h == nil {
+		// The core is not running: answer anyway, or the whole Mac loses
+		// DNS (fail open, design §5.2).
+		ans = forward(raw)
+	} else {
+		var proc *platform.Process
+		if procJSON != nil {
+			var p platform.Process
+			if json.Unmarshal([]byte(C.GoString(procJSON)), &p) == nil {
+				proc = &p
+			}
 		}
+		ans = icpt.h.DNSQuery(raw, proc)
 	}
-	ans := icpt.h.DNSQuery(raw, proc)
 	if len(ans) == 0 {
 		return 0
 	}
@@ -236,4 +253,76 @@ func TrafendDNSQuery(query *C.uchar, n C.int, procJSON *C.char, out *C.uchar, ou
 	}
 	copy(unsafe.Slice((*byte)(unsafe.Pointer(out)), int(outCap)), ans)
 	return C.int(len(ans))
+}
+
+// forward sends a query to the network's own DNS servers, unfiltered. The
+// DNS proxy does not see the extension's own lookups, so this cannot loop.
+func forward(q []byte) []byte {
+	for _, s := range systemServers() {
+		c, err := net.DialTimeout("udp", net.JoinHostPort(s, "53"), 2*time.Second)
+		if err != nil {
+			continue
+		}
+		c.SetDeadline(time.Now().Add(3 * time.Second))
+		buf := make([]byte, 65535)
+		_, err = c.Write(q)
+		var n int
+		if err == nil {
+			n, err = c.Read(buf)
+		}
+		c.Close()
+		if err == nil && n > 0 {
+			return buf[:n]
+		}
+	}
+	return nil
+}
+
+// systemServers reads the primary resolvers from /etc/resolv.conf, which
+// macOS keeps in step with the network settings.
+func systemServers() []string {
+	f, err := os.Open("/etc/resolv.conf")
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	var out []string
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(sc.Text()), "nameserver"); ok {
+			if a, err := netip.ParseAddr(strings.TrimSpace(v)); err == nil && !a.IsLoopback() {
+				out = append(out, a.String())
+			}
+		}
+	}
+	return out
+}
+
+// openLog writes the core's log to core.log in the data directory (a system
+// extension has no terminal). The previous run's log is kept as core.log.1.
+func openLog(dir string) *slog.Logger {
+	path := filepath.Join(dir, "core.log")
+	os.Rename(path, path+".1")
+	var w io.Writer = os.Stderr
+	if f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
+		w = &capped{f: f, left: 20 << 20}
+	}
+	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: slog.LevelInfo}))
+}
+
+// capped stops writing after a limit, so a chatty failure cannot fill the disk.
+type capped struct {
+	mu   sync.Mutex
+	f    *os.File
+	left int
+}
+
+func (c *capped) Write(p []byte) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.left <= 0 {
+		return len(p), nil
+	}
+	c.left -= len(p)
+	return c.f.Write(p)
 }

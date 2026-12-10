@@ -24,6 +24,7 @@ import (
 	"trafend.local/core/internal/dns"
 	"trafend.local/core/internal/features"
 	"trafend.local/core/internal/geo"
+	"trafend.local/core/internal/known"
 	"trafend.local/core/internal/lists"
 	"trafend.local/core/internal/netenv"
 	"trafend.local/core/internal/netlog"
@@ -54,6 +55,11 @@ type Options struct {
 	// their own for this long instead of being asked about (the burst of
 	// apps already installed). 0: never.
 	LearnFirstRun time.Duration
+	// SelfCheckByClients: the self-check name is looked up by the apps
+	// subscribed to apitypes.TSelfCheck, not by the core (macOS: the system
+	// extension's own lookups never pass its DNS proxy). With no app
+	// connected the check is not run.
+	SelfCheckByClients bool
 	// OnFailOpen is called if the interceptor's watchdog switched
 	// interception off because the core stopped answering (the service
 	// exits so Windows restarts it).
@@ -350,6 +356,9 @@ func (e *Engine) startDNS(context.Context) error {
 	r.MaxTTL = func() uint32 { return uint32(max(1, e.cfg.Int(config.DNSTTL))) }
 	r.Rebind = func() bool { return e.cfg.Bool(config.DNSRebind, nil) }
 	r.OnSelfCheck = e.checker.Seen
+	if e.opts.SelfCheckByClients {
+		e.checker.Lookup = func(_ context.Context, name string) { e.bus.Publish(apitypes.TSelfCheck, "probe", name) }
+	}
 	e.resolver = r
 	e.restoreDNSCounts()
 	e.tasks.Every("dns.counts", time.Minute, func(context.Context) { e.saveDNSCounts() })
@@ -647,6 +656,11 @@ func (e *Engine) checkPortal(ctx context.Context) {
 
 // RunSelfCheck checks that DNS passes through Trafend.
 func (e *Engine) RunSelfCheck(ctx context.Context) string {
+	if e.opts.SelfCheckByClients && !e.bus.HasSubscribers(apitypes.TSelfCheck) {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		return e.selfCheck // nobody to ask: keep the last result
+	}
 	res := "failed"
 	if e.checker.Run(ctx, dns.SelfCheckZone) {
 		res = "ok"
@@ -779,6 +793,9 @@ func (e *Engine) learnable(p *platform.Process) bool {
 	born, ok := fileBorn(p.Path)
 	if !ok || !born.Before(started) {
 		return false
+	}
+	if _, dev := known.Toolchain(p.Path); dev && e.cfg.Bool(config.DevMode, nil) {
+		return true // a developer's toolchains (uv's Python in ~/.local, nvm's node)
 	}
 	return p.TeamID != "" || adminInstalled(p.Path)
 }

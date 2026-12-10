@@ -480,6 +480,10 @@ const (
 	TStatsLive = "stats.live"
 	TPrivacy   = "privacy" // a privacy check finished
 	TLog       = "log"     // new log records (batched)
+	// TSelfCheck: the core asks the app to look up a name (event "probe",
+	// data the name), where the core cannot (macOS: its own lookups skip
+	// the DNS proxy). Answering is the app's part of the self-check.
+	TSelfCheck = "selfcheck"
 )
 
 // SetSetting is the params of settings.set.

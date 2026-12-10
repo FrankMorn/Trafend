@@ -73,6 +73,28 @@ func TestLearningAllowsNewApps(t *testing.T) {
 	if d := e.Handler().NewFlow(platform.Flow{ID: 3, Protocol: "tcp", Remote: netip.MustParseAddrPort("93.184.216.34:443"), Proc: unsigned}); d == platform.Allow {
 		t.Fatal("unsigned program in a user folder learned")
 	}
+	// an unsigned toolchain in the user's folders (uv's Python): asked,
+	// unless developer mode is on. Not under a temporary folder, where a
+	// toolchain is not trusted.
+	tools, err := os.MkdirTemp(".", "learn-tools-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(tools) })
+	tools, _ = filepath.Abs(tools)
+	py := filepath.Join(tools, "python3.14")
+	os.WriteFile(py, []byte("#!"), 0o755)
+	old := time.Now().Add(-time.Hour)
+	os.Chtimes(py, old, old)
+	python := &platform.Process{PID: 81, Path: py}
+	if d := e.Handler().NewFlow(platform.Flow{ID: 5, Protocol: "tcp", Remote: netip.MustParseAddrPort("93.184.216.34:443"), Proc: python}); d == platform.Allow {
+		t.Fatal("toolchain learned without developer mode")
+	}
+	e.cfg.Set("dev.mode", true)
+	if d := e.Handler().NewFlow(platform.Flow{ID: 6, Protocol: "tcp", Remote: netip.MustParseAddrPort("93.184.216.34:443"), Proc: python}); d != platform.Allow {
+		t.Fatalf("toolchain not learned in developer mode: %v", d)
+	}
+	e.cfg.Set("dev.mode", false)
 	// arrived during learning, even signed: asked
 	e.apps.SetKV("learnStarted", time.Now().Add(-time.Hour).Format(time.RFC3339))
 	fresh := &platform.Process{PID: 80, Path: mk("fresh.exe", 0), TeamID: "Someone"}

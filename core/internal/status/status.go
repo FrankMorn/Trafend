@@ -137,6 +137,10 @@ type SelfChecker struct {
 	// Via, when set, sends the query to this address (development mode);
 	// otherwise the system resolver is used.
 	Via string
+	// Lookup, when set, makes the query instead (macOS: the core runs in
+	// the system extension, whose own lookups never pass its DNS proxy, so
+	// another process has to ask).
+	Lookup func(ctx context.Context, name string)
 }
 
 // Seen is called by the resolver for every self-check name.
@@ -173,6 +177,10 @@ func (c *SelfChecker) Run(ctx context.Context, zone string) bool {
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	go func() {
+		if c.Lookup != nil {
+			c.Lookup(ctx, name)
+			return
+		}
 		if c.Via != "" {
 			m := new(mdns.Msg)
 			m.SetQuestion(name, mdns.TypeTXT)
