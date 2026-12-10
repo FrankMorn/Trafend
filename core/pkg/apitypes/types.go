@@ -1,0 +1,505 @@
+// Package apitypes holds the data types shared by the Trafend core and its
+// clients (the app, command-line tools). Everything here is plain data and is
+// sent as JSON over the local API (design §6).
+package apitypes
+
+import (
+	"encoding/json"
+	"time"
+)
+
+// Verdict is the outcome of the decision pipeline (design §4.6).
+type Verdict string
+
+const (
+	Allow Verdict = "allow"
+	Block Verdict = "block"
+	Ask   Verdict = "ask"
+)
+
+// AppState is the user's "may connect" decision for an app.
+type AppState string
+
+const (
+	Undecided AppState = "undecided"
+	Allowed   AppState = "allow"
+	Denied    AppState = "deny"
+)
+
+// Decider IDs, used in Reason.Decider and as log filter keys.
+const (
+	DeciderInternal   = "internal"
+	DeciderKill       = "killswitch"
+	DeciderAppOff     = "app-off"
+	DeciderRules      = "rules"
+	DeciderBypass     = "bypass"
+	DeciderScope      = "scope"   // inbound / LAN / internet / direct-IP restrictions
+	DeciderLearned    = "learned" // allowed on its own in the first-run learning period
+	DeciderVPN        = "vpn"     // a VPN or proxy client, allowed on its own
+	DeciderDev        = "dev"     // developer mode: a toolchain reaching a package registry
+	DeciderList       = "list"
+	DeciderUpstream   = "upstream"
+	DeciderRebind     = "rebind"
+	DeciderUnknown    = "unknown-process"
+	DeciderPrompt     = "prompt"
+	DeciderPromptMiss = "prompt-timeout"
+	DeciderDefault    = "default"
+	DeciderPaused     = "paused"
+)
+
+// List categories (design §4.5).
+const (
+	ListMalware = "malware"
+	ListAds     = "ads"
+	ListAdult   = "adult"
+)
+
+// Reason explains a verdict in plain words.
+type Reason struct {
+	Decider string `json:"decider"`
+	Text    string `json:"text"`
+	List    string `json:"list,omitempty"`   // list category that matched
+	Domain  string `json:"domain,omitempty"` // the (parent / CNAME) domain that matched
+}
+
+// App is an application's profile.
+type App struct {
+	ID        string            `json:"id"`
+	Name      string            `json:"name"`
+	Vendor    string            `json:"vendor,omitempty"`
+	Path      string            `json:"path,omitempty"`
+	SigningID string            `json:"signingId,omitempty"`
+	TeamID    string            `json:"teamId,omitempty"`
+	State     AppState          `json:"state"`
+	System    bool              `json:"system,omitempty"` // system component or system service
+	Kind      string            `json:"kind,omitempty"`   // "vpn": a VPN or proxy client; "dev": a developer toolchain
+	FirstSeen time.Time         `json:"firstSeen"`
+	Revision  int               `json:"revision"`
+	Overrides map[string]any    `json:"overrides,omitempty"`
+	Meta      map[string]string `json:"meta,omitempty"`
+	// Learned: allowed on its own while Trafend was learning (first run).
+	Learned bool `json:"learned,omitempty"`
+	// BlockedSites are domains this app may not reach (with their
+	// subdomains), e.g. one site in a browser that is otherwise allowed.
+	BlockedSites []string `json:"blockedSites,omitempty"`
+}
+
+// AppStats is an app with today's numbers.
+type AppStats struct {
+	App
+	BytesIn  int64     `json:"bytesIn"`
+	BytesOut int64     `json:"bytesOut"`
+	Conns    int       `json:"conns"`
+	Blocked  int       `json:"blocked"`
+	LastSeen time.Time `json:"lastSeen,omitzero"`
+	Pending  bool      `json:"pending,omitempty"` // has an unanswered prompt
+}
+
+// Bytes is the total traffic.
+func (a AppStats) Bytes() int64 { return a.BytesIn + a.BytesOut }
+
+// Connection is one record of the log: a connection or a DNS query.
+type Connection struct {
+	ID         int64     `json:"id"`
+	Kind       string    `json:"kind"` // "flow" or "dns"
+	AppID      string    `json:"appId"`
+	AppName    string    `json:"appName"`
+	Domain     string    `json:"domain,omitempty"`
+	RemoteIP   string    `json:"remoteIp,omitempty"`
+	RemotePort int       `json:"remotePort,omitempty"`
+	Protocol   string    `json:"protocol,omitempty"`
+	Direction  string    `json:"direction,omitempty"` // "out" or "in"
+	Verdict    Verdict   `json:"verdict"`
+	Reason     Reason    `json:"reason"`
+	Start      time.Time `json:"start"`
+	End        time.Time `json:"end,omitzero"`
+	BytesIn    int64     `json:"bytesIn,omitempty"`
+	BytesOut   int64     `json:"bytesOut,omitempty"`
+}
+
+// Prompt asks the user whether an app may connect (design §4.8).
+type Prompt struct {
+	ID      string    `json:"id"`
+	AppID   string    `json:"appId"`
+	AppName string    `json:"appName"`
+	AppPath string    `json:"appPath,omitempty"` // the executable, to show where it lives
+	Domain  string    `json:"domain,omitempty"`
+	Created time.Time `json:"created"`
+	Expires time.Time `json:"expires"`
+	Waiting int       `json:"waiting"` // connections held for it
+	Expired bool      `json:"expired"` // timed out; still answerable
+}
+
+// Prompt decisions.
+const (
+	DecideAllow    = "allow"
+	DecideDeny     = "deny"
+	DecideOnce     = "once"      // allow this time, not remembered
+	DecideDenyOnce = "deny-once" // deny this time, not remembered
+)
+
+// Level is a traffic-light status.
+type Level string
+
+const (
+	Green  Level = "green"
+	Yellow Level = "yellow"
+	Red    Level = "red"
+)
+
+// ModuleStatus is a module's own health.
+type ModuleStatus struct {
+	Name  string `json:"name"`
+	Level Level  `json:"level"`
+	Text  string `json:"text,omitempty"`
+}
+
+// Status is the overall state (design §4.10).
+type Status struct {
+	Level       Level          `json:"level"`
+	Text        string         `json:"text"`
+	Protecting  bool           `json:"protecting"`
+	Paused      bool           `json:"paused"`
+	PausedUntil time.Time      `json:"pausedUntil,omitzero"` // zero with Paused: until resumed
+	Captive     bool           `json:"captive"`
+	SelfCheck   string         `json:"selfCheck"` // "ok", "failed", "pending"
+	ListsReady  bool           `json:"listsReady"`
+	Upstream    string         `json:"upstream,omitempty"` // resolver in use
+	Platform    string         `json:"platform"`
+	Modules     []ModuleStatus `json:"modules"`
+	Pending     int            `json:"pending"` // unanswered prompts
+	// LearningUntil: new apps are allowed on their own until then (first
+	// run), zero when not learning.
+	LearningUntil time.Time `json:"learningUntil,omitzero"`
+	// Stopped: interception is switched off entirely (game mode), not just
+	// paused; StoppedUntil is zero until resumed by hand.
+	Stopped      bool      `json:"stopped,omitempty"`
+	StoppedUntil time.Time `json:"stoppedUntil,omitzero"`
+	// DNSFallback: the encrypted resolvers are unreachable and the
+	// network's own DNS answers for now (hotel Wi-Fi before login).
+	DNSFallback bool `json:"dnsFallback,omitempty"`
+}
+
+// ReasonCount is a count of blocks for one reason.
+type ReasonCount struct {
+	Key   string `json:"key"` // list category or decider ID
+	Text  string `json:"text"`
+	Count int    `json:"count"`
+}
+
+// Summary feeds the home page.
+type Summary struct {
+	Day              time.Time     `json:"day"`
+	ConnsToday       int           `json:"connsToday"`
+	BlockedToday     int           `json:"blockedToday"`
+	BlockedYesterday int           `json:"blockedYesterday"`
+	BytesToday       int64         `json:"bytesToday"`
+	TopApps          []AppStats    `json:"topApps"`    // by traffic
+	TopBlocked       []AppStats    `json:"topBlocked"` // by blocks
+	RecentBlocked    []Connection  `json:"recentBlocked"`
+	Reasons          []ReasonCount `json:"reasons"`
+	DeniedApps       int           `json:"deniedApps"`
+	TotalApps        int           `json:"totalApps"`
+	Hourly           []HourStat    `json:"hourly"` // 24 hours of today
+	DNS              DNSSummary    `json:"dns"`
+}
+
+// FlowMap is who talks to whom through Trafend, for the home page's
+// flow picture: apps on the left, destinations (grouped by company) on
+// the right. Live covers connections open now or ended in the last
+// minute; otherwise today.
+type FlowMap struct {
+	Live      bool          `json:"live"`
+	Apps      []FlowNode    `json:"apps"`  // biggest first; the rest merged into one "others" node
+	Dests     []FlowNode    `json:"dests"` // the same
+	Links     []FlowLink    `json:"links"` // allowed traffic, app → destination
+	Bytes     int64         `json:"bytes"`
+	Conns     int           `json:"conns"`
+	Blocked   int           `json:"blocked"`
+	BlockedBy []ReasonCount `json:"blockedBy"` // blocks by reason (list category or decider)
+	// Hours is today hour by hour, on the same nodes (asked with replay).
+	Hours []FlowHour `json:"hours,omitempty"`
+	Geo   string     `json:"geo,omitempty"` // the country data's attribution, when countries are known
+}
+
+// FlowNode is an app or a destination in a FlowMap.
+type FlowNode struct {
+	Key         string   `json:"key"` // app ID, or destination key; "*" is the merged rest
+	Name        string   `json:"name"`
+	App         *App     `json:"app,omitempty"`     // app nodes: the profile, for the icon
+	Domains     []string `json:"domains,omitempty"` // destination nodes: a few of its addresses
+	Others      int      `json:"others,omitempty"`  // the merged node: how many it stands for
+	Bytes       int64    `json:"bytes"`
+	BytesIn     int64    `json:"bytesIn"`  // downloaded
+	BytesOut    int64    `json:"bytesOut"` // uploaded
+	Conns       int      `json:"conns"`
+	Blocked     int      `json:"blocked"`
+	Plain       int      `json:"plain,omitempty"`       // connections without encryption (plain HTTP)
+	New         bool     `json:"new,omitempty"`         // destination: an app goes there for the first time today
+	Country     string   `json:"country,omitempty"`     // destination: where most of its connections go
+	CountryCode string   `json:"countryCode,omitempty"` // and its ISO code (for the flag)
+}
+
+// FlowLink is allowed traffic from an app to a destination.
+type FlowLink struct {
+	App      string `json:"app"`
+	Dest     string `json:"dest"`
+	Bytes    int64  `json:"bytes"`
+	BytesIn  int64  `json:"bytesIn"`
+	BytesOut int64  `json:"bytesOut"`
+	Conns    int    `json:"conns"`
+	Plain    int    `json:"plain,omitempty"`
+	New      bool   `json:"new,omitempty"` // the app never went there before today
+}
+
+// FlowHour is one hour of a FlowMap, for replaying the day.
+type FlowHour struct {
+	Links   []FlowLink     `json:"links"`
+	Blocked map[string]int `json:"blocked,omitempty"` // by app node key
+}
+
+// PrivacyReport is the privacy check: software or settings that let
+// someone watch what you do on this computer.
+type PrivacyReport struct {
+	At       time.Time        `json:"at"`      // when the last check finished; zero: never
+	Running  bool             `json:"running"` // a check is under way
+	Findings []PrivacyFinding `json:"findings"`
+	Checks   []PrivacyCheck   `json:"checks"` // what was looked at
+}
+
+// PrivacyFinding is one thing worth knowing.
+type PrivacyFinding struct {
+	ID       string   `json:"id"`
+	Group    string   `json:"group"` // monitor, behavior, https, remote
+	Level    string   `json:"level"` // alert, warn, info
+	Title    string   `json:"title"`
+	Kind     string   `json:"kind,omitempty"` // what sort of software: 员工监控, 终端管控…
+	Sees     string   `json:"sees,omitempty"` // what it can see
+	Evidence []string `json:"evidence,omitempty"`
+	Advice   string   `json:"advice,omitempty"`
+	AppID    string   `json:"appId,omitempty"` // when Trafend knows it as an app
+	Path     string   `json:"path,omitempty"`
+	Running  bool     `json:"running,omitempty"`
+	Acked    bool     `json:"acked,omitempty"` // the user said it is fine
+}
+
+// PrivacyCheck says one check ran and what it covered.
+type PrivacyCheck struct {
+	Group string `json:"group"`
+	Text  string `json:"text"`
+}
+
+// DNSSummary is safe DNS at a glance: who answers, whether it is
+// encrypted, and today's numbers.
+type DNSSummary struct {
+	Provider  string `json:"provider"`  // name shown, e.g. Cloudflare
+	Encrypted bool   `json:"encrypted"` // queries leave the computer encrypted
+	Fallback  bool   `json:"fallback"`  // encrypted resolvers unreachable: the network's DNS answers for now
+	Healthy   bool   `json:"healthy"`   // the provider answers
+	SelfCheck string `json:"selfCheck"` // ok, failed, pending: queries really pass through Trafend
+	Queries   int    `json:"queries"`   // lookups answered today
+	Blocked   int    `json:"blocked"`   // of them, blocked (ads, malware, …)
+}
+
+// HourStat is one hour of statistics.
+type HourStat struct {
+	Hour     time.Time `json:"hour"`
+	Conns    int       `json:"conns"`
+	Blocked  int       `json:"blocked"`
+	BytesIn  int64     `json:"bytesIn"`
+	BytesOut int64     `json:"bytesOut"`
+}
+
+// DomainStat is how often an app reached one domain.
+type DomainStat struct {
+	Domain  string    `json:"domain"`
+	Count   int       `json:"count"`
+	Blocked int       `json:"blocked"`
+	Last    time.Time `json:"last"`
+}
+
+// AppDetail is the app page.
+type AppDetail struct {
+	AppStats
+	WeekBytes int64        `json:"weekBytes"`
+	Domains   []DomainStat `json:"domains"`
+	Recent    []Connection `json:"recent"`
+	Hourly    []HourStat   `json:"hourly"`
+}
+
+// LogQuery filters the log (design §4.9).
+type LogQuery struct {
+	Filter string `json:"filter,omitempty"` // "", "all", "blocked", "allowed"
+	AppID  string `json:"appId,omitempty"`
+	Domain string `json:"domain,omitempty"`
+	Reason string `json:"reason,omitempty"` // list category or decider ID
+	Range  string `json:"range,omitempty"`  // "today" (default) or "7d"
+	Hour   *int   `json:"hour,omitempty"`   // hour of today, 0–23
+	Search string `json:"search,omitempty"`
+	Oldest bool   `json:"oldest,omitempty"` // oldest first
+	Cursor string `json:"cursor,omitempty"`
+	Limit  int    `json:"limit,omitempty"` // default 50
+}
+
+// LogPage is one page of the log.
+type LogPage struct {
+	Items []Connection `json:"items"`
+	Next  string       `json:"next,omitempty"`
+	Total int          `json:"total"`
+	Stats *LogStats    `json:"stats,omitempty"` // first page only: what the filter matches, summed up
+}
+
+// LogStats sums up the records a log query matches.
+type LogStats struct {
+	Blocked  int        `json:"blocked"`
+	Allowed  int        `json:"allowed"`
+	Bytes    int64      `json:"bytes"`
+	Apps     int        `json:"apps"`    // distinct apps
+	Reasons  []LogCount `json:"reasons"` // why blocked, most first
+	TopApps  []LogCount `json:"topApps"` // most blocked apps (all records when none blocked)
+	TopSites []LogCount `json:"topSites"`
+}
+
+// LogCount is a key with a count.
+type LogCount struct {
+	Key   string `json:"key"`
+	Name  string `json:"name,omitempty"`
+	Count int    `json:"count"`
+}
+
+// Option is a choice of an enum setting.
+type Option struct {
+	Value any    `json:"value"`
+	Label string `json:"label"`
+	Help  string `json:"help,omitempty"` // what choosing it means, in plain words
+}
+
+// Setting describes one setting and its current value (design §4.2).
+type Setting struct {
+	Key      string   `json:"key"`
+	Type     string   `json:"type"` // bool, int, string, enum
+	Category string   `json:"category"`
+	Advanced bool     `json:"advanced,omitempty"`
+	PerApp   bool     `json:"perApp,omitempty"`
+	Feature  string   `json:"feature,omitempty"`
+	Label    string   `json:"label"`
+	Help     string   `json:"help,omitempty"`
+	Options  []Option `json:"options,omitempty"`
+	Min      int      `json:"min,omitempty"` // int settings: allowed range
+	Max      int      `json:"max,omitempty"`
+	Unit     string   `json:"unit,omitempty"`
+	Default  any      `json:"default"`
+	Value    any      `json:"value"`
+	Changed  bool     `json:"changed"` // differs from the preset
+}
+
+// HistoryUsage is the disk use of the history.
+type HistoryUsage struct {
+	Bytes         int64     `json:"bytes"`
+	Rows          int64     `json:"rows"`
+	Oldest        time.Time `json:"oldest,omitzero"`
+	RetentionDays int       `json:"retentionDays"`
+}
+
+// LiveStats is the real-time rate (stats.live topic).
+type LiveStats struct {
+	Time     time.Time `json:"time"`
+	BytesIn  int64     `json:"bytesIn"` // in the last second
+	BytesOut int64     `json:"bytesOut"`
+	Active   int       `json:"active"`
+}
+
+// Frame is one message of the local API. Requests carry ID+Method+Params,
+// responses ID+Result|Error, pushed events Topic+Event+Data.
+type Frame struct {
+	ID     int64           `json:"id,omitempty"`
+	Method string          `json:"method,omitempty"`
+	Params json.RawMessage `json:"params,omitempty"`
+	Result json.RawMessage `json:"result,omitempty"`
+	Error  *Error          `json:"error,omitempty"`
+	Topic  string          `json:"topic,omitempty"`
+	Event  string          `json:"event,omitempty"`
+	Data   json.RawMessage `json:"data,omitempty"`
+}
+
+// Error is an API error.
+type Error struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func (e *Error) Error() string { return e.Code + ": " + e.Message }
+
+// API methods.
+const (
+	MStatus        = "status.get"
+	MPause         = "protect.pause"  // {minutes, full}: 0 = until resumed; full stops interception entirely (game mode)
+	MResume        = "protect.resume" //
+	MSettings      = "settings.list"
+	MSettingSet    = "settings.set"    // SetSetting
+	MSettingReset  = "settings.reset"  // {key, appId?}
+	MPreset        = "settings.preset" // {preset}
+	MApps          = "apps.list"
+	MAppDetail     = "apps.detail"    // {id}
+	MAppSetState   = "apps.setState"  // {id, state}
+	MAppForget     = "apps.forget"    // {id}
+	MAppBlockSite  = "apps.blockSite" // {id, domain, block} → App
+	MPrompts       = "prompts.list"
+	MPromptAnswer  = "prompts.answer" // {id, decision}
+	MSummary       = "summary.today"
+	MPrivacyGet    = "privacy.get"  // the last report
+	MPrivacyScan   = "privacy.scan" // check again; the report comes on TPrivacy
+	MPrivacyAck    = "privacy.ack"  // {id, ok}: the user says a finding is fine (or takes that back)
+	MFlow          = "flow.get"     // {live}: FlowMap
+	MHourly        = "stats.hourly" // {from, to, appId?}
+	MLog           = "log.query"    // LogQuery
+	MLogClear      = "log.clear"
+	MHistoryUsage  = "history.usage"
+	MListsUpdate   = "lists.update"
+	MListsInfo     = "lists.info"
+	MDNSFlush      = "dns.flush"
+	MSelfCheck     = "selfcheck.run"
+	MDiagnostics   = "diag.export"
+	MSimScenarios  = "dev.scenarios" // → []SimScenario; empty unless simulating
+	MLearnStop     = "learn.stop"    // end the first-run learning period now → Status
+	MLearnSet      = "learn.set"     // {minutes}: learn for this long from now (0 ends it) → Status
+	MSimulate      = "dev.simulate"  // {key} → domain
+	MSubscribe     = "subscribe"     // {topic}
+	MUnsubscribe   = "unsubscribe"   // {topic}
+	MAllowDomain   = "rules.allowDomain"
+	MAllowedDomain = "rules.allowed"
+)
+
+// Topics for subscriptions.
+const (
+	TStatus    = "status"
+	TSettings  = "settings"
+	TApps      = "apps" // also "apps/<id>"
+	TFlowsLive = "flows.live"
+	TPrompts   = "prompts"
+	TStatsLive = "stats.live"
+	TPrivacy   = "privacy" // a privacy check finished
+	TLog       = "log"     // new log records (batched)
+)
+
+// SetSetting is the params of settings.set.
+type SetSetting struct {
+	Key   string `json:"key"`
+	Value any    `json:"value"`
+	AppID string `json:"appId,omitempty"`
+}
+
+// ListInfo describes a loaded filter list.
+type ListInfo struct {
+	Category string    `json:"category"`
+	Source   string    `json:"source"`
+	Domains  int       `json:"domains"`
+	Updated  time.Time `json:"updated,omitzero"`
+	Error    string    `json:"error,omitempty"`
+}
+
+// SimScenario is a dev-mode "模拟联网" entry.
+type SimScenario struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+}

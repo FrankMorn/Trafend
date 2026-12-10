@@ -1,0 +1,266 @@
+package main
+
+import (
+	goruntime "runtime"
+	"strings"
+	"sync"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/lucide"
+	"github.com/lobehub/lobe-mygo/pkg/theme"
+
+	"trafend.local/core/pkg/apitypes"
+)
+
+// 应用图标：核心随应用信息给出可执行文件路径（macOS 上是 .app 包里的程序），
+// 界面进程在用户会话里调 mygo.Shell.FileIcon 取系统显示的图标，按路径缓存。
+// 核心以 root / SYSTEM 运行，没有用户会话，取图标是界面的事。
+// 路径取不到图标时（命令行程序、别的机器上的路径），按名字在本机已安装的应用里找；
+// 都没有就显示首字方块。
+
+const iconDIP = 28
+
+type iconCache struct {
+	mu        sync.Mutex
+	bitmaps   map[string]*ui.Bitmap // 路径 → 图标；nil 表示取过但没取到
+	pending   map[string]bool
+	installed []mygo.InstalledApp
+	listed    bool
+}
+
+func (st *state) iconFor(a apitypes.App) *ui.Bitmap {
+	if st.win == nil || a.ID == "" {
+		return nil // tests, placeholders
+	}
+	key := a.Path
+	if key == "" {
+		key = "name:" + a.Name
+	}
+	ic := &st.icons
+	ic.mu.Lock()
+	defer ic.mu.Unlock()
+	if bm, ok := ic.bitmaps[key]; ok {
+		return bm
+	}
+	if ic.pending[key] {
+		return nil
+	}
+	if ic.pending == nil {
+		ic.pending, ic.bitmaps = map[string]bool{}, map[string]*ui.Bitmap{}
+	}
+	ic.pending[key] = true
+	go st.fetchIcon(key, a)
+	return nil
+}
+
+func (st *state) fetchIcon(key string, a apitypes.App) {
+	scale := 1.0
+	for _, d := range mygo.Screen.Displays() {
+		scale = max(scale, d.ScaleFactor)
+	}
+	px := int(44 * scale)
+	var bm *ui.Bitmap
+	path := bundlePath(a.Path)
+	if path != "" {
+		path = iconSource(path)
+		if data, err := mygo.Shell.FileIcon(path, px); err == nil {
+			bm, _ = ui.DecodeBitmap(data)
+		}
+	}
+	if bm == nil {
+		if p := st.installedMatch(a.Name); p != "" {
+			if data, err := mygo.Shell.FileIcon(p, px); err == nil {
+				bm, _ = ui.DecodeBitmap(data)
+			}
+		}
+	}
+	st.postUI(func() {
+		ic := &st.icons
+		ic.mu.Lock()
+		ic.bitmaps[key] = bm
+		delete(ic.pending, key)
+		ic.mu.Unlock()
+	})
+}
+
+// bundlePath turns /Applications/Zoom.app/Contents/MacOS/zoom.us into the
+// bundle, whose icon the Finder shows.
+func bundlePath(p string) string {
+	if i := strings.Index(p, ".app/"); i > 0 {
+		return p[:i+4]
+	}
+	return p
+}
+
+func (st *state) installedMatch(name string) string {
+	ic := &st.icons
+	ic.mu.Lock()
+	listed := ic.listed
+	ic.mu.Unlock()
+	if !listed {
+		apps, _ := mygo.Shell.InstalledApps()
+		ic.mu.Lock()
+		ic.installed, ic.listed = apps, true
+		ic.mu.Unlock()
+	}
+	ic.mu.Lock()
+	defer ic.mu.Unlock()
+	names := make([]string, len(ic.installed))
+	for i, a := range ic.installed {
+		names[i] = a.Name
+	}
+	if i := matchApp(name, names); i >= 0 {
+		return ic.installed[i].Path
+	}
+	return ""
+}
+
+// appAliases are other names the same app is installed under (another
+// language, another platform's naming).
+var appAliases = map[string][]string{
+	"wechat":       {"微信", "weixin"},
+	"zoom.us":      {"zoom", "zoom workplace"},
+	"qq":           {"腾讯qq"},
+	"dingtalk":     {"钉钉"},
+	"lark":         {"飞书", "feishu"},
+	"wecom":        {"企业微信", "wxwork"},
+	"neteasemusic": {"网易云音乐"},
+}
+
+// normName lowercases and drops spaces, dots and a leading vendor word, so
+// "Microsoft Word" and "Word", "zoom.us" and "Zoom" meet.
+func normName(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	for _, v := range []string{"microsoft ", "google ", "apple ", "adobe ", "tencent "} {
+		s = strings.TrimPrefix(s, v)
+	}
+	return strings.NewReplacer(" ", "", ".", "", "-", "", "_", "").Replace(s)
+}
+
+// matchApp finds name among installed app names: exact, alias, then
+// normalized equality, then one name starting with the other (at least
+// 3 letters, so "C" does not match "Calculator").
+func matchApp(name string, installed []string) int {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	if len(lower) < 2 {
+		return -1
+	}
+	want := []string{lower}
+	want = append(want, appAliases[lower]...)
+	for _, w := range want {
+		for i, n := range installed {
+			if strings.ToLower(n) == w {
+				return i
+			}
+		}
+	}
+	nn := normName(name)
+	for i, n := range installed {
+		if normName(n) == nn {
+			return i
+		}
+	}
+	if len([]rune(nn)) < 3 {
+		return -1
+	}
+	for i, n := range installed {
+		in := normName(n)
+		if len([]rune(in)) >= 3 && (strings.HasPrefix(in, nn) || strings.HasPrefix(nn, in)) {
+			return i
+		}
+	}
+	return -1
+}
+
+// appIcon 画应用图标：有真实图标用真实的，没有就用首字方块。
+func (st *state) appIcon(c *ui.Context, a apitypes.App, size float32) {
+	if bm := st.iconFor(a); bm != nil {
+		ui.Image(c, bm).Size(size, size).Shrink(0)
+		return
+	}
+	tk := theme.TokensOf(c)
+	if isCommandLine(a.Path) {
+		ui.Row(c).Size(size, size).Shrink(0).Center().Radius(tk.BorderRadius).Background(tk.FillTertiary).Children(func() {
+			ui.Icon(c, lucide.SquareTerminal()).FontSize(size * 0.55).TextColor(tk.TextSecondary)
+		})
+		return
+	}
+	if a.ID == "system" {
+		ui.Row(c).Size(size, size).Shrink(0).Center().Radius(tk.BorderRadius).Background(tk.FillTertiary).Children(func() {
+			ui.Icon(c, lucide.Cpu()).FontSize(size * 0.55).TextColor(tk.TextSecondary)
+		})
+		return
+	}
+	initial(c, tk, a.Name, size)
+}
+
+// appBadge 是记录行左边的图标：应用图标，被拦截时右下角加一个红色禁止角标。
+func (st *state) appBadge(c *ui.Context, tk *theme.Tokens, a apitypes.App, blocked bool) {
+	ui.Box(c).Size(iconDIP, iconDIP).Shrink(0).Children(func() {
+		st.appIcon(c, a, iconDIP)
+		if blocked {
+			ui.Row(c).Absolute().Right(-4).Bottom(-4).Size(16, 16).Radius(8).Center().
+				Background(tk.BgContainer).Children(func() {
+				ui.Icon(c, lucide.Ban()).FontSize(13).TextColor(tk.Error)
+			})
+		}
+	})
+}
+
+// revealLabel 是“在文件夹里显示”在各系统上的叫法。
+func revealLabel() string {
+	switch goruntime.GOOS {
+	case "darwin":
+		return "在访达中显示"
+	case "windows":
+		return "在资源管理器中显示"
+	}
+	return "打开所在文件夹"
+}
+
+// reveal 在访达 / 资源管理器里选中这个程序（macOS 上选中 .app 包）。
+func (st *state) reveal(path string) {
+	st.revealed = path
+	if st.win == nil || path == "" {
+		return // tests
+	}
+	mygo.Shell.ShowItemInFolder(bundlePath(path))
+}
+
+// pathLink 显示程序所在的位置，点它跳到文件夹里。
+func (st *state) pathLink(c *ui.Context, tk *theme.Tokens, path string, size float32) {
+	if path == "" {
+		return
+	}
+	if !strings.ContainsAny(path, `/\`) {
+		// a bare name (protected system process): nothing to open
+		ui.Text(c, "程序："+path).FontSize(size).TextColor(tk.TextTertiary).MinWidth(0)
+		return
+	}
+	ui.Row(c.Key("reveal:" + path)).MinWidth(0).Children(func() {
+		b := ui.ButtonBase(c).Label(revealLabel() + "：" + path).Row().Gap(4).AlignItems(ui.Center).
+			MinWidth(0).Shrink(1).Cursor(ui.CursorPointer).Tooltip(revealLabel())
+		color := tk.TextTertiary
+		if b.Hovered() {
+			color = tk.Text
+		}
+		b.Children(func() {
+			ui.Icon(c, lucide.FolderOpen()).FontSize(size + 1).TextColor(color).Shrink(0)
+			ui.Text(c, bundlePath(path)).FontSize(size).TextColor(color).SingleLine().Shrink(1).MinWidth(0)
+		})
+		if b.Clicked() {
+			st.reveal(path)
+		}
+	})
+}
+
+// isCommandLine reports whether path is a command-line program (not inside
+// an app bundle, in a bin directory), which has no icon of its own.
+func isCommandLine(path string) bool {
+	if path == "" || strings.Contains(path, ".app/") || strings.HasSuffix(strings.ToLower(path), ".exe") && !strings.Contains(strings.ToLower(path), `\system32\`) {
+		return false
+	}
+	p := strings.ReplaceAll(path, `\`, "/")
+	return strings.Contains(p, "/bin/") || strings.Contains(p, "/sbin/") || strings.Contains(strings.ToLower(p), "/system32/")
+}

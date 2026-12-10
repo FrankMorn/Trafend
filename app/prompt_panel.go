@@ -1,0 +1,240 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/action"
+	"github.com/lobehub/lobe-mygo/pkg/choice"
+	"github.com/lobehub/lobe-mygo/pkg/lucide"
+	"github.com/lobehub/lobe-mygo/pkg/theme"
+
+	"trafend.local/core/pkg/apitypes"
+)
+
+// 询问小窗：新应用要联网时，在屏幕右下角弹出一个浮在所有应用之上的小窗，
+// 不用打开主窗口。倒计时结束（核心的 prompt.timeout，默认 15 秒）就先拒绝这一次；
+// 应用留在「待决定」里，之后还能在主窗口回答。
+
+const (
+	panelW, panelH = 400, 212
+	panelMargin    = 16
+)
+
+// currentPrompt is the prompt the panel asks about: the oldest one that is
+// still counting down and that the user did not put off.
+func (st *state) currentPrompt() (apitypes.Prompt, bool) {
+	if !st.prefs.Onboarded {
+		return apitypes.Prompt{}, false
+	}
+	now := time.Now()
+	for _, p := range st.r.prompts {
+		if p.Expired || !p.Expires.After(now) || st.promptLater[p.ID] {
+			continue
+		}
+		return p, true
+	}
+	return apitypes.Prompt{}, false
+}
+
+// openPanel creates the (hidden) prompt window once; syncPanel shows it.
+func (st *state) openPanel() {
+	st.panel = mygo.NewWindow(mygo.WindowOptions{
+		Title:           appName + " 询问",
+		Width:           panelW,
+		Height:          panelH,
+		Hidden:          true,
+		Panel:           true,
+		AlwaysOnTop:     true,
+		Frameless:       true,
+		SkipTaskbar:     true,
+		DisableResize:   true,
+		CornerRadius:    12,
+		BackgroundColor: "light-dark(#ffffff, #1a1a1a)",
+		Content:         ui.View(st.panelView),
+	})
+	st.panel.OnClose(func(e *mygo.CloseEvent) {
+		if st.quitting.Load() {
+			return
+		}
+		e.PreventDefault()
+		if p, ok := st.currentPrompt(); ok {
+			st.promptLater[p.ID] = true
+		}
+		st.panel.Hide()
+	})
+	// While hidden for quiet time, look again every 2 s.
+	go func() {
+		for range time.Tick(2 * time.Second) {
+			if !st.panelShown.Load() {
+				st.panel.Update(st.syncPanel)
+			}
+		}
+	}()
+	// The countdown redraws while the panel shows; expiry moves on.
+	go func() {
+		for range time.Tick(250 * time.Millisecond) {
+			if st.panelShown.Load() {
+				st.panel.Update(st.syncPanel)
+			}
+		}
+	}()
+}
+
+// syncPanel shows the panel when there is something to ask and hides it
+// otherwise. Runs on the UI thread.
+func (st *state) syncPanel() {
+	if st.panel == nil {
+		return
+	}
+	_, ask := st.currentPrompt()
+	if ask && st.quiet() != "" {
+		// a game, a presentation, or nobody there: the question waits in
+		// the tray and the main window; held connections time out as usual
+		ask = false
+	}
+	switch {
+	case ask && !st.panelShown.Load():
+		wa := mygo.Screen.PrimaryDisplay().WorkArea
+		st.panel.SetPosition(wa.X+wa.Width-panelW-panelMargin, wa.Y+wa.Height-panelH-panelMargin)
+		st.panel.ShowInactive() // keep the keyboard in the app the user is typing in
+		st.panelShown.Store(true)
+	case !ask && st.panelShown.Load():
+		st.panel.Hide()
+		st.panelShown.Store(false)
+	}
+	if ask {
+		st.panel.Update(func() {}) // redraw: the state changed on another window's thread turn
+	}
+}
+
+func (st *state) panelView(c *ui.Context) {
+	st.applyAppearance(c)
+	tk := theme.TokensOf(c)
+	ui.Column(c).Fill().Lang(uiLang).Background(tk.BgContainer).Children(func() {
+		if p, ok := st.currentPrompt(); ok {
+			st.promptCard(c, tk, p, time.Now())
+		}
+	})
+}
+
+// promptCard 是小窗的内容：谁、想连哪里、倒计时、三个选择。
+func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, now time.Time) {
+	total := p.Expires.Sub(p.Created)
+	left := max(p.Expires.Sub(now), 0)
+	frac := float32(1)
+	if total > 0 {
+		frac = float32(left) / float32(total)
+	}
+	secs := int((left + time.Second - 1) / time.Second)
+
+	// 倒计时条：贴在顶边，随时间缩短
+	ui.Box(c).Height(3).Shrink(0).Background(tk.FillTertiary).Children(func() {
+		ui.Box(c).Height(3).WidthPercent(frac * 100).Background(tk.Text)
+	})
+	ui.Column(c).Grow(1).Padding(16, 18, 16, 18).Gap(12).Children(func() {
+		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+			st.appIcon(c, apitypes.App{ID: p.AppID, Name: p.AppName, Path: p.AppPath}, 40)
+			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
+				ui.Row(c).Children(func() {
+					ui.Text(c, p.AppName).FontSize(15).FontWeight(600).SingleLine()
+					ui.Text(c, " 想要联网").FontSize(15).PreserveSpaces().Shrink(0)
+				})
+				target := "第一次联网"
+				if p.Domain != "" {
+					target = p.Domain
+				}
+				ui.Text(c, target).FontSize(13).TextColor(tk.TextTertiary).SingleLine()
+			})
+			close := ui.ButtonBase(c.Key("later")).Label("稍后决定").Size(24, 24).Radius(6).Center().
+				Cursor(ui.CursorPointer).Tooltip("稍后决定（这次先拒绝）").AlignSelf(ui.Start)
+			if close.Hovered() {
+				close.Background(tk.FillTertiary)
+			}
+			close.Children(func() { ui.Icon(c, lucide.X()).FontSize(14).TextColor(tk.TextTertiary) })
+			if close.Clicked() {
+				st.promptLater[p.ID] = true
+				st.syncPanel()
+			}
+		})
+		note := fmt.Sprintf("%d 秒内不选，就先拒绝这一次", secs)
+		if n := len(st.r.prompts) - 1; n > 0 {
+			note += fmt.Sprintf(" · 还有 %d 个在等", n)
+		}
+		ui.Column(c).Gap(6).Margin(0, 0, 0, 52).Children(func() {
+			st.pathLink(c, tk, p.AppPath, 12)
+			if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
+				// recognized, but not where installed software lives
+				ui.Text(c, "它的名字像 VPN 或代理软件，但放在下载或临时文件夹里。确认是你自己装的再允许。").
+					FontSize(12).TextColor(tk.Warning)
+			}
+			if strings.HasPrefix(p.AppID, "dev:") && !st.settingBool("dev.mode") {
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, "开发工具下载依赖时不想每次都问？").FontSize(12).TextColor(tk.TextTertiary)
+					if action.Button(c, "打开开发者模式", action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
+						st.setSetting("dev.mode", true)
+					}
+				})
+			}
+			ui.Text(c, note).FontSize(12).TextColor(tk.TextTertiary)
+		})
+		ui.Box(c).Grow(1)
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			// ticked again for every new question: unticking is a
+			// choice about this one, not a setting that sticks
+			remember := st.onceFor != p.ID
+			choice.Checkbox(c, &remember, "记住我的选择", choice.CheckboxProps{}).
+				Tooltip("勾上：以后不再问这个应用。不勾：只对这一次连接有效，下次还会问")
+			if remember {
+				st.onceFor = ""
+			} else {
+				st.onceFor = p.ID
+			}
+			ui.Box(c).Grow(1)
+			deny, allow := apitypes.DecideDeny, apitypes.DecideAllow
+			if !remember {
+				deny, allow = apitypes.DecideDenyOnce, apitypes.DecideOnce
+			}
+			if action.Button(c, "拒绝", action.ButtonProps{}).Clicked() {
+				st.answerFromPanel(p, deny)
+			}
+			if action.Button(c, "允许", action.ButtonProps{Variant: action.Primary}).Clicked() {
+				st.answerFromPanel(p, allow)
+			}
+		})
+	})
+}
+
+func (st *state) answerFromPanel(p apitypes.Prompt, decision string) {
+	st.answer(p, decision)
+	st.syncPanel()
+	if st.win != nil {
+		st.win.Update(func() {}) // the main window lists pending apps too
+	}
+}
+
+// appPath finds an app's executable.
+func (st *state) appPath(id string) string {
+	if a, ok := st.r.appsByID[id]; ok {
+		return a.Path
+	}
+	if st.r.detail.ID == id {
+		return st.r.detail.Path
+	}
+	return ""
+}
+
+// quiet is quietReason, or what a test says.
+func (st *state) quiet() string {
+	if st.quietTest != "" {
+		return st.quietTest
+	}
+	if testing.Testing() {
+		return ""
+	}
+	return quietReason()
+}

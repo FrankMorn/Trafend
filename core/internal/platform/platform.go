@@ -1,0 +1,116 @@
+// Package platform defines the interception layer the core talks to
+// (design §5.1): it reports connections and DNS queries, the core answers
+// with verdicts. Platforms implement Interceptor; Simulator is a fake one
+// for development and tests.
+package platform
+
+import (
+	"context"
+	"net/netip"
+)
+
+// Process is the process behind a connection.
+type Process struct {
+	PID       int    `json:"pid"`
+	StartTime int64  `json:"startTime"` // tells reused PIDs apart
+	Path      string `json:"path"`
+	SigningID string `json:"signingId,omitempty"` // macOS code signing identifier (bundle ID)
+	TeamID    string `json:"teamId,omitempty"`
+	Platform  bool   `json:"platform,omitempty"` // Apple platform binary / Windows system file
+	// Name and Vendor, when the platform knows better than the path
+	// (Windows version resources: FileDescription, CompanyName).
+	Name   string `json:"name,omitempty"`
+	Vendor string `json:"vendor,omitempty"`
+	// Responsible is the app a helper works for (WebKit's networking
+	// process → Safari), when the platform knows it.
+	Responsible *Process `json:"responsible,omitempty"`
+}
+
+// Flow is a new connection.
+type Flow struct {
+	ID         uint64         `json:"id"`
+	Inbound    bool           `json:"inbound"`
+	Protocol   string         `json:"protocol"` // tcp, udp
+	Local      netip.AddrPort `json:"local"`
+	Remote     netip.AddrPort `json:"remote"`
+	RemoteHost string         `json:"remoteHost,omitempty"` // when the platform knows the hostname
+	Proc       *Process       `json:"proc,omitempty"`
+	Self       bool           `json:"self,omitempty"` // Trafend's own connection
+}
+
+// Decision is the verdict handed to the platform.
+type Decision int
+
+const (
+	Allow Decision = iota
+	Drop
+	Pause // hold the flow until Resume
+)
+
+func (d Decision) String() string {
+	switch d {
+	case Allow:
+		return "allow"
+	case Drop:
+		return "drop"
+	case Pause:
+		return "pause"
+	}
+	return "?"
+}
+
+// Capabilities says what the platform can do; the core degrades by them
+// instead of branching on the platform.
+type Capabilities struct {
+	Name         string `json:"name"`
+	CanPause     bool   `json:"canPause"`
+	CanRetroDrop bool   `json:"canRetroDrop"` // cut an already allowed flow
+	PeriodicStat bool   `json:"periodicStat"` // byte counts arrive while the flow lives
+	DNS          bool   `json:"dns"`          // DNS queries arrive via DNSQuery
+}
+
+// Handler is the core side, called by the platform.
+type Handler interface {
+	// NewFlow must answer quickly; the platform allows the flow if it
+	// takes too long.
+	NewFlow(f Flow) Decision
+	// FlowStats reports cumulative bytes.
+	FlowStats(id uint64, in, out int64)
+	FlowClosed(id uint64)
+	// DNSQuery answers a raw DNS query; nil means no answer (drop).
+	DNSQuery(raw []byte, proc *Process) []byte
+}
+
+// Interceptor is the platform side.
+type Interceptor interface {
+	Capabilities() Capabilities
+	Start(ctx context.Context, h Handler) error
+	Stop() error
+	// Resume finishes a paused flow.
+	Resume(id uint64, d Decision)
+	// Update changes the verdict of a live flow (CanRetroDrop).
+	Update(id uint64, d Decision)
+}
+
+// None is an interceptor that intercepts nothing: the core then works as a
+// DNS filter only (development mode without a simulator).
+type None struct{}
+
+func (None) Capabilities() Capabilities           { return Capabilities{Name: "none"} }
+func (None) Start(context.Context, Handler) error { return nil }
+func (None) Stop() error                          { return nil }
+func (None) Resume(uint64, Decision)              {}
+func (None) Update(uint64, Decision)              {}
+
+// Restartable is an Interceptor that can be stopped and started again
+// (game mode switches interception off entirely and back on).
+type Restartable interface {
+	Restartable()
+}
+
+// Watched is an Interceptor with a watchdog: it switches interception off
+// when the core stops answering, and says so.
+type Watched interface {
+	Problem() string
+	SetOnFailOpen(func())
+}

@@ -1,0 +1,15 @@
+# build output
+dist*/
+bin/
+*.exe
+*.exe~
+*.log
+!app/resources/*
+
+# local data and editors
+*.db
+*.db-*
+.DS_Store
+.idea/
+.vscode/
+*.swp

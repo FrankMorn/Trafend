@@ -1,0 +1,413 @@
+//go:build windows
+
+package main
+
+// The Windows service (design §2.3): the core runs as TrafendCore under
+// LocalSystem, started with Windows, so protection does not depend on the
+// app being open or on the user being an administrator. The app installs
+// it once (Windows asks for an administrator), then talks to it over the
+// local API like any client. The service runs a copy of Trafend.exe in
+// Program Files, which only administrators can change: a copy in the
+// user's folders could be swapped for anything, and the service runs it
+// as SYSTEM.
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/svc"
+	"golang.org/x/sys/windows/svc/eventlog"
+	"golang.org/x/sys/windows/svc/mgr"
+
+	"trafend.local/core/pkg/engine"
+)
+
+const serviceName = "TrafendCore"
+
+// serviceFiles are copied next to the service's Trafend.exe.
+var serviceFiles = []string{"WinDivert.dll", "WinDivert64.sys", "WinDivert-LICENSE.txt"}
+
+// serviceDir is where the service's program lives.
+func serviceDir() string {
+	pf := os.Getenv("ProgramW6432")
+	if pf == "" {
+		pf = os.Getenv("ProgramFiles")
+	}
+	return filepath.Join(pf, "Trafend", "Service")
+}
+
+// serviceDataDir holds the service's settings, records and api.json.
+func serviceDataDir() string {
+	pd := os.Getenv("ProgramData")
+	if pd == "" {
+		pd = `C:\ProgramData`
+	}
+	return filepath.Join(pd, "Trafend")
+}
+
+// serviceState reports whether the service is installed and running
+// (needs no administrator rights).
+func serviceState() (installed, running bool) {
+	m, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
+	if err != nil {
+		return false, false
+	}
+	defer windows.CloseServiceHandle(m)
+	name, _ := windows.UTF16PtrFromString(serviceName)
+	h, err := windows.OpenService(m, name, windows.SERVICE_QUERY_STATUS)
+	if err != nil {
+		return false, false
+	}
+	defer windows.CloseServiceHandle(h)
+	var st windows.SERVICE_STATUS
+	if windows.QueryServiceStatus(h, &st) != nil {
+		return true, false
+	}
+	return true, st.CurrentState == windows.SERVICE_RUNNING
+}
+
+// startServiceAsUser starts the installed service; users may (the
+// service's security descriptor allows it).
+func startServiceAsUser() error {
+	m, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseServiceHandle(m)
+	name, _ := windows.UTF16PtrFromString(serviceName)
+	h, err := windows.OpenService(m, name, windows.SERVICE_START|windows.SERVICE_QUERY_STATUS)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseServiceHandle(h)
+	if err := windows.StartService(h, 0, nil); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
+		return err
+	}
+	return nil
+}
+
+// serviceOutdated reports whether the installed service runs another
+// build than this program (after an update), so it should be reinstalled.
+func serviceOutdated() bool {
+	exe, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	svcExe := filepath.Join(serviceDir(), "Trafend.exe")
+	if strings.EqualFold(filepath.Clean(exe), filepath.Clean(svcExe)) {
+		return false
+	}
+	return fileSum(exe) != fileSum(svcExe)
+}
+
+func fileSum(p string) string {
+	f, err := os.Open(p)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	h := sha256.New()
+	io.Copy(h, f)
+	return string(h.Sum(nil))
+}
+
+// ---- running as the service ----
+
+// runService is Trafend.exe -service, started by Windows.
+func runService() {
+	if err := svc.Run(serviceName, coreService{}); err != nil {
+		os.Exit(1)
+	}
+}
+
+type coreService struct{}
+
+func (coreService) Execute(_ []string, req <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
+	status <- svc.Status{State: svc.StartPending}
+	elog, _ := eventlog.Open(serviceName)
+	report := func(format string, args ...any) {
+		if elog != nil {
+			elog.Error(1, fmt.Sprintf(format, args...))
+		}
+	}
+	dir := serviceDataDir()
+	os.MkdirAll(dir, 0o755)
+	logFile, _ := os.OpenFile(filepath.Join(dir, "core.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if st, err := logFile.Stat(); err == nil && st.Size() > 8<<20 {
+		logFile.Truncate(0)
+	}
+	log := slog.New(slog.NewTextHandler(logFile, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	exe, _ := os.Executable()
+	icpt, err := engine.WinDivert(filepath.Dir(exe))
+	if err != nil {
+		report("Trafend: %v", err)
+		return true, 1
+	}
+	e, err := engine.New(engine.Options{DataDir: dir, Interceptor: icpt, Logger: log,
+		LearnFirstRun: learnFirstRun,
+		// the watchdog switched interception off: exit, Windows restarts us
+		OnFailOpen: func() { log.Error("watchdog: exiting for a restart"); os.Exit(3) }})
+	if err == nil {
+		err = e.Start(context.Background())
+	}
+	if err != nil {
+		report("Trafend: %v", err)
+		return true, 2
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	_, closeAPI, err := e.ServeDev(ctx, "127.0.0.1:0")
+	if err != nil {
+		report("Trafend API: %v", err)
+		e.Stop()
+		return true, 3
+	}
+	status <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
+	log.Info("Trafend service running", "version", engine.Version)
+	for c := range req {
+		switch c.Cmd {
+		case svc.Interrogate:
+			status <- c.CurrentStatus
+		case svc.Stop, svc.Shutdown:
+			status <- svc.Status{State: svc.StopPending}
+			closeAPI()
+			e.Stop()
+			os.Remove(filepath.Join(dir, "api.json"))
+			return false, 0
+		}
+	}
+	return false, 0
+}
+
+// learnFirstRun: on the very first start new apps are allowed on their own
+// for this long, instead of a burst of questions about programs already
+// installed.
+const learnFirstRun = 15 * time.Minute
+
+// ---- install / uninstall (run elevated: Trafend.exe -install-service) ----
+
+func installService() error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	m, err := mgr.Connect()
+	if err != nil {
+		return fmt.Errorf("连接服务管理器：%w", err)
+	}
+	defer m.Disconnect()
+	// stop a running copy so its files can be replaced
+	if s, err := m.OpenService(serviceName); err == nil {
+		stopAndWait(s)
+		s.Close()
+	}
+	dir := serviceDir()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	src := filepath.Dir(exe)
+	wd := windivertDir()
+	if err := copyFile(exe, filepath.Join(dir, "Trafend.exe")); err != nil {
+		return fmt.Errorf("复制程序：%w", err)
+	}
+	for _, f := range serviceFiles {
+		from := filepath.Join(wd, f)
+		if _, err := os.Stat(from); err != nil {
+			from = filepath.Join(src, f)
+		}
+		if err := copyFile(from, filepath.Join(dir, f)); err != nil {
+			return fmt.Errorf("复制 %s：%w（可能被杀毒软件隔离了）", f, err)
+		}
+	}
+	bin := filepath.Join(dir, "Trafend.exe")
+	s, err := m.OpenService(serviceName)
+	if err != nil {
+		s, err = m.CreateService(serviceName, bin, mgr.Config{
+			DisplayName: "Trafend 防火墙",
+			Description: "Trafend 的拦截核心：开机就开始保护，不需要打开 Trafend 窗口。",
+			StartType:   mgr.StartAutomatic,
+		}, "-service")
+		if err != nil {
+			return fmt.Errorf("创建服务：%w", err)
+		}
+		eventlog.InstallAsEventCreate(serviceName, eventlog.Error|eventlog.Warning|eventlog.Info)
+	}
+	defer s.Close()
+	s.SetRecoveryActions([]mgr.RecoveryAction{
+		{Type: mgr.ServiceRestart, Delay: 2 * time.Second},
+		{Type: mgr.ServiceRestart, Delay: 5 * time.Second},
+		{Type: mgr.ServiceRestart, Delay: 30 * time.Second},
+	}, 24*3600)
+	s.SetRecoveryActionsOnNonCrashFailures(true)
+	// users may start it (not stop or change it)
+	hidden("sc.exe", "sdset", serviceName,
+		"D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWRPLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)")
+	if err := s.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
+		return fmt.Errorf("启动服务：%w", err)
+	}
+	return waitRunning(s)
+}
+
+func uninstallService() error {
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect()
+	s, err := m.OpenService(serviceName)
+	if err != nil {
+		return nil // not installed
+	}
+	stopAndWait(s)
+	err = s.Delete()
+	s.Close()
+	eventlog.Remove(serviceName)
+	os.RemoveAll(serviceDir())
+	return err
+}
+
+func stopAndWait(s *mgr.Service) {
+	st, err := s.Control(svc.Stop)
+	for i := 0; err == nil && st.State != svc.Stopped && i < 50; i++ {
+		time.Sleep(200 * time.Millisecond)
+		st, err = s.Query()
+	}
+}
+
+func waitRunning(s *mgr.Service) error {
+	for i := 0; i < 75; i++ {
+		st, err := s.Query()
+		if err != nil {
+			return err
+		}
+		switch st.State {
+		case svc.Running:
+			// the API is up once api.json is written
+			if _, err := os.Stat(filepath.Join(serviceDataDir(), "api.json")); err == nil {
+				return nil
+			}
+		case svc.Stopped:
+			return fmt.Errorf("服务启动后马上停了（退出码 %d），详情见 %s", st.ServiceSpecificExitCode, filepath.Join(serviceDataDir(), "core.log"))
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return errors.New("服务启动超时")
+}
+
+func copyFile(from, to string) error {
+	in, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	tmp := to + ".new"
+	out, err := os.Create(tmp)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	if err := out.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp, to)
+}
+
+func hidden(name string, args ...string) error {
+	cmd := exec.Command(name, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000} // CREATE_NO_WINDOW
+	return cmd.Run()
+}
+
+// ---- asking for administrator rights ----
+
+var procShellExecuteEx = windows.NewLazySystemDLL("shell32.dll").NewProc("ShellExecuteExW")
+
+type shellExecuteInfo struct {
+	size      uint32
+	mask      uint32
+	hwnd      uintptr
+	verb      *uint16
+	file      *uint16
+	params    *uint16
+	dir       *uint16
+	show      int32
+	instApp   uintptr
+	idList    uintptr
+	class     *uint16
+	keyClass  uintptr
+	hotKey    uint32
+	iconOrMon uintptr
+	process   windows.Handle
+}
+
+// runElevated runs this program with args as administrator (Windows asks
+// the user) and waits for it. The elevated run writes an error, if any, to
+// a file whose name it gets with -result.
+func runElevated(args ...string) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	res := filepath.Join(os.TempDir(), fmt.Sprintf("trafend-%d-%d.txt", os.Getpid(), time.Now().UnixNano()))
+	defer os.Remove(res)
+	args = append(args, "-result", res)
+	for i, a := range args {
+		args[i] = syscall.EscapeArg(a)
+	}
+	verb, _ := windows.UTF16PtrFromString("runas")
+	file, _ := windows.UTF16PtrFromString(exe)
+	params, _ := windows.UTF16PtrFromString(strings.Join(args, " "))
+	info := shellExecuteInfo{mask: 0x40 /* SEE_MASK_NOCLOSEPROCESS */, verb: verb, file: file, params: params, show: windows.SW_HIDE}
+	info.size = uint32(unsafe.Sizeof(info))
+	if r, _, e := procShellExecuteEx.Call(uintptr(unsafe.Pointer(&info))); r == 0 {
+		if errors.Is(e, windows.ERROR_CANCELLED) {
+			return errors.New("你取消了管理员授权")
+		}
+		return e
+	}
+	defer windows.CloseHandle(info.process)
+	windows.WaitForSingleObject(info.process, uint32((3 * time.Minute).Milliseconds()))
+	var code uint32
+	windows.GetExitCodeProcess(info.process, &code)
+	if code != 0 {
+		msg, _ := os.ReadFile(res)
+		if len(msg) == 0 {
+			msg = []byte(fmt.Sprintf("出错了（退出码 %d）", code))
+		}
+		return errors.New(strings.TrimSpace(string(msg)))
+	}
+	return nil
+}
+
+// elevatedTask runs -install-service / -uninstall-service and exits.
+func elevatedTask(install, uninstall bool, result string) {
+	var err error
+	switch {
+	case install:
+		err = installService()
+	case uninstall:
+		err = uninstallService()
+	}
+	if err != nil {
+		if result != "" {
+			os.WriteFile(result, []byte(err.Error()), 0o644)
+		}
+		os.Exit(1)
+	}
+	os.Exit(0)
+}

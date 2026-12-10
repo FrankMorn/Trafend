@@ -1,0 +1,78 @@
+package engine
+
+import (
+	"fmt"
+	"sync/atomic"
+
+	"trafend.local/core/internal/platform"
+	"trafend.local/core/pkg/apitypes"
+)
+
+// Scenarios for trying Trafend out by hand in dev mode ("模拟联网"): each
+// makes one app connect to one place, through the simulated interception
+// layer, so it is decided like real traffic.
+var simScenarios = []apitypes.SimScenario{
+	{Key: "new-app", Label: "一个没见过的新应用联网"},
+	{Key: "telegram", Label: "Telegram 联网（新应用）"},
+	{Key: "notion", Label: "Notion 联网（新应用）"},
+	{Key: "chrome", Label: "Chrome 打开 GitHub"},
+	{Key: "ads", Label: "Chrome 加载广告"},
+	{Key: "malware", Label: "Safari 打开恶意网站"},
+	{Key: "adult", Label: "Safari 打开成人网站"},
+	{Key: "bypass", Label: "应用绕过 DNS 直连 IP"},
+}
+
+var simSeq atomic.Int32
+
+func (e *Engine) simulator() (*platform.Simulator, error) {
+	s, ok := e.icpt.(*platform.Simulator)
+	if !ok {
+		return nil, apiError("unsupported", "模拟联网只在开发模式下可用")
+	}
+	return s, nil
+}
+
+// simulate runs one scenario.
+func (e *Engine) simulate(key string) (string, error) {
+	s, err := e.simulator()
+	if err != nil {
+		return "", err
+	}
+	chrome := platform.DefaultSimApps[1]
+	safari := platform.DefaultSimApps[0]
+	listed := func(cat, fallback string) string {
+		if d := e.lists.Sample(cat); d != "" {
+			return d
+		}
+		return fallback
+	}
+	var app platform.SimApp
+	var domain string
+	switch key {
+	case "new-app":
+		n := simSeq.Add(1)
+		app = platform.SimApp{Path: fmt.Sprintf("/Users/me/Downloads/Test App %d.app/Contents/MacOS/Test App %d", n, n),
+			SigningID: fmt.Sprintf("com.example.testapp%d", n), TeamID: "TESTTEAM01"}
+		domain = "api.example.org"
+	case "telegram":
+		app = platform.SimApp{Path: "/Applications/Telegram.app/Contents/MacOS/Telegram", SigningID: "ru.keepcoder.Telegram", TeamID: "6N38VWS5BX"}
+		domain = "api.telegram.org"
+	case "notion":
+		app = platform.SimApp{Path: "/Applications/Notion.app/Contents/MacOS/Notion", SigningID: "notion.id", TeamID: "LBQJ96FQ8D"}
+		domain = "www.notion.so"
+	case "chrome":
+		app, domain = chrome, "github.com"
+	case "ads":
+		app, domain = chrome, listed(apitypes.ListAds, "googleads.g.doubleclick.net")
+	case "malware":
+		app, domain = safari, listed(apitypes.ListMalware, "malware.testing.google.test")
+	case "adult":
+		app, domain = safari, listed(apitypes.ListAdult, "pornhub.com")
+	case "bypass":
+		app, domain = chrome, "8.8.8.8"
+	default:
+		return "", apiError("bad_params", "unknown scenario %q", key)
+	}
+	s.Inject(app, domain)
+	return domain, nil
+}
