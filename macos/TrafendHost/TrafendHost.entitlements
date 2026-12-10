@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.system-extension.install</key><true/>
+	<key>com.apple.developer.networking.networkextension</key>
+	<array>
+		<string>content-filter-provider$(TRAFEND_NE_SUFFIX)</string>
+		<string>dns-proxy$(TRAFEND_NE_SUFFIX)</string>
+	</array>
+	<!-- NEMachServiceName must start with one of these groups -->
+	<key>com.apple.security.application-groups</key>
+	<array><string>$(TeamIdentifierPrefix)$(TRAFEND_BUNDLE_ID)</string></array>
+</dict>
+</plist>

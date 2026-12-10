@@ -1,34 +1,41 @@
-# macOS: system extension and activation helper
+# macOS: system extension
 
-> **Not built yet.** These sources were written on Windows and have never been compiled, signed or run. They are what M0 V1, V2, V3, V4, V7, V8 and V10 have to prove (design §11). Until then, treat this as a draft.
+> Built, signed (Apple Development) and running on macOS 27 (2026-12-10): the extension activates, both providers run in one process with the Go core, DNS is filtered and flows are judged per app. Not yet: Developer ID signing and notarization, and M0 V3, V4, V5, V6, V10.
 
-| Folder | What it is |
+| Path | What it is |
 |---|---|
-| `TrafendExtension/` | The system extension, `TrafendExtension.systemextension`. It holds a `NEFilterDataProvider` and a `NEDNSProxyProvider` with the Go core linked in as `libtrafend.a`, built from `core/bridge`. The Swift layer is kept thin |
-| `TrafendActivator/` | A small command-line helper bundled in the app. It submits the `OSSystemExtensionRequest` and enables the filter and the DNS proxy configuration. The MyGo app runs it with `activate` or `deactivate` |
+| `TrafendExtension/` | The system extension `<bundle>.extension.systemextension`: an `NEFilterDataProvider` and an `NEDNSProxyProvider` in one process, with the Go core (`core/bridge`, built as `build/libtrafend.a`) linked in. The Swift layer is kept thin |
+| `TrafendHost/` | A stub app with Trafend.app's bundle ID. Xcode builds and signs it only to get the provisioning profiles; `scripts/build-macos.sh` takes its extension and profile |
+| `project.yml` | xcodegen spec (`Trafend.xcodeproj` is generated, not committed). macOS 15+ |
+| `Signing.xcconfig` | `TRAFEND_TEAM_ID`, `TRAFEND_BUNDLE_ID`; put your values in `Signing.local.xcconfig` (not committed) |
+| `../app/modules/sysext/` | MyGo native module (Swift): activates/deactivates the extension and saves the filter and DNS proxy configurations from inside Trafend.app |
 
-## Build (outline)
+## Build
 
 ```sh
-cd core && CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -buildmode=c-archive -o ../macos/build/libtrafend.a ./bridge
-# Xcode: a System Extension target (bundle ID <prefix>.trafend.extension) linking libtrafend.a + libbsm,
-# with Bridging-Header.h importing libtrafend.h; entitlements below.
+scripts/build-macos.sh             # → macos/build/out.noindex/dist/darwin-arm64/Trafend.app
+scripts/build-macos.sh --install   # also copies it to /Applications
 ```
 
-The entitlements are in `TrafendExtension.entitlements`:
+Needs Xcode, xcodegen, Go, and an Xcode account for the team. Xcode's automatic signing registers the App IDs (Network Extension and System Extension capabilities) and makes Apple Development profiles, which only work on registered devices: register this Mac once (developer portal, or `XCODEBUILD_FLAGS=-allowProvisioningDeviceRegistration scripts/build-macos.sh`). Apple Development profiles allow `content-filter-provider` and `dns-proxy` (leave `TRAFEND_NE_SUFFIX` empty); Developer ID needs the `-systemextension` values. Developer ID distribution (notarized, no device list) is a later step.
 
-- `com.apple.developer.networking.networkextension` with the values `content-filter-provider-systemextension` and `dns-proxy-systemextension`
-- `com.apple.security.application-groups` with the value `<TeamID>.trafend`. The API socket lives in this group's container
+`NEMachServiceName` must start with an App Group of the extension, so both targets keep `<TeamID>.<bundle ID>` as an App Group, though nothing is stored there.
 
-The bundle ID prefix and the App Group ID are still open (design §13, item 5). They are marked `TEAMID` / `com.example` here.
+`TRAFEND_BUNDLE_ID` must equal `identifier` in `app/mygo.json`.
+
+## Run
+
+Open `/Applications/Trafend.app` and press 开启真实拦截 on the overview page, or `Trafend.app/Contents/MacOS/Trafend -sysext activate|deactivate|status`. macOS asks to allow the extension (System Settings → General → Login Items & Extensions → Network Extensions), then to allow filtering network content. When the extension's core answers, the app restarts and connects to it. Until then the app runs a built-in core on the simulator.
+
+The core's data, log (`Data/core.log`) and API socket (`api.sock`) are in `/Library/Application Support/Trafend`. The extension runs as root, so an App Group container would be root's own; the socket accepts only clients signed by the same team (audit token + code signature check).
 
 ## Flow mapping
 
 | Apple callback | Go (core/bridge) |
 |---|---|
-| `handleNewFlow` | `TrafendNewFlow(json)`, which returns 0 allow, 1 drop or 2 pause. Pause holds the flow, and `resumeFlow(_:with:)` releases it when the core calls back |
-| `handle(_ report:)` for statistics | `TrafendFlowStats(id, in, out)`, cumulative |
-| `handle(_ report:)` for flow closed | `TrafendFlowClosed(id)` |
+| `handleNewFlow` | `TrafendNewFlow(json)`: 0 allow, 1 drop, 2 pause. A paused flow is released by `resumeFlow(_:with:)` when the core calls back; a decision that arrives before the pause is returned is applied directly. TCP may stay paused indefinitely, UDP for 10 s |
+| `handle(_ report:)` statistics | `TrafendFlowStats(id, in, out)`, cumulative (`statisticsReportFrequency = .medium`) |
+| `handle(_ report:)` flow closed | `TrafendFlowClosed(id)` |
 | DNS proxy datagram or stream | `TrafendDNSQuery(raw, procJSON)` |
 
-Failure policy (design §5.2): if the core is not running, or `TrafendNewFlow` cannot parse a flow, the flow is allowed.
+Failure policy (design §5.2): if the core is not running, flows are allowed and DNS queries are forwarded unfiltered to the servers in `/etc/resolv.conf`. Flows of processes signed by our own team are marked `self`.

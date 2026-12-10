@@ -1,0 +1,68 @@
+# xcodegen spec: `xcodegen generate` writes Trafend.xcodeproj (not committed).
+# scripts/build-macos.sh does that, builds, and packages the extension into Trafend.app.
+name: Trafend
+options:
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
+settings:
+  base:
+    DEVELOPMENT_TEAM: $(TRAFEND_TEAM_ID)
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+targets:
+  TrafendExtension:
+    type: system-extension
+    platform: macOS
+    sources:
+      - path: TrafendExtension
+        excludes: ["*.entitlements"]
+    preBuildScripts:
+      - name: Build Go core (libtrafend.a)
+        script: |
+          set -e
+          export PATH="/opt/homebrew/bin:/usr/local/go/bin:/usr/local/bin:$PATH"
+          cd "$SRCROOT/../core"
+          CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 MACOSX_DEPLOYMENT_TARGET=15.0 \
+            go build -trimpath -buildmode=c-archive -o "$SRCROOT/build/libtrafend.a" ./bridge
+        basedOnDependencyAnalysis: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TRAFEND_BUNDLE_ID).extension
+        PRODUCT_NAME: $(TRAFEND_BUNDLE_ID).extension
+        INFOPLIST_FILE: TrafendExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: TrafendExtension/TrafendExtension.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: TrafendExtension/Bridging-Header.h
+        HEADER_SEARCH_PATHS: $(SRCROOT)/build
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/build
+        OTHER_LDFLAGS: -ltrafend -lbsm -lresolv -framework CoreFoundation -framework Security
+        ARCHS: arm64
+        ONLY_ACTIVE_ARCH: YES
+        SKIP_INSTALL: YES
+  TrafendHost:
+    type: application
+    platform: macOS
+    sources:
+      - path: TrafendHost
+        excludes: ["*.entitlements"]
+    dependencies:
+      - target: TrafendExtension
+        embed: true
+        codeSign: true
+        copy:
+          destination: plugins
+          subpath: ../Library/SystemExtensions
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TRAFEND_BUNDLE_ID)
+        PRODUCT_NAME: TrafendHost
+        INFOPLIST_FILE: TrafendHost/Info.plist
+        CODE_SIGN_ENTITLEMENTS: TrafendHost/TrafendHost.entitlements
+        ARCHS: arm64
+        ONLY_ACTIVE_ARCH: YES

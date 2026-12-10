@@ -13,3 +13,12 @@ bin/
 .idea/
 .vscode/
 *.swp
+
+# macOS build
+macos/build/
+macos/Trafend.xcodeproj/
+macos/Signing.local.xcconfig
+
+# MyGo native module builds
+.mygo/
+.build/

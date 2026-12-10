@@ -1,0 +1,15 @@
+// Signing settings for the macOS build. Copy the two values into
+// Signing.local.xcconfig (not committed) to build for your own team:
+//
+//   TRAFEND_TEAM_ID = ABCDE12345
+//   TRAFEND_BUNDLE_ID = com.yourname.trafend
+//
+// TRAFEND_BUNDLE_ID must equal "identifier" in app/mygo.json: the stub host
+// app built here only exists to get Trafend.app's provisioning profile.
+TRAFEND_TEAM_ID =
+TRAFEND_BUNDLE_ID = com.example.trafend
+// Network Extension entitlement values: Apple Development profiles allow
+// "content-filter-provider"; Developer ID needs "-systemextension" here.
+TRAFEND_NE_SUFFIX =
+
+#include? "Signing.local.xcconfig"

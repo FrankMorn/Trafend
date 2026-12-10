@@ -4,10 +4,11 @@
 <dict>
 	<key>com.apple.developer.networking.networkextension</key>
 	<array>
-		<string>content-filter-provider-systemextension</string>
-		<string>dns-proxy-systemextension</string>
+		<string>content-filter-provider$(TRAFEND_NE_SUFFIX)</string>
+		<string>dns-proxy$(TRAFEND_NE_SUFFIX)</string>
 	</array>
+	<!-- NEMachServiceName must start with one of these groups -->
 	<key>com.apple.security.application-groups</key>
-	<array><string>TEAMID.trafend</string></array>
+	<array><string>$(TeamIdentifierPrefix)$(TRAFEND_BUNDLE_ID)</string></array>
 </dict>
 </plist>

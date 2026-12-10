@@ -1,4 +1,5 @@
-// Entry point of the system extension. UNVERIFIED: never built (see README).
+// Entry point of the system extension. Both providers (filter and DNS
+// proxy) run in this one process and share the Go core.
 import Foundation
 import NetworkExtension
 

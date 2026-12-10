@@ -1,21 +1,25 @@
 // Content filter: every new socket flow is judged by the Go core.
-// UNVERIFIED: never built (see README).
 import Foundation
-import NetworkExtension
 import Network
+import NetworkExtension
 
 final class FilterDataProvider: NEFilterDataProvider {
     override func startFilter(completionHandler: @escaping (Error?) -> Void) {
         CoreHost.shared.filter = self
-        // Filter all IPv4/IPv6 TCP and UDP flows.
-        let any = NENetworkRule(remoteNetwork: nil, remotePrefix: 0, localNetwork: nil, localPrefix: 0,
+        CoreHost.shared.start()
+        // Filter every TCP and UDP flow, both directions.
+        let any = NENetworkRule(remoteNetworkEndpoint: nil, remotePrefix: 0, localNetworkEndpoint: nil, localPrefix: 0,
                                 protocol: .any, direction: .any)
         let settings = NEFilterSettings(rules: [NEFilterRule(networkRule: any, action: .filterData)],
                                         defaultAction: .allow)
-        apply(settings) { completionHandler($0) }
+        apply(settings) { error in
+            if let error { NSLog("Trafend: filter settings: \(error.localizedDescription)") }
+            completionHandler(error)
+        }
     }
 
     override func stopFilter(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
+        NSLog("Trafend: filter stopped (\(reason.rawValue))")
         completionHandler()
     }
 
@@ -27,33 +31,27 @@ final class FilterDataProvider: NEFilterDataProvider {
             "inbound": socket.direction == .inbound,
             "protocol": socket.socketProtocol == IPPROTO_UDP ? "udp" : "tcp",
         ]
-        if case let .hostPort(host, port)? = socket.remoteFlowEndpoint {
-            f["remote"] = addrPort(host, port)
-        }
-        if case let .hostPort(host, port)? = socket.localFlowEndpoint {
-            f["local"] = addrPort(host, port)
-        }
-        if let name = socket.remoteHostname { f["remoteHost"] = name }
-        if let procJSON = ProcessDescriber.json(auditToken: flow.sourceAppAuditToken),
-           let proc = try? JSONSerialization.jsonObject(with: Data(procJSON.utf8)) {
+        if let remote = socket.remoteFlowEndpoint, let s = addrPort(remote) { f["remote"] = s }
+        if let local = socket.localFlowEndpoint, let s = addrPort(local) { f["local"] = s }
+        if let name = socket.remoteHostname, !name.isEmpty { f["remoteHost"] = name }
+        if let proc = ProcessDescriber.describe(auditToken: flow.sourceAppAuditToken) {
             f["proc"] = proc
-            if let p = proc as? [String: Any], (p["signingId"] as? String)?.hasSuffix(".trafend") == true {
-                f["self"] = true
-            }
+            if let team = CoreHost.teamID, proc["teamId"] as? String == team { f["self"] = true }
         }
         guard let data = try? JSONSerialization.data(withJSONObject: f),
               let json = String(data: data, encoding: .utf8) else { return .allow() }
-        switch TrafendNewFlow(json) {
+        switch withCString(json, TrafendNewFlow) {
         case 1:
             _ = CoreHost.shared.forget(flow)
             return .drop()
         case 2:
-            CoreHost.shared.hold(flow, id: id)
+            if let decided = CoreHost.shared.hold(flow, id: id) {
+                if decided == 1 { _ = CoreHost.shared.forget(flow) }
+                return CoreHost.verdict(decided)
+            }
             return .pause()
         default:
-            let v = NEFilterNewFlowVerdict.allow()
-            v.statisticsReportFrequency = .medium // M0 V4
-            return v
+            return CoreHost.verdict(0)
         }
     }
 
@@ -63,21 +61,26 @@ final class FilterDataProvider: NEFilterDataProvider {
         case .statistics:
             TrafendFlowStats(CoreHost.shared.id(for: flow), Int64(report.bytesInboundCount), Int64(report.bytesOutboundCount))
         case .flowClosed:
-            if report.bytesInboundCount > 0 || report.bytesOutboundCount > 0 {
-                TrafendFlowStats(CoreHost.shared.id(for: flow), Int64(report.bytesInboundCount), Int64(report.bytesOutboundCount))
+            if let id = CoreHost.shared.forget(flow) {
+                if report.bytesInboundCount > 0 || report.bytesOutboundCount > 0 {
+                    TrafendFlowStats(id, Int64(report.bytesInboundCount), Int64(report.bytesOutboundCount))
+                }
+                TrafendFlowClosed(id)
             }
-            if let id = CoreHost.shared.forget(flow) { TrafendFlowClosed(id) }
         default:
             break
         }
     }
 
-    private func addrPort(_ host: NWEndpoint.Host, _ port: NWEndpoint.Port) -> String {
+    private func addrPort(_ e: Network.NWEndpoint) -> String? {
+        guard case let .hostPort(host, port) = e else { return nil }
         switch host {
         case .ipv4(let a): return "\(a):\(port.rawValue)"
-        case .ipv6(let a): return "[\(a)]:\(port.rawValue)"
-        case .name(let n, _): return "\(n):\(port.rawValue)"
-        @unknown default: return ""
+        case .ipv6(let a):
+            // Go's netip wants no zone on most addresses; keep it if present.
+            return "[\(a)]:\(port.rawValue)"
+        case .name: return nil
+        @unknown default: return nil
         }
     }
 }
