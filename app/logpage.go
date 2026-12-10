@@ -102,62 +102,109 @@ func reasonLabel(key string) string {
 	return key
 }
 
-// logStats sums up what the filter matches: how much was blocked, why,
-// and which apps and sites; each line narrows the list to it.
+// logStats sums up what the filter matches as two small charts: one bar
+// split by outcome (let through, and each reason for blocking), and bars
+// for the apps and sites blocked most. Clicking narrows the list.
 func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats) {
 	if s == nil || s.Blocked+s.Allowed == 0 {
 		return
 	}
 	total := s.Blocked + s.Allowed
-	layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Padding(14, 18).Gap(20).AlignItems(ui.Start).Children(func() {
-		col := func(title string, body func()) {
+	shades := []ui.Color{tk.Text, tk.Text.Alpha(0.55), tk.Text.Alpha(0.32), tk.Text.Alpha(0.18)}
+	layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Column().Padding(14, 18).Gap(14).Children(func() {
+		// 1. the split: how much was blocked, and why
+		ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
+			ui.Text(c, num(s.Blocked)).FontSize(24).FontWeight(600).FontFeatures("tnum").LineHeight(1)
+			ui.Text(c, fmt.Sprintf("次拦下 · 占 %d%%", s.Blocked*100/max(total, 1))).FontSize(12).TextColor(tk.TextTertiary)
+			ui.Box(c).Grow(1)
+			ui.Text(c, fmt.Sprintf("共 %s 条 · %d 个应用", num(total), s.Apps)).FontSize(12).TextColor(tk.TextQuaternary)
+		})
+		type seg struct {
+			key, label string
+			n          int
+			col        ui.Color
+		}
+		var segs []seg
+		rest := s.Blocked
+		for i, r := range s.Reasons {
+			segs = append(segs, seg{r.Key, reasonLabel(r.Key), r.Count, shades[min(i, len(shades)-1)]})
+			rest -= r.Count
+		}
+		if rest > 0 {
+			segs = append(segs, seg{"", "其他原因", rest, shades[len(shades)-1]})
+		}
+		if s.Allowed > 0 {
+			segs = append(segs, seg{"allowed", "放行", s.Allowed, tk.FillSecondary})
+		}
+		ui.Row(c).Height(10).Radius(5).Clip().Gap(2).Children(func() {
+			for _, g := range segs {
+				b := ui.Box(c.Key("seg"+g.key)).Grow(float32(g.n)).Basis(0).MinWidth(3).Height(10).Background(g.col).Cursor(ui.CursorPointer).
+					Tooltip(fmt.Sprintf("%s：%s 次", g.label, num(g.n)))
+				if b.Clicked() {
+					switch g.key {
+					case "allowed":
+						st.lq.kind, st.lq.reason = 2, ""
+					case "":
+					default:
+						st.lq.kind, st.lq.reason = 1, g.key
+					}
+				}
+			}
+		})
+		ui.Row(c).Gap(14).Wrap().Children(func() {
+			for _, g := range segs {
+				ui.Row(c.Key("legend"+g.key)).Gap(5).AlignItems(ui.Center).Children(func() {
+					ui.Box(c).Size(8, 8).Radius(2).Background(g.col)
+					ui.Text(c, g.label).FontSize(12).TextColor(tk.TextSecondary)
+				})
+			}
+		})
+		// 2. who and where: bars as long as their share
+		what := "拦得最多"
+		if s.Blocked == 0 {
+			what = "连得最多"
+		}
+		bars := func(title string, items []apitypes.LogCount, name func(apitypes.LogCount) string, pick func(apitypes.LogCount)) {
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(6).Children(func() {
 				ui.Text(c, title).FontSize(12).TextColor(tk.TextTertiary)
-				body()
-			})
-		}
-		// a line that narrows the list when clicked
-		line := func(key, label string, n int, pick func()) {
-			b := ui.Row(c.Key(key)).Gap(8).AlignItems(ui.Center).Radius(4).Cursor(ui.CursorPointer)
-			b.Children(func() {
-				ui.Text(c, label).FontSize(13).SingleLine().Shrink(1).MinWidth(0)
-				ui.Box(c).Grow(1)
-				ui.Text(c, num(n)).FontSize(12).FontFeatures("tnum").TextColor(tk.TextTertiary).Shrink(0)
-			})
-			if b.Hovered() {
-				b.Opacity(0.7)
-			}
-			if b.Clicked() {
-				pick()
-			}
-		}
-		col("拦下", func() {
-			ui.Text(c, num(s.Blocked)).FontSize(22).FontWeight(600).FontFeatures("tnum")
-			ui.Text(c, fmt.Sprintf("占 %d%% · 共 %s 条 · %d 个应用", s.Blocked*100/max(total, 1), num(total), s.Apps)).
-				FontSize(12).TextColor(tk.TextTertiary)
-		})
-		if len(s.Reasons) > 0 {
-			col("为什么拦", func() {
-				for _, r := range s.Reasons {
-					line("r"+r.Key, reasonLabel(r.Key), r.Count, func() { st.lq.reason, st.lq.kind = r.Key, 1 })
+				top := 1
+				for _, it := range items {
+					top = max(top, it.Count)
+				}
+				for _, it := range items {
+					row := ui.Column(c.Key(title + it.Key)).Gap(3).Cursor(ui.CursorPointer)
+					row.Children(func() {
+						ui.Text(c, name(it)).FontSize(12).SingleLine().TextColor(tk.TextSecondary)
+						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+							ui.Row(c).Grow(1).Basis(0).Height(6).Children(func() {
+								ui.Box(c).Grow(float32(it.Count)).Basis(0).Height(6).Radius(3).Background(tk.Text.Alpha(0.75))
+								if it.Count < top {
+									ui.Box(c).Grow(float32(top - it.Count)).Basis(0)
+								}
+							})
+							ui.Text(c, num(it.Count)).FontSize(11).FontFeatures("tnum").TextColor(tk.TextTertiary).Width(40).TextAlign(ui.End)
+						})
+					})
+					if row.Hovered() {
+						row.Opacity(0.7)
+					}
+					if row.Clicked() {
+						pick(it)
+					}
 				}
 			})
 		}
-		what := "拦得最多的"
-		if s.Blocked == 0 {
-			what = "连得最多的"
-		}
-		if len(s.TopApps) > 0 && st.lq.appID == "" {
-			col(what+"应用", func() {
-				for _, a := range s.TopApps {
-					line("a"+a.Key, a.Name, a.Count, func() { st.lq.appID = a.Key })
+		showApps := len(s.TopApps) > 0 && st.lq.appID == ""
+		showSites := len(s.TopSites) > 0 && st.lq.domain == ""
+		if showApps || showSites {
+			ui.Row(c).Gap(28).AlignItems(ui.Start).Children(func() {
+				if showApps {
+					bars(what+"的应用", s.TopApps, func(a apitypes.LogCount) string { return a.Name },
+						func(a apitypes.LogCount) { st.lq.appID = a.Key })
 				}
-			})
-		}
-		if len(s.TopSites) > 0 && st.lq.domain == "" {
-			col(what+"网站", func() {
-				for _, d := range s.TopSites {
-					line("d"+d.Key, d.Key, d.Count, func() { st.lq.domain = d.Key })
+				if showSites {
+					bars(what+"的网站", s.TopSites, func(d apitypes.LogCount) string { return d.Key },
+						func(d apitypes.LogCount) { st.lq.domain = d.Key })
 				}
 			})
 		}
