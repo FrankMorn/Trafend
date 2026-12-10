@@ -368,6 +368,8 @@ func (st *state) interceptBanner(c *ui.Context) {
 	}
 	why := st.r.interceptWhy
 	switch {
+	case goruntime.GOOS == "darwin":
+		st.macBanner(c, button, alert)
 	case strings.HasPrefix(why, "av:"):
 		alert(feedback.Warning, "拦截驱动被杀毒软件拦住了",
 			"Trafend 用开源的 WinDivert 驱动拦截联网，有些杀毒软件（如火绒、360）会把它当成风险工具隔离掉。"+
@@ -392,6 +394,36 @@ func (st *state) interceptBanner(c *ui.Context) {
 		alert(feedback.Warning, "没有真正拦截：现在是模拟模式", desc, func() { button("开启真实拦截", st.enableService) })
 	default:
 		alert(feedback.Warning, "没有真正拦截：现在是模拟模式", "现在只处理「模拟联网」产生的连接。", nil)
+	}
+}
+
+// macBanner: the built-in core runs on the simulator; the system
+// extension turns on real interception.
+func (st *state) macBanner(c *ui.Context, button func(string, func()), alert func(feedback.AlertType, string, string, func())) {
+	r := &st.r
+	if r.sysextID == "" {
+		alert(feedback.Warning, "没有真正拦截：现在是模拟模式",
+			"现在只处理「模拟联网」产生的连接。这个 Trafend 里没有系统扩展（从源码运行时就是这样），用 scripts/build-macos.sh 打包的 Trafend.app 才能真正拦截。", nil)
+		return
+	}
+	switch r.sysextStep {
+	case "approval":
+		alert(feedback.Info, "还差一步：在系统设置里允许 Trafend",
+			"打开「系统设置 → 通用 → 登录项与扩展」，在「网络扩展」里打开 Trafend 的开关（可能要输入开机密码）。允许以后，Trafend 会接着往下走。",
+			func() { button("打开系统设置", openExtensionSettings) })
+	case "activating", "configuring", "waiting":
+		desc := map[string]string{
+			"activating":  "正在安装系统扩展…",
+			"configuring": "系统会问你是否允许 Trafend「过滤网络内容」，请点「允许」。",
+			"waiting":     "正在等系统扩展启动，好了以后 Trafend 会自动重新打开。",
+		}[r.sysextStep]
+		alert(feedback.Info, "正在开启真实拦截", desc, nil)
+	default:
+		desc := "要拦截这台 Mac 上真实应用的联网，Trafend 需要装一个系统扩展：先在系统设置里允许一次，再同意「过滤网络内容」。装好以后开机就开始保护，不用打开 Trafend 窗口。"
+		if r.sysextErr != "" {
+			desc = r.sysextErr
+		}
+		alert(feedback.Warning, "没有真正拦截：现在是模拟模式", desc, func() { button("开启真实拦截", st.enableSysext) })
 	}
 }
 

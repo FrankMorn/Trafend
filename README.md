@@ -5,8 +5,9 @@ An app-level firewall for everyday users (macOS first, Windows later). The desig
 | Folder | Contents | Status |
 |---|---|---|
 | `core/` | Go core: DNS engine, block lists, decision pipeline, app identification, prompts, connection log and statistics, status and self-check, local API, platform abstraction plus simulator | Done. Unit tests and end-to-end tests pass. Ran for real on Windows with Cloudflare DoT and the real lists |
-| `core/bridge/` | cgo c-archive bridge linked into the macOS system extension | Written, **not compiled** (needs macOS) |
-| `macos/` | Swift system extension (content filter plus DNS proxy) and an activation helper | Written, **not compiled**. Depends on M0 checks |
+| `core/bridge/` | cgo c-archive bridge linked into the macOS system extension | Built and running in the extension |
+| `macos/` | Swift system extension (content filter plus DNS proxy), Xcode project (xcodegen) and signing settings | Built, signed for development and running on macOS. Developer ID and notarization still to do |
+| `scripts/` | `build-macos.sh`: builds Trafend.app with the system extension inside | Works with Apple Development signing |
 | `app/` | MyGo + lobe-mygo main program: overview, apps, log, settings, prompt dialog, record details, welcome page, menu bar, notifications, launch at login | Done. UI end-to-end tests pass against a real core |
 | `prototypes/` | Earlier UI prototypes | Kept for comparison |
 
@@ -31,7 +32,7 @@ cd app && go run ./tools/genicon          # regenerate resources/icon.png from b
 cd app && go run github.com/egoist/mygo/cmd/mygo@v0.10.0 build
 ```
 
-The output is in `app/dist/`: on Windows, `Trafend.exe` (with the icon embedded) plus an installer; on macOS it is the .app. A plain `go build` does not embed the icon.
+The output is in `app/dist/`: on Windows, `Trafend.exe` (with the icon embedded) plus an installer; on macOS it is the .app, but without the system extension: use `scripts/build-macos.sh` for a Trafend.app that really filters (see macos/README.md). A plain `go build` does not embed the icon.
 
 The built-in core no longer generates random traffic. Trigger simulated connections by hand from Settings or from the tray menu under "模拟联网"; `-simulate 400ms` brings the random traffic back.
 

@@ -111,13 +111,25 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 	}
 	total := s.Blocked + s.Allowed
 	shades := []ui.Color{tk.Text, tk.Text.Alpha(0.55), tk.Text.Alpha(0.32), tk.Text.Alpha(0.18)}
-	layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Column().Padding(14, 18).Gap(14).Children(func() {
+	folded := st.prefs.LogStatsFolded
+	layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Column().Padding(10, 16).Gap(8).Children(func() {
 		// 1. the split: how much was blocked, and why
 		ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
-			ui.Text(c, num(s.Blocked)).FontSize(24).FontWeight(600).FontFeatures("tnum").LineHeight(1)
+			ui.Text(c, num(s.Blocked)).FontSize(20).FontWeight(600).FontFeatures("tnum").LineHeight(1)
 			ui.Text(c, fmt.Sprintf("次拦下 · 占 %d%%", s.Blocked*100/max(total, 1))).FontSize(12).TextColor(tk.TextTertiary)
 			ui.Box(c).Grow(1)
 			ui.Text(c, fmt.Sprintf("共 %s 条 · %d 个应用", num(total), s.Apps)).FontSize(12).TextColor(tk.TextQuaternary)
+			label := "收起"
+			if folded {
+				label = "展开"
+			}
+			t := ui.ButtonBase(c.Key("fold")).Label(label + "统计").Cursor(ui.CursorPointer).Children(func() {
+				ui.Text(c, label).FontSize(12).TextColor(tk.TextTertiary)
+			})
+			if t.Clicked() {
+				st.prefs.LogStatsFolded = !folded
+				st.savePrefs()
+			}
 		})
 		type seg struct {
 			key, label string
@@ -136,9 +148,9 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 		if s.Allowed > 0 {
 			segs = append(segs, seg{"allowed", "放行", s.Allowed, tk.FillSecondary})
 		}
-		ui.Row(c).Height(10).Radius(5).Clip().Gap(2).Children(func() {
+		ui.Row(c).Height(8).Radius(4).Clip().Gap(2).Children(func() {
 			for _, g := range segs {
-				b := ui.Box(c.Key("seg" + g.key)).Grow(float32(g.n)).Basis(0).MinWidth(3).Height(10).Background(g.col).Cursor(ui.CursorPointer).
+				b := ui.Box(c.Key("seg" + g.key)).Grow(float32(g.n)).Basis(0).MinWidth(3).Height(8).Background(g.col).Cursor(ui.CursorPointer).
 					Tooltip(fmt.Sprintf("%s：%s 次", g.label, num(g.n)))
 				if b.Clicked() {
 					switch g.key {
@@ -151,6 +163,9 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 				}
 			}
 		})
+		if folded {
+			return
+		}
 		ui.Row(c).Gap(14).Wrap().Children(func() {
 			for _, g := range segs {
 				ui.Row(c.Key("legend" + g.key)).Gap(5).AlignItems(ui.Center).Children(func() {
@@ -165,25 +180,24 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 			what = "连得最多"
 		}
 		bars := func(title string, items []apitypes.LogCount, name func(apitypes.LogCount) string, pick func(apitypes.LogCount)) {
-			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(6).Children(func() {
+			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4).Children(func() {
 				ui.Text(c, title).FontSize(12).TextColor(tk.TextTertiary)
 				top := 1
 				for _, it := range items {
 					top = max(top, it.Count)
 				}
+				// one line each: name, a bar as long as its share, count
 				for _, it := range items {
-					row := ui.Column(c.Key(title + it.Key)).Gap(3).Cursor(ui.CursorPointer)
+					row := ui.Row(c.Key(title + it.Key)).Gap(8).AlignItems(ui.Center).Cursor(ui.CursorPointer)
 					row.Children(func() {
-						ui.Text(c, name(it)).FontSize(12).SingleLine().TextColor(tk.TextSecondary)
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-							ui.Row(c).Grow(1).Basis(0).Height(6).Children(func() {
-								ui.Box(c).Grow(float32(it.Count)).Basis(0).Height(6).Radius(3).Background(tk.Text.Alpha(0.75))
-								if it.Count < top {
-									ui.Box(c).Grow(float32(top - it.Count)).Basis(0)
-								}
-							})
-							ui.Text(c, num(it.Count)).FontSize(11).FontFeatures("tnum").TextColor(tk.TextTertiary).Width(40).TextAlign(ui.End)
+						ui.Text(c, name(it)).FontSize(12).SingleLine().TextColor(tk.TextSecondary).Width(130).Shrink(0)
+						ui.Row(c).Grow(1).Basis(0).Height(5).Children(func() {
+							ui.Box(c).Grow(float32(it.Count)).Basis(0).Height(5).Radius(2.5).Background(tk.Text.Alpha(0.75))
+							if it.Count < top {
+								ui.Box(c).Grow(float32(top - it.Count)).Basis(0)
+							}
 						})
+						ui.Text(c, num(it.Count)).FontSize(11).FontFeatures("tnum").TextColor(tk.TextTertiary).Width(36).TextAlign(ui.End)
 					})
 					if row.Hovered() {
 						row.Opacity(0.7)

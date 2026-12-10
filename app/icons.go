@@ -62,7 +62,18 @@ func (st *state) fetchIcon(key string, a apitypes.App) {
 	px := int(44 * scale)
 	var bm *ui.Bitmap
 	path := bundlePath(a.Path)
-	if path != "" {
+	// macOS gives a plain executable the generic "exec" icon, so for one
+	// outside a regular .app bundle (a temporary copy, as Chrome runs from
+	// /var/folders/…/Google Chrome.app.bundle) the installed app of that
+	// name comes first. Command-line tools have none and keep "exec".
+	if goruntime.GOOS == "darwin" && !inAppBundle(a.Path) {
+		if p := st.installedMatch(a.Name); p != "" {
+			if data, err := mygo.Shell.FileIcon(p, px); err == nil {
+				bm, _ = ui.DecodeBitmap(data)
+			}
+		}
+	}
+	if bm == nil && path != "" {
 		path = iconSource(path)
 		if data, err := mygo.Shell.FileIcon(path, px); err == nil {
 			bm, _ = ui.DecodeBitmap(data)
@@ -91,6 +102,11 @@ func bundlePath(p string) string {
 		return p[:i+4]
 	}
 	return p
+}
+
+// inAppBundle: the path is inside a regular .app bundle (not a temporary copy).
+func inAppBundle(p string) bool {
+	return strings.Contains(p, ".app/") && !strings.Contains(p, "/var/folders/")
 }
 
 func (st *state) installedMatch(name string) string {

@@ -2,10 +2,10 @@ package main
 
 import (
 	"fmt"
-	goruntime "runtime"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
+	"github.com/lobehub/lobe-mygo/pkg/choice"
 	"github.com/lobehub/lobe-mygo/pkg/feedback"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -230,8 +230,21 @@ func (st *state) welcomePage(c *ui.Context, tk *theme.Tokens) {
 					}
 				}
 			})
-			if goruntime.GOOS == "darwin" {
-				ui.Text(c, "下一步，系统会请你批准 Trafend 的网络扩展：在「系统设置 → 隐私与安全性」里点「允许」。").FontSize(13).TextColor(tk.TextTertiary)
+			ui.Column(c).Gap(4).Children(func() {
+				dev := st.settingBool("dev.mode")
+				before := dev
+				choice.Checkbox(c, &dev, "我写代码（开发者模式）", choice.CheckboxProps{}).
+					Tooltip("开发工具下载依赖不再询问；熟悉期里已有的开发工具直接允许")
+				if dev != before && st.r.connected {
+					st.setSetting("dev.mode", dev)
+				}
+				if dev {
+					ui.Text(c, "Go、Python、Node.js 等开发工具下载依赖时不再询问；刚开始熟悉的这段时间里，电脑上已有的开发工具也直接允许联网（包括用它们跑的脚本）。").
+						FontSize(12).LineHeight(1.5).TextColor(tk.TextTertiary).Margin(0, 0, 0, 24)
+				}
+			})
+			if st.r.embedded && st.r.sysextID != "" {
+				ui.Text(c, "下一步，系统会请你批准 Trafend 的网络扩展：在「系统设置 → 通用 → 登录项与扩展 → 网络扩展」里打开 Trafend，再在弹窗里点「允许」。").FontSize(13).TextColor(tk.TextTertiary)
 			}
 			ui.Row(c).Children(func() {
 				label := "开启保护"
@@ -246,33 +259,21 @@ func (st *state) welcomePage(c *ui.Context, tk *theme.Tokens) {
 	})
 }
 
-// activate turns protection on: on macOS it installs and enables the system
-// extension through the activator helper; elsewhere there is nothing to do.
+// activate turns protection on. On macOS, when the system extension is
+// not running yet, it starts turning it on; the overview page shows how far
+// that got (approval in System Settings, the filter alert).
 func (st *state) activate() {
-	finish := func() {
-		if st.r.connected {
-			call(st, apitypes.MLearnSet, map[string]int{"minutes": learnChoices[st.learnChoice].minutes},
-				func(s apitypes.Status) { st.r.status = s })
-		}
-		st.prefs.Onboarded = true
-		st.savePrefs()
-		st.route = route{page: "home"}
-		st.refreshAll()
+	if st.r.connected {
+		call(st, apitypes.MLearnSet, map[string]int{"minutes": learnChoices[st.learnChoice].minutes},
+			func(s apitypes.Status) { st.r.status = s })
 	}
-	if goruntime.GOOS != "darwin" {
-		finish()
-		return
+	st.prefs.Onboarded = true
+	st.savePrefs()
+	st.route = route{page: "home"}
+	st.refreshAll()
+	if st.r.embedded && st.r.sysextID != "" {
+		st.enableSysext()
 	}
-	go func() {
-		out, err := runActivator("activate")
-		st.postUI(func() {
-			if err != nil {
-				st.toast("没能开启保护", out)
-				return
-			}
-			finish()
-		})
-	}()
 }
 
 // learnChoices: how long new apps that were already on the computer are

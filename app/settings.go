@@ -207,6 +207,17 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 						}
 					})
 				}
+				if !st.r.embedded && st.r.sysextID != "" {
+					fld("sysext", "系统扩展", "真正拦截联网的 Trafend 核心，开机就开始保护。卸载后只处理「模拟联网」", "", func() {
+						label := "卸载…"
+						if st.r.sysextStep == "removing" {
+							label = "正在卸载…"
+						}
+						if action.Button(c, label, action.ButtonProps{Size: theme.Small}).Clicked() && st.r.sysextStep == "" {
+							st.disableSysext()
+						}
+					})
+				}
 				fld("diag", "诊断信息", "复制一份运行情况，方便反馈问题（不含浏览记录）", "", func() {
 					if action.Button(c, "复制", action.ButtonProps{Size: theme.Small}).Clicked() {
 						call(st, apitypes.MDiagnostics, nil, func(s string) {

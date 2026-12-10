@@ -1,11 +1,12 @@
 {
   "name": "Trafend",
   "slug": "trafend",
-  "identifier": "com.example.trafend",
+  "identifier": "app.otosan.trafend",
   "version": "0.1.0",
   "copyright": "Copyright © 2026 Trafend",
   "icon": "resources/icon.png",
   "macos": {
-    "icon": "brand/icon.icns"
+    "icon": "brand/icon.icns",
+    "minimumSystemVersion": "15.0"
   }
 }

@@ -2,15 +2,10 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"image/color"
 	"image/png"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
-	"time"
 )
 
 // num 给整数加千位分隔符：7247 → 7,247。
@@ -57,18 +52,4 @@ func trayIcon() []byte {
 	var buf bytes.Buffer
 	png.Encode(&buf, img)
 	return buf.Bytes()
-}
-
-// runActivator runs the bundled Swift helper that installs the system
-// extension (macOS; design V8 fallback).
-func runActivator(arg string) (string, error) {
-	exe, err := os.Executable()
-	if err != nil {
-		return "", err
-	}
-	helper := filepath.Join(filepath.Dir(exe), "..", "Helpers", "trafend-activator")
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, helper, arg).CombinedOutput()
-	return strings.TrimSpace(string(out)), err
 }

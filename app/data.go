@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
+	goruntime "runtime"
 	"strings"
 	"time"
 
@@ -41,6 +43,10 @@ type remote struct {
 	// the Windows service: older build than the app; installed but not
 	// answering; an install or removal running
 	serviceOutdated, serviceDown, serviceBusy bool
+	// macOS system extension: its bundle ID in this app ("" without one),
+	// the step of turning it on ("activating", "approval", "configuring",
+	// "waiting", "removing") and the last error
+	sysextID, sysextStep, sysextErr string
 
 	logPage    apitypes.LogPage
 	logLoaded  apitypes.LogQuery // the query logPage answers
@@ -126,6 +132,25 @@ func (st *state) attach(c *client.Client) {
 		}
 	})
 	sub(apitypes.TApps, func(string, json.RawMessage) { st.r.dirty = true })
+	if !st.r.embedded {
+		// The core may ask us to look up its self-check name (macOS: the
+		// system extension cannot check its own DNS proxy).
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		c.Subscribe(ctx, apitypes.TSelfCheck, func(ev string, data json.RawMessage) {
+			var name string
+			if ev == "probe" && json.Unmarshal(data, &name) == nil && name != "" {
+				go func() {
+					lctx, lcancel := context.WithTimeout(context.Background(), 4*time.Second)
+					defer lcancel()
+					net.DefaultResolver.LookupTXT(lctx, name)
+				}()
+			}
+		})
+		cancel()
+		if goruntime.GOOS == "darwin" {
+			call(st, apitypes.MSelfCheck, nil, func(string) {})
+		}
+	}
 	sub(apitypes.TSettings, func(string, json.RawMessage) { st.loadSettings() })
 	sub(apitypes.TPrivacy, func(ev string, data json.RawMessage) { st.privacyEvent(ev, data); st.trayChanged() })
 	sub(apitypes.TLog, func(_ string, data json.RawMessage) {

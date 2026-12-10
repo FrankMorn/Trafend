@@ -95,28 +95,30 @@ Trafend/
 ├─ core/                      Go 模块（纯 Go，无 cgo 依赖，可跨平台单测）
 │  ├─ cmd/trafend-core/       开发模式和 Windows 服务的入口
 │  ├─ bridge/                 c-archive 导出层（只有这里用 cgo），供 Swift 调用
-│  └─ internal/
-│     ├─ runtime/             模块管理器、后台任务、日志、事件总线
-│     ├─ config/              设置项注册和元数据、预设、持久化
-│     ├─ store/               SQLite 封装、迁移
-│     ├─ api/                 本地 API（请求/响应 + 主题订阅），传输层可替换
-│     ├─ status/              各模块状态汇总、自检
-│     ├─ netenv/              网络变化、强制门户检测、系统 DNS 配置读取
-│     ├─ dns/                 本地 DNS 服务（处理查询）、上游解析器、缓存
-│     ├─ ipmap/               IP → 域名表（按应用分作用域 + 全局兜底）
-│     ├─ lists/               拦截列表下载、编译、匹配
-│     ├─ apps/                应用识别（指纹）、应用配置
-│     ├─ verdict/             判定流水线
-│     ├─ prompt/              询问弹窗（通知对象、去重、超时）
-│     ├─ netlog/              连接记录、统计汇总
-│     ├─ features/            功能开关（预留付费门控接口，v1 全部开启）
-│     └─ platform/            拦截层抽象接口 + 模拟实现
-├─ macos/                     Xcode 工程：系统扩展（Swift）、签名配置
+│  ├─ internal/
+│  │  ├─ runtime/             模块管理器、后台任务、日志、事件总线
+│  │  ├─ config/              设置项注册和元数据、预设、持久化
+│  │  ├─ store/               SQLite 封装、迁移
+│  │  ├─ api/                 本地 API（请求/响应 + 主题订阅），传输层可替换
+│  │  ├─ status/              各模块状态汇总、自检
+│  │  ├─ netenv/              网络变化、强制门户检测、系统 DNS 配置读取
+│  │  ├─ dns/                 本地 DNS 服务（处理查询）、上游解析器、缓存
+│  │  ├─ ipmap/               IP → 域名表（按应用分作用域 + 全局兜底）
+│  │  ├─ lists/               拦截列表下载、编译、匹配
+│  │  ├─ apps/                应用识别（指纹）、应用配置
+│  │  ├─ verdict/             判定流水线
+│  │  ├─ prompt/              询问弹窗（通知对象、去重、超时）
+│  │  ├─ netlog/              连接记录、统计汇总
+│  │  ├─ features/            功能开关（预留付费门控接口，v1 全部开启）
+│  │  └─ platform/            拦截层抽象接口 + 模拟实现
 │  └─ pkg/                    对外公开的包（界面程序会 import）
 │     ├─ apitypes/            API 的数据类型（应用、连接、询问、统计…）
-│     └─ client/              本地 API 客户端（传输层可替换）
+│     ├─ client/              本地 API 客户端（传输层可替换）
+│     └─ engine/              把各模块组装成一个核心
+├─ macos/                     Xcode 工程（xcodegen）：系统扩展（Swift）、签名配置
 ├─ app/                       Go 模块：MyGo 主程序（原生 ui 界面 + 菜单栏 + 扩展管理）
-├─ scripts/                   构建、打包、签名、公证
+│  └─ modules/sysext/         MyGo native module（Swift）：激活系统扩展、开关过滤器和 DNS 代理
+├─ scripts/                   构建、打包、签名、公证（build-macos.sh）
 └─ docs/design/               本目录
 ```
 
@@ -488,7 +490,7 @@ CI 里用 `go-licenses` 扫描 `core` 和 `app` 两个 Go 模块，出现不在�
 | §4.10 status | ✅ | Traffic light plus a sentence, end-to-end self-check, captive portal detection with temporary allow |
 | §4.11 features | ✅ | Interface reserved; everything is enabled for now |
 | §5.1 platform | ✅ | Interface with capability declaration; the simulator implements pause and retroactive cut |
-| §5.2 macOS | 📝 Draft | `core/bridge` + `macos/`, never compiled. `CanRetroDrop` is false until V5 is verified |
+| §5.2 macOS | ✅ Runs (Apple Development signing) | Built, activated and filtering on macOS 27 (2026-12-10). **V1** ✅ filter and DNS proxy run in one process sharing the Go core. **V2** ✅ the c-archive links into the Swift extension and starts (latency not measured yet). **V7** changed: the extension runs as root, so an App Group container is root's own; data and the API socket live in `/Library/Application Support/Trafend` instead, and clients are checked by audit token + code signature (same Team ID). **V8** ✅ via the fallback: `mygo build` makes the app, `scripts/build-macos.sh` puts the Xcode-built extension and the provisioning profile into it and signs it again; activation is a MyGo native module (`app/modules/sysext`, Swift), no cgo in the app. If the core is not running, flows are allowed and DNS is forwarded unfiltered. Minimum macOS 15 (item 6). Bundle ID `app.otosan.trafend` (item 5). Open: Developer ID + notarization, V3–V6, V10. `CanRetroDrop` stays false |
 | §6 API | ✅ | WebSocket + token (dev mode) and Unix socket + signature-check hook (macOS); client in `core/pkg/client` |
 | §7 flows | ✅ | Welcome page, prompts, pause for 15 minutes / 1 hour / until resumed, network-change handling |
 | §8 UI | ✅ | Every page plus the menu bar. On Windows it runs in dev mode with a built-in core and simulated traffic |

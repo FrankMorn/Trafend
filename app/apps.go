@@ -138,7 +138,7 @@ func (st *state) appsPage(c *ui.Context, tk *theme.Tokens) {
 			row(func() {
 				item(c, tk, func() { st.appIcon(c, a.App, 28) }, strong(a.Name), appDesc(a),
 					func() {
-						on := a.State != apitypes.Denied
+						on := st.appOn(a)
 						before := on
 						choice.Switch(c, &on, choice.SwitchProps{Size: theme.Small}).Label("允许 " + a.Name + " 联网")
 						if on != before {
@@ -190,7 +190,7 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 				label = "还没决定"
 			}
 			ui.Text(c, label).FontSize(13).TextColor(tk.TextSecondary)
-			on := a.State != apitypes.Denied
+			on := st.appOn(a)
 			if switchChanged(c, &on, "允许 "+a.Name+" 联网") {
 				st.setAppState(a.ID, on)
 			}
@@ -364,4 +364,18 @@ func (st *state) blockSite(appID, domain string, block bool) {
 			st.toast("已取消拦截 "+domain, "")
 		}
 	})
+}
+
+// appOn is what the app's switch shows: whether it may go online now. An
+// undecided app is asked first (and blocked when the question times out),
+// so it shows off unless new apps are allowed or it is a system component;
+// switching it on allows it.
+func (st *state) appOn(a apitypes.AppStats) bool {
+	switch a.State {
+	case apitypes.Allowed:
+		return true
+	case apitypes.Denied:
+		return false
+	}
+	return a.System || st.settingString("filter.newApps") != "ask"
 }

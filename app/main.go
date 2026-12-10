@@ -2,7 +2,8 @@
 // 数据全部来自 Go 核心的本地 API（core/pkg/client），核心和界面共用 apitypes。
 //
 // 连接方式：
-//   - macOS：连系统扩展在 App Group 容器里监听的 Unix socket；
+//   - macOS：连系统扩展在 /Library/Application Support/Trafend 里监听的 Unix socket，
+//     还没装好系统扩展时先用内置核心（模拟拦截），首页引导用户开启；
 //   - 开发模式：读核心数据目录里的 api.json 连 WebSocket；找不到正在运行的核心时，
 //     在本进程里启动一个内置核心（带模拟的拦截层），方便在没有系统扩展的机器上使用和调试。
 package main
@@ -42,8 +43,10 @@ type prefs struct {
 	// PrivacyKnown: 已经通知过的隐私体检发现，有新的才再通知
 	PrivacyKnown []string `json:"privacyKnown,omitempty"`
 	// NoWeekly: 关掉了每周小结；WeeklyAt: 上次发小结（或开始计时）的时间
-	NoWeekly bool      `json:"noWeekly,omitempty"`
-	WeeklyAt time.Time `json:"weeklyAt,omitzero"`
+	NoWeekly bool `json:"noWeekly,omitempty"`
+	// LogStatsFolded: the log page's summary shows only its first line
+	LogStatsFolded bool      `json:"logStatsFolded,omitempty"`
+	WeeklyAt       time.Time `json:"weeklyAt,omitzero"`
 }
 
 // route 是当前看的页面；page 为 "app" 时 appID 是哪个应用。
@@ -224,12 +227,10 @@ func (st *state) applyAppearance(c *ui.Context) {
 func (st *state) connect(embed bool, simulate time.Duration) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if goruntime.GOOS == "darwin" {
-		if sock := macSocketPath(); sock != "" {
-			if c, err := client.DialUnix(ctx, sock); err == nil {
-				st.postUI(func() { st.attach(c) })
-				return
-			}
+	if goruntime.GOOS == "darwin" && !st.forceSim && simulate == 0 && !st.dataDirSet {
+		if c := st.dialExtension(); c != nil {
+			st.postUI(func() { st.attach(c) })
+			return
 		}
 	}
 	if st.useService(simulate) {
@@ -412,25 +413,17 @@ func windivertDir() string {
 	return dirs[0]
 }
 
-// macSocketPath is the API socket in the App Group container.
-func macSocketPath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, "Library", "Group Containers", appGroup, "api.sock")
-}
-
-// appGroup is the App Group shared with the system extension (design §13
-// item 5: the prefix depends on the developer account).
-const appGroup = "TEAMID.trafend"
+// macSocketPath is the system extension's API socket. The extension runs
+// as root, so it lives in a system folder rather than an App Group
+// container (which would be root's own).
+func macSocketPath() string { return "/Library/Application Support/Trafend/api.sock" }
 
 // ---- 启动 ----
 
 func main() {
 	def, _ := os.UserConfigDir()
 	dataDir := flag.String("data", filepath.Join(def, "Trafend-dev"), "core data directory (development mode)")
-	embed := flag.Bool("embed", goruntime.GOOS != "darwin", "start a built-in core when none is running")
+	embed := flag.Bool("embed", true, "start a built-in core when none is running")
 	simulate := flag.Duration("simulate", 0, "built-in core: random simulated traffic every interval (0: none, only 模拟联网)")
 	hidden := flag.Bool("hidden", false, "start in the menu bar without a window")
 	forceSim := flag.Bool("simulator", false, "built-in core: use the simulator even where real interception is possible")
@@ -439,6 +432,7 @@ func main() {
 	install := flag.Bool("install-service", false, "Windows: install or update the TrafendCore service (as administrator)")
 	uninstall := flag.Bool("uninstall-service", false, "Windows: remove the TrafendCore service (as administrator)")
 	result := flag.String("result", "", "with -install-service / -uninstall-service: write an error here")
+	sysextCmd := flag.String("sysext", "", "macOS: activate, deactivate or status of the system extension, then quit")
 	flag.Parse()
 	if *serviceMode {
 		runService()
@@ -452,6 +446,10 @@ func main() {
 		waitForExit(*waitPID)
 	}
 
+	if *sysextCmd != "" {
+		sysextCLI(*sysextCmd)
+		return
+	}
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
@@ -498,6 +496,12 @@ func main() {
 			}
 		})
 		st.forceSim = *forceSim
+		go func() {
+			if id := bundledExtension(); id != "" {
+				st.postUI(func() { st.r.sysextID = id })
+				updateSysext()
+			}
+		}()
 		go st.connect(*embed, *simulate)
 		go st.loop(*embed)
 	})
