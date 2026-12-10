@@ -138,7 +138,7 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 		}
 		ui.Row(c).Height(10).Radius(5).Clip().Gap(2).Children(func() {
 			for _, g := range segs {
-				b := ui.Box(c.Key("seg"+g.key)).Grow(float32(g.n)).Basis(0).MinWidth(3).Height(10).Background(g.col).Cursor(ui.CursorPointer).
+				b := ui.Box(c.Key("seg" + g.key)).Grow(float32(g.n)).Basis(0).MinWidth(3).Height(10).Background(g.col).Cursor(ui.CursorPointer).
 					Tooltip(fmt.Sprintf("%s：%s 次", g.label, num(g.n)))
 				if b.Clicked() {
 					switch g.key {
@@ -153,7 +153,7 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 		})
 		ui.Row(c).Gap(14).Wrap().Children(func() {
 			for _, g := range segs {
-				ui.Row(c.Key("legend"+g.key)).Gap(5).AlignItems(ui.Center).Children(func() {
+				ui.Row(c.Key("legend" + g.key)).Gap(5).AlignItems(ui.Center).Children(func() {
 					ui.Box(c).Size(8, 8).Radius(2).Background(g.col)
 					ui.Text(c, g.label).FontSize(12).TextColor(tk.TextSecondary)
 				})

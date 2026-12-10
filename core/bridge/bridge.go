@@ -70,7 +70,7 @@ func (b *bridgeInterceptor) Capabilities() platform.Capabilities {
 	return platform.Capabilities{Name: "macos", CanPause: true, CanRetroDrop: false, PeriodicStat: true, DNS: true}
 }
 func (b *bridgeInterceptor) Start(_ context.Context, h platform.Handler) error { b.h = h; return nil }
-func (b *bridgeInterceptor) Stop() error                                     { return nil }
+func (b *bridgeInterceptor) Stop() error                                       { return nil }
 func (b *bridgeInterceptor) Resume(id uint64, d platform.Decision) {
 	mu.Lock()
 	f := verdictF
