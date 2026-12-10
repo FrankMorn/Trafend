@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"math"
-	"sort"
 	"strings"
 	"time"
 
@@ -35,7 +34,7 @@ const (
 	flowGrow   = 700 * time.Millisecond  // a new line growing in
 	flowTravel = 650 * time.Millisecond  // a blocked dot flying in
 	flowBurst  = 550 * time.Millisecond  // and bursting
-	flowLap    = 3000 * time.Millisecond // a dot along a line
+	flowLap    = 1600 * time.Millisecond // a dot along a line
 	flowDay    = 12.0                    // seconds to replay a day
 )
 
@@ -541,13 +540,7 @@ func (st *state) flowGraph(c *ui.Context, tk *theme.Tokens, m apitypes.FlowMap) 
 				p.StrokePolyline(buf, w, col)
 			}
 			// dots: down ones run toward the app (s=0), up ones away
-			dots := func(key string, s1, s2 flowSeg, v flowView, w float32, col ui.Color, seed float32) {
-				at := func(u float32) (float32, float32) { // along both halves
-					if u < 0.5 {
-						return s1.at(2 * u)
-					}
-					return s2.at(2*u - 1)
-				}
+			dots := func(key string, s flowSeg, v flowView, w float32, col ui.Color, seed float32) {
 				if !moving || still {
 					return
 				}
@@ -565,7 +558,7 @@ func (st *state) flowGraph(c *ui.Context, tk *theme.Tokens, m apitypes.FlowMap) 
 						if d == 0 {
 							u = 1 - u
 						}
-						x, y := at(u)
+						x, y := s.at(u)
 						r := rad * (0.55 + 0.45*a)
 						dot := ui.Rect{X: x - r, Y: y - r, W: 2 * r, H: 2 * r}
 						if d == 0 {
@@ -577,106 +570,21 @@ func (st *state) flowGraph(c *ui.Context, tk *theme.Tokens, m apitypes.FlowMap) 
 					}
 				}
 			}
-			// Each app → destination pair is one line through Trafend, in and
-			// out at the same height, so it can be followed across. Pairs
-			// are stacked by where they come from and go to, which shares
-			// the crossings between both sides.
-			appIdx, destIdx := map[string]int{}, map[string]int{}
-			for i, n := range m.Apps {
-				appIdx[n.Key] = i
-			}
-			for j, n := range m.Dests {
-				destIdx[n.Key] = j
-			}
-			type pair struct {
-				l    apitypes.FlowLink
-				i, j int
-				w    float64
-			}
-			var pairs []pair
-			appSum := map[string]float64{}
-			hasLink := map[string]bool{}
-			for _, l := range links {
-				i, ok1 := appIdx[l.App]
-				j, ok2 := destIdx[l.Dest]
-				if !ok1 || !ok2 {
-					continue
-				}
-				w := float64(l.Bytes) + float64(l.Conns)*1024
-				pairs = append(pairs, pair{l, i, j, w})
-				appSum[l.App] += w
-				hasLink["a:"+l.App], hasLink["d:"+l.Dest] = true, true
-			}
-			nA, nD := float32(max(len(m.Apps)-1, 1)), float32(max(len(m.Dests)-1, 1))
-			sort.SliceStable(pairs, func(x, y int) bool {
-				bx := float32(pairs[x].i)/nA + float32(pairs[x].j)/nD
-				by := float32(pairs[y].i)/nA + float32(pairs[y].j)/nD
-				if bx != by {
-					return bx < by
-				}
-				return pairs[x].i < pairs[y].i
-			})
-			gate := min(max(float32(len(pairs))*10, 24), h-24)
-			slot := func(k int) float32 {
-				if len(pairs) < 2 {
-					return cy
-				}
-				return cy - gate/2 + gate*float32(k)/float32(len(pairs)-1)
-			}
-			linkColor := func(l apitypes.FlowLink) ui.Color {
-				a, d := "a:"+l.App, "d:"+l.Dest
-				switch {
-				case hover != "" && (hover == a || hover == d):
-					return strong
-				case hover != "" || views[a].dim || views[d].dim:
-					return faint
-				}
-				return normal
-			}
-			// drawn faint first, lit last, so a highlighted line is on top
-			for pass := range 2 {
-				for k, pr := range pairs {
-					col := linkColor(pr.l)
-					if (col == strong) != (pass == 1) {
-						continue
-					}
-					a, d := "a:"+pr.l.App, "d:"+pr.l.Dest
-					y := slot(k)
-					s1 := flowSeg{r.X, r.Y + yA[pr.l.App], cx, y}
-					s2 := flowSeg{cx, y, r.X + r.W, r.Y + yD[pr.l.Dest]}
-					// this pair's share of its app's traffic
-					frac := pr.w / max(appSum[pr.l.App], 1)
-					av := views[a]
-					v := flowView{w: av.w * frac, down: av.down * math.Sqrt(frac), up: av.up * math.Sqrt(frac)}
-					key := "l:" + pr.l.App + ">" + pr.l.Dest
-					w := ease("w:"+key, 1.5+7*float32(math.Sqrt(min(v.w, 1))))
-					g := min(grown(a), grown(d))
-					dashed := pr.l.Plain > 0 && pr.l.Plain == pr.l.Conns
-					line(s1, w, col, dashed, min(1, 2*g))
-					if g > 0.5 {
-						line(s2, w, col, dashed, 2*g-1)
-					}
-					dots(key, s1, s2, v, w, col, float32(k)*0.19)
-				}
-			}
-			// apps with nothing let through end at Trafend; destinations
-			// without a pair start there
 			appSeg := map[string]flowSeg{}
 			for i, n := range m.Apps {
 				key := "a:" + n.Key
 				s := flowSeg{r.X, r.Y + yA[n.Key], cx - flowHub/2, cy + spread(i, len(m.Apps))}
 				appSeg[n.Key] = s
-				if !hasLink[key] {
-					line(s, ease("w:"+key, width(key)), lineColor(key), n.Conns == 0, grown(key))
-				}
+				w, col := ease("w:"+key, width(key)), lineColor(key)
+				line(s, w, col, n.Conns == 0, grown(key))
+				dots(key, s, views[key], w, col, float32(i)*0.17)
 			}
 			for j, n := range m.Dests {
 				key := "d:" + n.Key
-				if hasLink[key] {
-					continue
-				}
 				s := flowSeg{cx + flowHub/2, cy + spread(j, len(m.Dests)), r.X + r.W, r.Y + yD[n.Key]}
-				line(s, ease("w:"+key, width(key)), lineColor(key), n.Plain > 0 && n.Plain == n.Conns, grown(key))
+				w, col := ease("w:"+key, width(key)), lineColor(key)
+				line(s, w, col, n.Plain > 0 && n.Plain == n.Conns, grown(key))
+				dots(key, s, views[key], w, col, float32(j)*0.23+0.5)
 			}
 			hub := ui.Rect{X: cx - flowHub/2, Y: cy - flowHub/2, W: flowHub, H: flowHub}
 			grow := func(g float32) ui.Rect { return ui.Rect{X: hub.X - g, Y: hub.Y - g, W: hub.W + 2*g, H: hub.H + 2*g} }
