@@ -27,6 +27,10 @@ type Process struct {
 	// Agent is the AI coding agent this process is, or was started by
 	// (claude → bash → npm → node), when the platform can tell.
 	Agent *AgentRef `json:"agent,omitempty"`
+	// Launcher is the program that started this one, past shells
+	// (git.exe for git-lfs.exe), when the platform can tell. Only its own
+	// fields are set.
+	Launcher *Process `json:"launcher,omitempty"`
 }
 
 // AgentRef names one run of an AI coding agent: which agent, and its

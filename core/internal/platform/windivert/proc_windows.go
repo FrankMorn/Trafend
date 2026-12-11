@@ -96,6 +96,9 @@ func (c *procCache) get(pid uint32) *platform.Process {
 		p.Responsible = c.toolchainParent(pid, start)
 	}
 	p.Agent = c.agentOf(pid, start, path, 0)
+	if err == nil && !p.Platform {
+		p.Launcher = c.startedBy(pid, start, path)
+	}
 	c.mu.Lock()
 	if c.m == nil {
 		c.m = map[uint32]procCached{}
@@ -308,6 +311,29 @@ func snapshotName(pid uint32) string {
 	return ""
 }
 
+// startedBy finds the program that started pid, past shells and console
+// hosts, up to four generations back. System programs (Explorer, services)
+// are not launchers: everything the user starts would have one.
+func (c *procCache) startedBy(pid uint32, start int64, path string) *platform.Process {
+	for range 4 {
+		ppid := parentPID(pid)
+		if ppid == 0 || ppid == 4 || ppid == pid {
+			return nil
+		}
+		pp := c.get(ppid)
+		if pp == nil || pp.Platform || pp.Path == "" || (pp.StartTime != 0 && start != 0 && pp.StartTime > start) {
+			return nil
+		}
+		if !isShell(pp.Path) && !strings.EqualFold(pp.Path, path) {
+			l := *pp
+			l.Agent, l.Launcher = nil, nil
+			return &l
+		}
+		pid, start = ppid, pp.StartTime
+	}
+	return nil
+}
+
 // toolchainParent finds the toolchain (go, cargo, python, node…) that
 // started a program it built, up to four generations back: go run →
 // main.exe, or npm → node → electron.exe. A parent started after the
@@ -512,4 +538,14 @@ func parentPID(pid uint32) uint32 {
 		return 0
 	}
 	return uint32(info.InheritedFromUniqueProcessId)
+}
+
+// isShell: shells and console hosts, which start programs for the user
+// rather than for themselves.
+func isShell(path string) bool {
+	switch strings.ToLower(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))) {
+	case "cmd", "powershell", "pwsh", "bash", "sh", "zsh", "fish", "nu", "conhost", "openconsole", "wsl", "wslhost", "windowsterminal":
+		return true
+	}
+	return false
 }

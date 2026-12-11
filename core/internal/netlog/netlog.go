@@ -716,6 +716,9 @@ func (l *Log) Summary(all []apitypes.App) (apitypes.Summary, error) {
 		s.ConnsToday += a.Conns
 		s.BlockedToday += a.Blocked
 		s.BytesToday += a.Bytes()
+		if a.Conns > 0 {
+			s.AppsToday++
+		}
 	}
 	for _, a := range all {
 		if a.State == apitypes.Denied {
@@ -740,6 +743,14 @@ func (l *Log) Summary(all []apitypes.App) (apitypes.Summary, error) {
 		yest.Unix(), day.Unix()).Scan(&s.BlockedYesterday); err != nil {
 		return s, err
 	}
+	sites := `SELECT COUNT(DISTINCT CASE WHEN domain != '' THEN domain ELSE remote_ip END) FROM connections
+		WHERE verdict = 'block' AND start >= ? AND start < ?`
+	if err := l.db.QueryRow(sites, day.UnixMilli(), day.AddDate(0, 0, 1).UnixMilli()).Scan(&s.BlockedSitesToday); err != nil {
+		return s, err
+	}
+	if err := l.db.QueryRow(sites, yest.UnixMilli(), day.UnixMilli()).Scan(&s.BlockedSitesYesterday); err != nil {
+		return s, err
+	}
 	page, err := l.Query(apitypes.LogQuery{Filter: "blocked", Limit: 5})
 	if err != nil {
 		return s, err
@@ -754,7 +765,8 @@ func (l *Log) Summary(all []apitypes.App) (apitypes.Summary, error) {
 
 // Reasons counts today's blocks by list category or decider.
 func (l *Log) Reasons(from time.Time, appID string) ([]apitypes.ReasonCount, error) {
-	q := `SELECT CASE WHEN list != '' THEN list ELSE decider END AS k, MIN(reason), COUNT(*) FROM connections
+	q := `SELECT CASE WHEN list != '' THEN list ELSE decider END AS k, MIN(reason), COUNT(*),
+		COUNT(DISTINCT CASE WHEN domain != '' THEN domain ELSE remote_ip END) FROM connections
 		WHERE verdict = 'block' AND start >= ?`
 	args := []any{from.UnixMilli()}
 	if appID != "" {
@@ -770,7 +782,7 @@ func (l *Log) Reasons(from time.Time, appID string) ([]apitypes.ReasonCount, err
 	var out []apitypes.ReasonCount
 	for rows.Next() {
 		var r apitypes.ReasonCount
-		if err := rows.Scan(&r.Key, &r.Text, &r.Count); err != nil {
+		if err := rows.Scan(&r.Key, &r.Text, &r.Count, &r.Sites); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
@@ -1002,6 +1014,13 @@ func (l *Log) stats(cond string, args []any) (*apitypes.LogStats, error) {
 		return nil, err
 	}
 	s.Apps = len(apps)
+	sites := map[string]bool{}
+	for _, g := range gs {
+		if g.blocked && g.site != "" {
+			sites[g.site] = true
+		}
+	}
+	s.BlockedSites = len(sites)
 	// the top three by count; blocked ones when anything was blocked
 	top := func(key func(group) (string, string), only bool) []apitypes.LogCount {
 		sum := map[string]*apitypes.LogCount{}

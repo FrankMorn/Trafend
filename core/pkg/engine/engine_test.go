@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/netip"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -436,5 +437,54 @@ func TestSimulateScenarios(t *testing.T) {
 	}
 	if _, err := e.Handle(ctx, apitypes.MSimulate, json.RawMessage(`{"key":"nope"}`)); err == nil {
 		t.Fatal("unknown scenario accepted")
+	}
+}
+
+// TestLauncherKeepsHelpersWorking: git-lfs, started by an allowed git and
+// installed with it, is not cut off while its question waits; the same
+// program elsewhere, or under a git the user has not allowed, is.
+func TestLauncherKeepsHelpersWorking(t *testing.T) {
+	e, _, _ := start(t)
+	git := &platform.Process{PID: 50, Path: `C:\Program Files\Git\mingw64\bin\git.exe`, TeamID: "Johannes Schindelin", SigningID: `dir:c:\program files\git`}
+	lfs := func(id uint64, path string) platform.Decision {
+		return e.Handler().NewFlow(platform.Flow{ID: id, Protocol: "tcp", Remote: netip.MustParseAddrPort("140.82.112.3:443"),
+			Proc: &platform.Process{PID: 51, Path: path, TeamID: "GitHub, Inc.", SigningID: "dir:" + path, Launcher: git}})
+	}
+	inGit := `C:\Program Files\Git\mingw64\bin\git-lfs.exe`
+	if d := lfs(1, inGit); d != platform.Drop {
+		t.Fatalf("git not allowed yet: %v", d)
+	}
+	g, _ := e.apps.Resolve(git)
+	e.apps.SetState(g.ID, apitypes.Allowed)
+	if d := lfs(2, inGit); d != platform.Allow {
+		t.Fatalf("git allowed: %v", d)
+	}
+	if len(e.prompts.List()) == 0 {
+		t.Fatal("the question should stay open")
+	}
+	if d := lfs(3, `C:\Users\a\Downloads\git-lfs.exe`); d != platform.Drop {
+		t.Fatalf("not installed with git: %v", d)
+	}
+	if d := lfs(4, `C:\Tools\git-lfs.exe`); d != platform.Drop {
+		t.Fatalf("elsewhere: %v", d)
+	}
+}
+
+func TestInstallRoot(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows paths")
+	}
+	for in, want := range map[string]string{
+		`C:\Program Files\Git\mingw64\bin\git.exe`:       `c:\program files\git\`,
+		`C:\Program Files\Git\cmd\git.exe`:               `c:\program files\git\`,
+		`C:\Program Files\Go\bin\go.exe`:                 `c:\program files\go\`,
+		`C:\Program Files\notepad.exe`:                   "",
+		`C:\Users\a\AppData\Local\Programs\x\x.exe`:      `c:\users\a\appdata\local\programs\x\`,
+		`C:\Users\a\AppData\Local\Programs\bin\tool.exe`: "",
+		`C:\tool.exe`: "",
+	} {
+		if got := installRoot(in); got != want {
+			t.Errorf("%s: %q, want %q", in, got, want)
+		}
 	}
 }

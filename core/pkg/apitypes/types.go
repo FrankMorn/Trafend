@@ -43,8 +43,11 @@ const (
 	DeciderUnknown    = "unknown-process"
 	DeciderPrompt     = "prompt"
 	DeciderPromptMiss = "prompt-timeout"
-	DeciderDefault    = "default"
-	DeciderPaused     = "paused"
+	// DeciderLauncher: no answer in time, but the program was started by
+	// an allowed app and is installed with it (git → git-lfs)
+	DeciderLauncher = "launcher"
+	DeciderDefault  = "default"
+	DeciderPaused   = "paused"
 )
 
 // List categories (design §4.5).
@@ -291,23 +294,29 @@ type ReasonCount struct {
 	Key   string `json:"key"` // list category or decider ID
 	Text  string `json:"text"`
 	Count int    `json:"count"`
+	Sites int    `json:"sites"` // distinct domains (or IPs without one)
 }
 
 // Summary feeds the home page.
 type Summary struct {
-	Day              time.Time     `json:"day"`
-	ConnsToday       int           `json:"connsToday"`
-	BlockedToday     int           `json:"blockedToday"`
-	BlockedYesterday int           `json:"blockedYesterday"`
-	BytesToday       int64         `json:"bytesToday"`
-	TopApps          []AppStats    `json:"topApps"`    // by traffic
-	TopBlocked       []AppStats    `json:"topBlocked"` // by blocks
-	RecentBlocked    []Connection  `json:"recentBlocked"`
-	Reasons          []ReasonCount `json:"reasons"`
-	DeniedApps       int           `json:"deniedApps"`
-	TotalApps        int           `json:"totalApps"`
-	Hourly           []HourStat    `json:"hourly"` // 24 hours of today
-	DNS              DNSSummary    `json:"dns"`
+	Day              time.Time `json:"day"`
+	ConnsToday       int       `json:"connsToday"`
+	BlockedToday     int       `json:"blockedToday"`
+	BlockedYesterday int       `json:"blockedYesterday"`
+	// Sites: distinct domains (or IPs without one) blocked. One telemetry
+	// address retried all day is one, not thousands.
+	BlockedSitesToday     int           `json:"blockedSitesToday"`
+	BlockedSitesYesterday int           `json:"blockedSitesYesterday"`
+	AppsToday             int           `json:"appsToday"` // apps that connected today
+	BytesToday            int64         `json:"bytesToday"`
+	TopApps               []AppStats    `json:"topApps"`    // by traffic
+	TopBlocked            []AppStats    `json:"topBlocked"` // by blocks
+	RecentBlocked         []Connection  `json:"recentBlocked"`
+	Reasons               []ReasonCount `json:"reasons"`
+	DeniedApps            int           `json:"deniedApps"`
+	TotalApps             int           `json:"totalApps"`
+	Hourly                []HourStat    `json:"hourly"` // 24 hours of today
+	DNS                   DNSSummary    `json:"dns"`
 }
 
 // FlowMap is who talks to whom through Trafend, for the home page's
@@ -462,14 +471,16 @@ type LogPage struct {
 
 // LogStats sums up the records a log query matches.
 type LogStats struct {
-	Blocked  int        `json:"blocked"`
-	Allowed  int        `json:"allowed"`
-	Bytes    int64      `json:"bytes"`
-	Apps     int        `json:"apps"`    // distinct apps
-	Reasons  []LogCount `json:"reasons"` // why blocked, most first
-	TopApps  []LogCount `json:"topApps"` // most blocked apps (all records when none blocked)
-	TopSites []LogCount `json:"topSites"`
-	Notable  int        `json:"notable,omitempty"` // flagged by the behaviour analysis
+	Blocked int `json:"blocked"`
+	Allowed int `json:"allowed"`
+	// BlockedSites: distinct domains (or IPs without one) among the blocked
+	BlockedSites int        `json:"blockedSites"`
+	Bytes        int64      `json:"bytes"`
+	Apps         int        `json:"apps"`    // distinct apps
+	Reasons      []LogCount `json:"reasons"` // why blocked, most first
+	TopApps      []LogCount `json:"topApps"` // most blocked apps (all records when none blocked)
+	TopSites     []LogCount `json:"topSites"`
+	Notable      int        `json:"notable,omitempty"` // flagged by the behaviour analysis
 }
 
 // LogCount is a key with a count.

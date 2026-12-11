@@ -14,7 +14,7 @@ import (
 func TestPagesAgainstCore(t *testing.T) {
 	h := newHarness(t, true)
 	st := h.st
-	h.must("今日拦截")
+	h.must("今天拦下的地址")
 	// a slow machine (CI) may not have the simulator's traffic yet
 	h.until(15*time.Second, func() bool { return st.r.summary.ConnsToday > 0 && len(st.r.prompts) > 0 })
 	if st.r.summary.ConnsToday == 0 {
@@ -59,18 +59,21 @@ func TestPagesAgainstCore(t *testing.T) {
 		t.Fatalf("prompts left: %d", len(st.r.prompts))
 	}
 
-	// 今日拦截 → log filtered to blocked; total equals the summary
+	// 今天拦下的地址 → log filtered to blocked; the same counts as the summary
 	st.loadSummary()
 	st.loadFlow()
 	h.settle()
 	blocked := st.r.summary.BlockedToday
-	h.click("今日拦截")
+	h.click("今天拦下的地址")
 	if st.route.page != "log" || st.lq.kind != 1 {
 		t.Fatalf("drill-down to log: %+v %+v", st.route, st.lq)
 	}
 	h.settle()
 	if got := st.r.logPage.Total; got < blocked {
 		t.Fatalf("log total %d < summary blocked %d", got, blocked)
+	}
+	if s := st.r.logPage.Stats; s == nil || s.BlockedSites < st.r.summary.BlockedSitesToday || s.BlockedSites > s.Blocked {
+		t.Fatalf("blocked sites: log %+v, summary %d", s, st.r.summary.BlockedSitesToday)
 	}
 	h.must("条")
 	// a record opens its detail dialog, then the app
@@ -170,7 +173,7 @@ func TestWelcome(t *testing.T) {
 		t.Fatal("welcome did not finish")
 	}
 	h.settle()
-	h.must("今日拦截")
+	h.must("今天拦下的地址")
 }
 
 func TestBlockSiteFromAppPage(t *testing.T) {

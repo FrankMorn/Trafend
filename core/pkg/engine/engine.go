@@ -1048,8 +1048,12 @@ func (e *Engine) ask(f platform.Flow, s verdict.Subject, conn apitypes.Connectio
 	var mu sync.Mutex
 	returned := false
 	var early *prompt.Outcome
+	by := e.allowedLauncher(f.Proc)
 	apply := func(o prompt.Outcome) platform.Decision {
 		v, r := outcomeVerdict(o)
+		if o.Decision == "" && by != "" {
+			v, r = apitypes.Allow, launcherReason(by)
+		}
 		e.netlog.SetVerdict(f.ID, v, r)
 		e.mu.Lock()
 		if fi := e.flows[f.ID]; fi != nil {
@@ -1088,6 +1092,10 @@ func (e *Engine) ask(f platform.Flow, s verdict.Subject, conn apitypes.Connectio
 		return platform.Pause
 	}
 	// Cannot hold the flow: deny this time, the prompt stays open.
+	if by != "" {
+		e.netlog.SetVerdict(f.ID, apitypes.Allow, launcherReason(by))
+		return platform.Allow
+	}
 	e.netlog.SetVerdict(f.ID, apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPromptMiss, Text: "等你决定，这次先拦下"})
 	return platform.Drop
 }

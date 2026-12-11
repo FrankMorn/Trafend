@@ -133,23 +133,26 @@ func (st *state) homePage(c *ui.Context, tk *theme.Tokens) {
 			st.pendingSection(c, tk)
 		}
 
-		var top string
-		if len(sum.TopApps) > 0 {
-			top = "最多：" + sum.TopApps[0].Name
-		} else {
-			top = "今天还没有流量"
+		// what is going on, and what the user decided, before what was
+		// blocked: blocks are mostly a few addresses retried all day
+		top := "今天还没有应用联网"
+		switch {
+		case len(sum.TopApps) > 0:
+			top = humanBytes(sum.BytesToday) + " · 最多：" + sum.TopApps[0].Name
+		case sum.ConnsToday > 0:
+			top = "共 " + num(sum.ConnsToday) + " 次连接"
 		}
-		cmp := "昨天 " + num(sum.BlockedYesterday) + " 次"
-		if sum.ConnsToday > 0 {
-			cmp = fmt.Sprintf("占全部连接的 %d%% · %s", sum.BlockedToday*100/max(sum.ConnsToday, 1), cmp)
+		blocked := "今天还没拦过"
+		if sum.BlockedToday > 0 {
+			blocked = "共 " + num(sum.BlockedToday) + " 次 · 昨天 " + num(sum.BlockedSitesYesterday) + " 个"
 		}
 		statCard(c, tk,
-			stat{"今日拦截", num(sum.BlockedToday), cmp,
-				func() { q := allLogs(); q.kind = 1; st.openLog(q) }},
-			stat{"今日流量", humanBytes(sum.BytesToday), top,
+			stat{"今天联网的应用", num(sum.AppsToday), top,
 				func() { st.openApps(appQuery{sort: "traffic"}) }},
-			stat{"禁止联网的应用", num(sum.DeniedApps), "共 " + num(sum.TotalApps) + " 个应用",
+			stat{"你禁止联网的应用", num(sum.DeniedApps), "共 " + num(sum.TotalApps) + " 个应用",
 				func() { st.openApps(appQuery{tab: 2, sort: "blocked"}) }},
+			stat{"今天拦下的地址", num(sum.BlockedSitesToday), blocked,
+				func() { q := allLogs(); q.kind = 1; st.openLog(q) }},
 		)
 		st.flowSection(c, tk)
 		st.dnsCard(c, tk, sum.DNS)
@@ -174,7 +177,7 @@ func (st *state) homePage(c *ui.Context, tk *theme.Tokens) {
 							item(c.Key(r.Key), tk, func() { ui.Icon(c, reasonIcon(r.Key)).FontSize(18).TextColor(tk.TextSecondary) },
 								plain(r.Text), reasonHint(r.Key),
 								func() {
-									small(c, tk, num(r.Count)+fmt.Sprintf(" 次 · %d%%", r.Count*100/max(sum.BlockedToday, 1)))
+									small(c, tk, num(r.Sites)+" 个地址 · "+num(r.Count)+" 次")
 								},
 								func() { q := allLogs(); q.kind, q.reason = 1, r.Key; st.openLog(q) })
 						}

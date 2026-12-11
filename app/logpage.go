@@ -134,8 +134,9 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 	layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Column().Padding(10, 16).Gap(8).Children(func() {
 		// 1. the split: how much was blocked, and why
 		ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
-			ui.Text(c, num(s.Blocked)).FontSize(20).FontWeight(600).FontFeatures("tnum").LineHeight(1)
-			ui.Text(c, fmt.Sprintf("次拦下 · 占 %d%%", s.Blocked*100/max(total, 1))).FontSize(12).TextColor(tk.TextTertiary)
+			// distinct addresses: one address retried all day is one
+			ui.Text(c, num(s.BlockedSites)).FontSize(20).FontWeight(600).FontFeatures("tnum").LineHeight(1)
+			ui.Text(c, "个地址被拦下 · 共 "+num(s.Blocked)+" 次").FontSize(12).TextColor(tk.TextTertiary)
 			ui.Box(c).Grow(1)
 			ui.Text(c, fmt.Sprintf("共 %s 条 · %d 个应用", num(total), s.Apps)).FontSize(12).TextColor(tk.TextQuaternary)
 			if s.Notable > 0 && st.lq.kind != 3 {

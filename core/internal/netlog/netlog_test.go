@@ -49,3 +49,29 @@ func TestDedupeCleanupAndBytes(t *testing.T) {
 		t.Fatalf("rows after cleanup: %d", u.Rows)
 	}
 }
+
+// TestBlockedSites: one address retried counts once.
+func TestBlockedSites(t *testing.T) {
+	l := newTestLog(t)
+	for i := range 5 {
+		l.Start(uint64(i+1), apitypes.Connection{Kind: "dns", AppID: "a", AppName: "A", Domain: "telemetry.example.com",
+			Verdict: apitypes.Block, Reason: apitypes.Reason{Decider: apitypes.DeciderList, Text: "广告与追踪列表"}})
+	}
+	l.Start(9, apitypes.Connection{Kind: "flow", AppID: "a", AppName: "A", RemoteIP: "1.2.3.4",
+		Verdict: apitypes.Block, Reason: apitypes.Reason{Decider: apitypes.DeciderAppOff, Text: "你关闭了它的联网"}})
+	l.Flush()
+	s, err := l.Summary(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.BlockedSitesToday != 2 {
+		t.Fatalf("sites today: %d", s.BlockedSitesToday)
+	}
+	page, err := l.Query(apitypes.LogQuery{Filter: "blocked"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Stats == nil || page.Stats.BlockedSites != 2 || page.Stats.Blocked < 2 {
+		t.Fatalf("log stats: %+v", page.Stats)
+	}
+}

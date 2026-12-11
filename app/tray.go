@@ -44,7 +44,7 @@ func (st *state) trayChanged() {
 	}
 	items := []*mygo.MenuItem{
 		{Label: head, Disabled: true},
-		{Label: fmt.Sprintf("今日拦截 %s 次", num(st.r.summary.BlockedToday)), Disabled: true},
+		{Label: fmt.Sprintf("今天拦下 %s 个地址", num(st.r.summary.BlockedSitesToday)), Disabled: true},
 		mygo.Separator(),
 	}
 	if n := len(st.r.prompts); n > 0 {
