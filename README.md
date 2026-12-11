@@ -16,6 +16,7 @@
   <img src="https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white" alt="macOS 15+">
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20预览-0078D4?logo=windows&logoColor=white" alt="Windows 10/11 preview">
   <img src="https://img.shields.io/badge/状态-预览版-orange" alt="预览版">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="GPL-3.0"></a>
 </p>
 
 <p align="center">
@@ -129,4 +130,6 @@ cd app && go run .
 
 ## 许可证
 
-待定。
+[GPL-3.0](LICENSE)。你可以自由使用、研究、修改和分发 Trafend；分发修改后的版本时，也要以 GPL-3.0 公开源码。
+
+第三方组件和数据的许可见 [docs/licenses/](docs/licenses/)、[app/brand/](app/brand/) 和 [app/devlogos/](app/devlogos/)。「Trafend」名称和图标不随代码授权：分叉的版本请换一个名字。
