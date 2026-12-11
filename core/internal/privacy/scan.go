@@ -62,7 +62,7 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 		}
 		f := found[v.name]
 		if f == nil {
-			f = &apitypes.PrivacyFinding{ID: "sw:" + v.name, Group: v.group, Level: v.level, Kind: v.kind, Sees: pc().Sees[v.kind],
+			f = &apitypes.PrivacyFinding{ID: "sw:" + v.name, Group: v.group, Level: v.level, Kind: v.kind, Sees: pc().Kinds[v.kind].Sees,
 				Title: v.name, Advice: advice(v)}
 			if v.maker != "" && !strings.Contains(v.name, v.maker) {
 				f.Title += " · " + v.maker
@@ -103,7 +103,7 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 	kernel := kernelFindings(in.System.Kernel, in.FileInfo, func(v vendor, ev, path string) bool {
 		f := found[v.name]
 		if f == nil {
-			f = &apitypes.PrivacyFinding{ID: "sw:" + v.name, Group: v.group, Level: v.level, Kind: v.kind, Sees: pc().Sees[v.kind],
+			f = &apitypes.PrivacyFinding{ID: "sw:" + v.name, Group: v.group, Level: v.level, Kind: v.kind, Sees: pc().Kinds[v.kind].Sees,
 				Title: v.name, Advice: advice(v), Path: path}
 			if v.maker != "" && !strings.Contains(v.name, v.maker) {
 				f.Title += " · " + v.maker
@@ -207,22 +207,7 @@ func httpsCheck(reached, roots int) string {
 	return fmt.Sprintf("连了 %d 个知名网站核对证书，检查了 %d 个受信任的根证书", reached, roots)
 }
 
-func advice(v vendor) string {
-	switch v.kind {
-	case "远程控制":
-		return "你自己装来用的就没关系。不记得装过，或者设了「无人值守 / 免密码访问」，别人就能随时连进来：卸载它，或关掉无人值守访问。"
-	case "公司 VPN":
-		return "连公司内网用的。连着它时，走 VPN 的流量公司能看到；断开后就不经过它了。"
-	case "企业安全":
-		return "公司电脑上很常见，用来防病毒和攻击。个人电脑上出现，说明有人以组织的名义管着这台电脑。"
-	case "家长控制":
-		return "通常是家长装的。不记得装过，可以在「设置 → 应用」里找到它。"
-	case "间谍软件":
-		return "这类软件专门用来偷偷监视。不是你自己装的，建议卸载，并改掉重要账号的密码。"
-	}
-	return "公司电脑上可能是公司按规定装的：先问问 IT。个人电脑上出现，而你不记得装过，可以在「设置 → 应用」里卸载；卸不掉，多半有管理员权限在保护它。" +
-		"在 Trafend 里关掉它的联网能拦住上报，但它可能会把「连不上」报告给管理员。"
-}
+func advice(v vendor) string { return pc().Kinds[v.kind].Advice }
 
 func ordinary(a apitypes.App) bool { return known.Ordinary(a.Name, a.Path) }
 
