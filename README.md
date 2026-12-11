@@ -28,7 +28,7 @@ To use the core as a real DNS filter, point the system DNS at `127.0.0.1` (port 
 
 ```sh
 cd app && go run ./tools/genicon          # regenerate resources/icon.png from brand/logo-on-dark.svg
-cd app && go run github.com/egoist/mygo/cmd/mygo@v0.10.0 build
+cd app && go run github.com/egoist/mygo/cmd/mygo@v0.11.1 build
 ```
 
 The output is in `app/dist/`: on Windows, `Trafend.exe` (with the icon embedded) plus an installer; on macOS it is the .app, but without the system extension: use `scripts/build-macos.sh` for a Trafend.app that really filters (see macos/README.md). A plain `go build` does not embed the icon.

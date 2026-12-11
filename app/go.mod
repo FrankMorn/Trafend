@@ -3,7 +3,7 @@ module trafend.local/app
 go 1.27.3
 
 require (
-	github.com/egoist/mygo v0.10.0
+	github.com/egoist/mygo v0.11.1
 	github.com/lobehub/lobe-mygo v0.0.0-20261204063053-301314e86855
 	golang.org/x/sys v0.50.0
 	trafend.local/core v0.0.0

@@ -33,7 +33,7 @@ To install or update the service from a fresh build:
 
 ```powershell
 cd app; $env:GOTOOLCHAIN='auto'; $env:GOFLAGS='-mod=mod'
-go run github.com/egoist/mygo/cmd/mygo@v0.10.0 build -o dist-next
+go run github.com/egoist/mygo/cmd/mygo@v0.11.1 build -o dist-next
 Start-Process dist-next\windows-amd64\Trafend.exe -ArgumentList '-install-service' -Verb RunAs -Wait
 ```
 

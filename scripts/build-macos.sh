@@ -103,7 +103,7 @@ timestamp="--timestamp=none"
 echo "==> mygo: Trafend.app"
 cd "$root/app"
 rm -rf "$out/dist"
-go run github.com/egoist/mygo/cmd/mygo@v0.10.0 build -platform darwin/arm64 -skip-dmg -skip-notarize \
+go run github.com/egoist/mygo/cmd/mygo@v0.11.1 build -platform darwin/arm64 -skip-dmg -skip-notarize \
 	-sign "$identity" -o "$out/dist"
 app="$(find "$out/dist" -maxdepth 2 -name "*.app" -type d | head -1)"
 

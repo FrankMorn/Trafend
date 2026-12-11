@@ -373,7 +373,7 @@ netenv 检测到变化 → 清掉 DNS 缓存，重新读取系统 DNS 配置 →
 - **当前定稿（2026-12-10）：组件库用 lobe-mygo**（MIT，`github.com/lobehub/lobe-mygo`，LobeHub 出品，把 Lobe UI 设计语言搬到 MyGo 原生 ui），**黑白配色，没有品牌色**；只有“已拦截”等状态用它自带的语义色（红）。页面结构照它的 `examples/desktop`：左侧导航 + 右侧圆角内容卡片。外观设置只有“跟随系统 / 浅色 / 深色”。原型（`prototypes/ui-lobe/`、MyGo 默认组件版 `prototypes/ui-spike/`）2026-12-11 已删除，需要时从 git 历史找回；更早三版自定义视觉（玻璃卡片、青绿主题、浮动玻璃导航）已被否决
 - **品牌**：应用名 Trafend 不翻译；logo 两版（浅色背景 / 深色背景）按深浅色切换；文字标志用 Satoshi Bold 转成矢量路径，不带字体文件。素材和许可说明见 `app/brand/`
 - **界面语言要标明**：根元素设 `Lang("zh-Hans")`（以后随界面语言切换）。不标的话，日语系统会用日文字体画汉字，缺的简体字再回退到别的字体，同一行粗细不一。Windows 的微软雅黑没有中粗（500），中粗标题会显示成常规
-- **版本约束**：lobe-mygo 目前基于 MyGo **v0.10.0**（即时模式：每帧调用 view，状态是普通变量），不兼容 MyGo 1.0 beta（Signal 写法、颜色移到 style 包）。所以界面先锁定 MyGo v0.10.0 + lobe-mygo `301314e`（2026-12-04）；等 lobe-mygo 适配 1.0 再一起升级。lobe-mygo 额外依赖 gozxing（Apache-2.0）和 rsc.io/qr（BSD-3），都在许可白名单内
+- **版本约束**：lobe-mygo 目前基于 MyGo **v0.10.0**（即时模式：每帧调用 view，状态是普通变量），不兼容 MyGo 1.0 beta（Signal 写法、颜色移到 style 包）。所以界面先锁定 MyGo 0.x + lobe-mygo `301314e`（2026-12-04）；等 lobe-mygo 适配 1.0 再一起升级。2026-12-12 升到 MyGo v0.11.1（同属 0.x，不用改代码）。lobe-mygo 额外依赖 gozxing（Apache-2.0）和 rsc.io/qr（BSD-3），都在许可白名单内
 - 要用的控件：Switch、List（虚拟滚动）、Charts（柱状、折线、环形）、Tabs、Search field、Dialog、Toast、Form、Segmented
 - **锁定版本**：MyGo 正处在 1.0 之前到 1.0 的过渡期（版本号在几个来源里不一致），`go.mod` 固定到验证通过的那个版本，升级前先读它的 migration 文档
 
@@ -416,7 +416,7 @@ netenv 检测到变化 → 清掉 DNS 缓存，重新读取系统 DNS 配置 →
 | Go 核心 | `github.com/miekg/dns` | BSD-3 |
 | | `modernc.org/sqlite` | BSD-3 |
 | | `golang.org/x/net`（publicsuffix、http2） | BSD-3 |
-| 界面 | MyGo v0.10.0（`ui` 包）+ lobe-mygo（组件、Lucide 图标） | MIT；lobe-mygo 的依赖 gozxing Apache-2.0、rsc.io/qr BSD-3 |
+| 界面 | MyGo v0.11.1（`ui` 包）+ lobe-mygo（组件、Lucide 图标） | MIT；lobe-mygo 的依赖 gozxing Apache-2.0、rsc.io/qr BSD-3 |
 | 程序更新 | Sparkle（macOS） | MIT |
 | Windows（v2） | WinDivert | LGPLv3（🔬 核实，动态加载） |
 
