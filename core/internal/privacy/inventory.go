@@ -19,13 +19,16 @@ type Managed struct {
 
 // Hook is something that watches from inside the kernel.
 type Hook struct {
-	Kind     string // file (minifilter), wfp (network callouts), net (NDIS filter)
+	// Windows: file (minifilter), wfp (network callouts), net (NDIS
+	// filter); macOS: es (endpoint security), ne (network extension), kext
+	Kind     string
 	Name     string
 	Display  string
 	Path     string // the driver file, when known
 	Service  string // the service behind it, when known
 	Altitude int    // minifilters: where in the stack (says what it is for)
 	Count    int    // wfp: how many callouts
+	Team     string // macOS: the developer's team ID
 }
 
 // System is what the check reads from the operating system; inventory_*.go

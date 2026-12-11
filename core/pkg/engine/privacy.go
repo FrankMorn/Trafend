@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -113,7 +114,11 @@ func (e *Engine) ScanPrivacy() apitypes.PrivacyReport {
 func (e *Engine) runPrivacy(ctx context.Context) apitypes.PrivacyReport {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	in := privacy.Inputs{FileInfo: windivert.FileInfo, Apps: e.apps.List()}
+	fileInfo := windivert.FileInfo
+	if runtime.GOOS == "darwin" {
+		fileInfo = privacy.CodeSign
+	}
+	in := privacy.Inputs{FileInfo: fileInfo, Apps: e.apps.List()}
 	in.Self, _ = os.Executable()
 	var wg sync.WaitGroup
 	wg.Add(1)

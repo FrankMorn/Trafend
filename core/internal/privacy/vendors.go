@@ -27,8 +27,9 @@ type vendor struct {
 // decrypt HTTPS.
 type privacyCatalog struct {
 	Kinds map[string]struct {
-		Sees   string `json:"sees"`   // what this kind of software can see, in plain words
-		Advice string `json:"advice"` // what the user can do about it
+		Sees      string `json:"sees"`                // what this kind of software can see, in plain words
+		Advice    string `json:"advice"`              // what the user can do about it
+		AdviceMac string `json:"adviceMac,omitempty"` // the same on macOS, where it differs
 	} `json:"kinds"`
 	Vendors []struct {
 		Name  string   `json:"name"`

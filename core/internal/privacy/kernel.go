@@ -44,17 +44,30 @@ func kernelFindings(hooks []Hook, info func(string) (string, string, string), fo
 			what = fmt.Sprintf("检查网络流量（%d 个钩子）", h.Count)
 		case "net":
 			what = "看到每一个网络数据包"
+		case "es":
+			what = "看到每个程序的启动和文件读写（端点安全扩展）"
+		case "ne":
+			what = "看到或过滤网络连接（网络扩展）"
+		case "kext":
+			what = "在内核里运行（内核扩展）"
 		}
 		signer, product, company := "", "", ""
 		if info != nil && h.Path != "" {
 			signer, product, company = info(h.Path)
 		}
-		if microsoft(h, signer, company) || ours(h) {
+		if microsoft(h, signer, company) || strings.HasPrefix(h.Name, "com.apple.") || ours(h) {
 			continue
 		}
 		label := display(h)
 		ev := fmt.Sprintf("内核驱动「%s」：%s", label, what)
-		if v, ok := match(h.Name, h.Display, h.Path, h.Service, signer, product, company); ok {
+		if h.Kind == "es" || h.Kind == "ne" || h.Kind == "kext" {
+			ev = fmt.Sprintf("系统扩展「%s」：%s", label, what)
+		}
+		team := ""
+		if h.Team != "" {
+			team = "(" + h.Team + ")" // as in a code signature
+		}
+		if v, ok := match(h.Name, h.Display, h.Path, h.Service, team, signer, product, company); ok {
 			if found(v, ev, h.Path) {
 				continue
 			}
@@ -80,8 +93,9 @@ func kernelFindings(hooks []Hook, info func(string) (string, string, string), fo
 	if len(unknown) > 0 {
 		out = append(out, apitypes.PrivacyFinding{ID: "kernel", Group: "monitor", Level: "warn", Kind: "内核驱动",
 			Title: fmt.Sprintf("有 %d 个不认识的第三方组件在内核里监视", len(unknown)), Evidence: unknown,
-			Sees:   "内核里的组件比所有应用都早一步，能看到文件读写或网络流量，Trafend 也拦不住它在本机看",
-			Advice: "很多是正常软件装的：备份、加密盘、虚拟机、VPN、游戏反作弊。挨个搜一下名字；不认识的，到「设置 → 应用」里找对应的软件。"})
+			Sees: "内核里的组件比所有应用都早一步，能看到文件读写或网络流量，Trafend 也拦不住它在本机看",
+			Advice: pick("很多是正常软件装的：备份、加密盘、虚拟机、VPN、游戏反作弊。挨个搜一下名字；不认识的，到「设置 → 应用」里找对应的软件。",
+				"很多是正常软件装的：VPN、备份、虚拟机。挨个搜一下名字；不认识的，到「系统设置 → 通用 → 登录项与扩展」里看是哪个软件装的。")})
 	}
 	if len(av) > 0 {
 		out = append(out, apitypes.PrivacyFinding{ID: "kernel-av", Group: "monitor", Level: "info", Kind: "内核驱动",

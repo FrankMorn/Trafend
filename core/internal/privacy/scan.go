@@ -8,6 +8,7 @@ package privacy
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -52,7 +53,7 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 		}
 		v, ok := match(path, name, display)
 		signer := ""
-		if !ok && in.FileInfo != nil && path != "" && !inWindows(path) {
+		if !ok && in.FileInfo != nil && path != "" && !inWindows(path) && !appleSystem(path) {
 			var product, company string
 			signer, product, company = in.FileInfo(path)
 			v, ok = match(signer, product, company)
@@ -123,7 +124,8 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 	if m := in.System.Managed; m.MDM != "" {
 		add(apitypes.PrivacyFinding{ID: "mdm", Group: "remote", Level: "warn", Kind: "设备管理", Title: "这台电脑由组织远程管理",
 			Sees:     "管理员可以远程安装软件、改设置、下发证书和策略，有的还能查看位置或抹掉数据",
-			Evidence: []string{"已登记到 " + m.MDM}, Advice: "公司配发的电脑通常如此。如果这是你自己的电脑，而你不记得登记过，去「设置 → 账户 → 访问工作或学校」里看看。"})
+			Evidence: []string{"已登记到 " + m.MDM}, Advice: pick("公司配发的电脑通常如此。如果这是你自己的电脑，而你不记得登记过，去「设置 → 账户 → 访问工作或学校」里看看。",
+				"公司配发的 Mac 通常如此。如果这是你自己的 Mac，而你不记得登记过，去「系统设置 → 通用 → 设备管理」里看看。")})
 	}
 	if m := in.System.Managed; m.Domain != "" {
 		add(apitypes.PrivacyFinding{ID: "domain", Group: "remote", Level: "info", Kind: "设备管理", Title: "这台电脑加入了公司的域",
@@ -168,14 +170,16 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 			add(apitypes.PrivacyFinding{ID: "root:" + n, Group: "https", Level: "info", Kind: "网站安全插件", Title: "网站安全插件装的根证书「" + n + "」",
 				Sees:     "网银等网站要求装的插件用它和网页在本机通信，不用来解密你的连接。但它留在系统的信任列表里，有研究发现这类证书的私钥可以从插件里取出来，被拿到的话别人能伪造网站",
 				Evidence: []string{fmt.Sprintf("根证书「%s」，有效期到 %s", n, c.NotAfter.Format("2006-01-02"))},
-				Advice:   "还在用这家网银就留着；不用了，卸载插件后在「管理计算机证书 → 受信任的根证书颁发机构」里删掉它（卸载程序常常不删）。"})
+				Advice: pick("还在用这家网银就留着；不用了，卸载插件后在「管理计算机证书 → 受信任的根证书颁发机构」里删掉它（卸载程序常常不删）。",
+					"还在用这家网银就留着；不用了，卸载插件后在「钥匙串访问 → 系统」里删掉它（卸载程序常常不删）。")})
 			continue
 		}
 		if known, av := interceptor(n + " " + strings.Join(c.Subject.Organization, " ")); known {
 			f := apitypes.PrivacyFinding{ID: "root:" + n, Group: "https", Level: "warn", Kind: "根证书", Title: "电脑信任了「" + n + "」的根证书",
 				Sees:     "有了它，配套的设备或软件可以解密你的 HTTPS 连接而不报警",
 				Evidence: []string{fmt.Sprintf("根证书「%s」，有效期到 %s", n, c.NotAfter.Format("2006-01-02"))},
-				Advice:   "公司电脑常有这种证书。如果这是你自己的电脑，可以在「管理计算机证书 → 受信任的根证书颁发机构」里删掉它。"}
+				Advice: pick("公司电脑常有这种证书。如果这是你自己的电脑，可以在「管理计算机证书 → 受信任的根证书颁发机构」里删掉它。",
+					"公司电脑常有这种证书。如果这是你自己的 Mac，可以在「钥匙串访问 → 系统」里删掉它。")}
 			if av {
 				f.Level, f.Kind = "info", "杀毒软件"
 				f.Sees = "杀毒软件用它检查加密网页里的病毒，通常无害"
@@ -214,7 +218,23 @@ func httpsCheck(reached, roots int) string {
 	return fmt.Sprintf("连了 %d 个知名网站核对证书，检查了 %d 个受信任的根证书", reached, roots)
 }
 
-func advice(v vendor) string { return pc().Kinds[v.kind].Advice }
+func advice(v vendor) string {
+	k := pc().Kinds[v.kind]
+	if onMac && k.AdviceMac != "" {
+		return k.AdviceMac
+	}
+	return k.Advice
+}
+
+// onMac picks the macOS wording of advice (where to find settings).
+var onMac = runtime.GOOS == "darwin"
+
+func pick(windows, mac string) string {
+	if onMac {
+		return mac
+	}
+	return windows
+}
 
 func ordinary(a apitypes.App) bool { return known.Ordinary(a.Name, a.Path) }
 
