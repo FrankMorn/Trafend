@@ -478,8 +478,12 @@ func Parse(r io.Reader, add func(domain string)) (int, error) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	n := 0
+	first := true
 	for sc.Scan() {
 		line := sc.Text()
+		if first {
+			line, first = strings.TrimPrefix(line, "\xef\xbb\xbf"), false // a byte order mark
+		}
 		if i := strings.IndexByte(line, '#'); i >= 0 {
 			line = line[:i]
 		}

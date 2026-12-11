@@ -1,0 +1,90 @@
+# Checks every push. The repository is private: Actions minutes count
+# double on Windows and ten times on macOS, so macOS runs weekly (and by
+# hand) while Linux cross-checks that the macOS code still compiles.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1" # Mondays: the macOS run
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - name: gofmt
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - run: go vet ./...
+      - name: macOS and Windows code still compiles
+        run: |
+          GOOS=darwin CGO_ENABLED=0 go vet ./...
+          GOOS=windows go vet ./...
+      - name: dependency licences (no GPL; design §10)
+        run: go run github.com/google/go-licenses/v2@v2.0.1 check ./... --ignore trafend.local --disallowed_types=forbidden,restricted
+      - name: test with the race detector
+        run: go test -race -count=1 ./...
+      - name: fuzz briefly
+        run: |
+          go test -run '^$' -fuzz '^FuzzParse$' -fuzztime 20s ./internal/lists
+          go test -run '^$' -fuzz '^FuzzResolveRaw$' -fuzztime 20s ./internal/dns
+          go test -run '^$' -fuzz '^FuzzParse$' -fuzztime 20s ./internal/platform/windivert
+
+  windows:
+    if: github.event_name != 'schedule'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: |
+            core/go.sum
+            app/go.sum
+      - name: core
+        working-directory: core
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+      - name: app (pages against a simulated core, snapshots)
+        working-directory: app
+        env:
+          GOFLAGS: -mod=mod
+        run: |
+          go vet .
+          go test -count=1 .
+      - name: app dependency licences
+        working-directory: app
+        env:
+          GOFLAGS: -mod=mod
+        run: go run github.com/google/go-licenses/v2@v2.0.1 check . --ignore trafend.local --disallowed_types=forbidden,restricted
+
+  macos:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...

@@ -139,8 +139,11 @@ func tupleOf(p packet, outbound bool) tuple {
 
 // buildIP writes the IP header for a packet from src to dst carrying l4
 // (checksums are filled in later by WinDivertHelperCalcChecksums).
+// It is IPv4 only when both ends are: an IPv6 packet may carry one
+// IPv4-mapped address (anyone on the computer can send one), and taking
+// the IPv4 form of the other end would panic.
 func buildIP(src, dst netip.Addr, proto uint8, l4 []byte) []byte {
-	if src.Is4() || src.Is4In6() {
+	if src.Unmap().Is4() && dst.Unmap().Is4() {
 		b := make([]byte, 20+len(l4))
 		b[0] = 0x45
 		binary.BigEndian.PutUint16(b[2:4], uint16(len(b)))

@@ -149,3 +149,11 @@ func domains(n int) string {
 	}
 	return b.String()
 }
+
+func TestParseBOM(t *testing.T) {
+	var got []string
+	Parse(strings.NewReader("\xef\xbb\xbfbom.example\r\nok.example\r\n"), func(d string) { got = append(got, d) })
+	if strings.Join(got, ",") != "bom.example,ok.example" {
+		t.Errorf("got %q", got)
+	}
+}
