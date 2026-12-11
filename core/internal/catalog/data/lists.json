@@ -1,0 +1,80 @@
+{
+  "about": "拦截列表的来源，和 Trafend 自己保持放行的“修正误拦”域名。只用宽松许可证的列表（不用 GPL），许可证记录在 docs/licenses/lists.md。",
+  "sources": [
+    {
+      "category": "malware",
+      "name": "URLhaus (malware-filter)",
+      "url": "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-hosts.txt",
+      "mirrors": [
+        "https://malware-filter.pages.dev/urlhaus-filter-hosts.txt",
+        "https://curbengh.github.io/malware-filter/urlhaus-filter-hosts.txt"
+      ],
+      "license": "CC0",
+      "note": "abuse.ch 2026-10-21 停了免密钥导出，这个镜像每 12 小时转发一次 URLhaus 数据"
+    },
+    {
+      "category": "malware",
+      "name": "Phishing.Database",
+      "url": "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt",
+      "mirrors": [
+        "https://cdn.jsdelivr.net/gh/Phishing-Database/Phishing.Database@master/phishing-domains-ACTIVE.txt",
+        "https://fastly.jsdelivr.net/gh/Phishing-Database/Phishing.Database@master/phishing-domains-ACTIVE.txt",
+        "https://gcore.jsdelivr.net/gh/Phishing-Database/Phishing.Database@master/phishing-domains-ACTIVE.txt"
+      ],
+      "license": "MIT",
+      "guard": true,
+      "note": "钓鱼和诈骗网站，每天检查还在不在；很大（约 40 万），会误收少数热门网站，所以过滤热门网站（guard）"
+    },
+    {
+      "category": "ads",
+      "name": "StevenBlack hosts",
+      "url": "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
+      "mirrors": [
+        "https://cdn.jsdelivr.net/gh/StevenBlack/hosts@master/hosts",
+        "https://fastly.jsdelivr.net/gh/StevenBlack/hosts@master/hosts",
+        "https://gcore.jsdelivr.net/gh/StevenBlack/hosts@master/hosts"
+      ],
+      "license": "MIT"
+    },
+    {
+      "category": "ads",
+      "name": "anti-AD",
+      "url": "https://anti-ad.net/domains.txt",
+      "mirrors": [
+        "https://raw.githubusercontent.com/privacy-protection-tools/anti-AD/master/anti-ad-domains.txt",
+        "https://cdn.jsdelivr.net/gh/privacy-protection-tools/anti-AD@master/anti-ad-domains.txt",
+        "https://fastly.jsdelivr.net/gh/privacy-protection-tools/anti-AD@master/anti-ad-domains.txt",
+        "https://gcore.jsdelivr.net/gh/privacy-protection-tools/anti-AD@master/anti-ad-domains.txt"
+      ],
+      "license": "MIT",
+      "note": "国内广告、追踪和统计域名，上面几个列表几乎不覆盖；自己的镜像国内能访问"
+    },
+    {
+      "category": "adult",
+      "name": "StevenBlack porn-only",
+      "url": "https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/porn-only/hosts",
+      "mirrors": [
+        "https://cdn.jsdelivr.net/gh/StevenBlack/hosts@master/alternates/porn-only/hosts",
+        "https://fastly.jsdelivr.net/gh/StevenBlack/hosts@master/alternates/porn-only/hosts",
+        "https://gcore.jsdelivr.net/gh/StevenBlack/hosts@master/alternates/porn-only/hosts"
+      ],
+      "license": "MIT"
+    }
+  ],
+  "fixes": [
+    {"domain": "s.youtube.com", "why": "YouTube 播放统计，拦了视频进度不保存"},
+    {"domain": "www.googleadservices.com.cn", "why": "谷歌搜索结果的跳转链接"},
+    {"domain": "clients4.google.com", "why": "Chrome 同步和检查更新"},
+    {"domain": "clients2.google.com", "why": "Chrome 扩展更新"},
+    {"domain": "login.microsoftonline.com", "why": "微软账号登录"},
+    {"domain": "msftconnecttest.com", "why": "Windows 判断有没有联网"},
+    {"domain": "captive.apple.com", "why": "苹果设备判断有没有联网"},
+    {"domain": "connectivitycheck.gstatic.com", "why": "安卓和 Chrome 判断有没有联网"},
+    {"domain": "dl.google.com", "why": "谷歌软件下载和更新"},
+    {"domain": "itunes.apple.com", "why": "App Store"},
+    {"domain": "apps.apple.com", "why": "App Store"},
+    {"domain": "cdn.jsdelivr.net", "why": "大量网站的前端资源，也是拦截列表的备用下载地址"},
+    {"domain": "github.com", "why": "代码托管"},
+    {"domain": "raw.githubusercontent.com", "why": "拦截列表的下载地址"}
+  ]
+}

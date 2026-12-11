@@ -47,7 +47,7 @@ type Options struct {
 	DataDir     string               // settings.json, trafend.db, history.db, lists/
 	DNSAddr     string               // local DNS server (development mode); "" for none
 	Interceptor platform.Interceptor // nil: none
-	Sources     []lists.Source       // nil: lists.DefaultSources
+	Sources     []lists.Source       // nil: lists.DefaultSources()
 	NoDownload  bool                 // never download lists (tests, offline)
 	NoNetwork   bool                 // no network watcher, portal check or upstream probes (tests)
 	Upstreams   []dns.Upstream       // override the configured resolvers (tests)
@@ -144,9 +144,6 @@ func New(opts Options) (*Engine, error) {
 	if opts.Interceptor == nil {
 		opts.Interceptor = platform.None{}
 	}
-	if opts.Sources == nil {
-		opts.Sources = lists.DefaultSources
-	}
 	e := &Engine{opts: opts, log: opts.Logger, bus: runtime.NewBus(), icpt: opts.Interceptor,
 		flows: map[uint64]*flowInfo{}, selfCheck: "pending", features: features.All{}}
 	e.caps = e.icpt.Capabilities()
@@ -209,10 +206,13 @@ func (e *Engine) loadCatalog() {
 			e.log.Warn("catalog: using the built-in one", "err", err)
 		}
 	}
-	if err := known.Load(b.Files["agents.json"]); err != nil {
+	load := func(b catalog.Bundle) error {
+		return errors.Join(known.Load(b.Files["agents.json"]), lists.LoadCatalog(b.Files["lists.json"]))
+	}
+	if err := load(b); err != nil {
 		e.log.Warn("catalog: using the built-in one", "from", b.Source, "err", err)
 		b = catalog.Builtin()
-		known.Load(b.Files["agents.json"])
+		load(b)
 	}
 	e.log.Info("catalog", "version", b.Version, "from", b.Source)
 }
@@ -284,7 +284,11 @@ func (e *Engine) startApps(context.Context) error {
 }
 
 func (e *Engine) startLists(context.Context) error {
-	e.lists = lists.New(e.path("lists"), e.opts.Sources, nil, e.log)
+	sources := e.opts.Sources
+	if sources == nil {
+		sources = lists.DefaultSources()
+	}
+	e.lists = lists.New(e.path("lists"), sources, nil, e.log)
 	var allowed []string
 	json.Unmarshal([]byte(e.apps.KV("allowedDomains")), &allowed)
 	e.lists.SetUserAllowed(allowed)

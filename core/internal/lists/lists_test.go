@@ -8,10 +8,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"trafend.local/core/internal/catalog"
 	"trafend.local/core/pkg/apitypes"
 )
 
@@ -70,8 +72,8 @@ func TestMirrorsLive(t *testing.T) {
 	if os.Getenv("TRAFEND_NET") == "" {
 		t.Skip("set TRAFEND_NET=1")
 	}
-	l := New(t.TempDir(), DefaultSources, nil, nil)
-	for _, src := range DefaultSources {
+	l := New(t.TempDir(), DefaultSources(), nil, nil)
+	for _, src := range DefaultSources() {
 		for _, u := range append([]string{src.URL}, src.Mirrors...) {
 			err := l.fetchURL(context.Background(), u, filepath.Join(t.TempDir(), "x.txt"), 0)
 			t.Logf("%-24s %v  %s", src.Name, err == nil, u)
@@ -174,5 +176,24 @@ func TestPrune(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, f)); (err == nil) != want {
 			t.Errorf("%s: kept %v, want %v", f, err == nil, want)
 		}
+	}
+}
+
+// TestLoadCatalog: list sources and fixes from the catalog are checked
+// before use.
+func TestLoadCatalog(t *testing.T) {
+	defer LoadCatalog(catalog.Builtin().Files["lists.json"])
+	for _, bad := range []string{
+		`{"sources":[]}`,
+		`{"sources":[{"category":"ads","name":"a","url":"http://x/a.txt","license":"MIT"}]}`,
+		`{"sources":[{"category":"nope","name":"a","url":"https://x/a.txt","license":"MIT"}]}`,
+		`{"sources":[{"category":"ads","name":"a","url":"https://x/a.txt","license":"MIT"}],"fixes":[{"domain":"https://x"}]}`,
+	} {
+		if LoadCatalog([]byte(bad)) == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+	if len(DefaultSources()) < 5 || !slices.Contains(Fixes(), "github.com") {
+		t.Fatalf("built-in lists replaced: %d sources", len(DefaultSources()))
 	}
 }

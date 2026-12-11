@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"hash/maphash"
@@ -16,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,70 +25,88 @@ import (
 
 	"golang.org/x/net/publicsuffix"
 
+	"trafend.local/core/internal/catalog"
 	"trafend.local/core/pkg/apitypes"
 )
 
 // Source is one list to download. Licences are recorded in
 // docs/licenses/lists.md; only permissive sources are used (no GPL lists).
 type Source struct {
-	Category string
-	Name     string
-	URL      string
-	License  string
+	Category string `json:"category"`
+	Name     string `json:"name"`
+	URL      string `json:"url"`
+	License  string `json:"license"`
 	// Mirrors are tried in turn when URL fails: GitHub and GitLab are
 	// often unreachable from mainland China.
-	Mirrors []string
+	Mirrors []string `json:"mirrors,omitempty"`
 	// Guard drops entries that are popular sites (popular.txt), for lists
 	// known to catch some by mistake.
-	Guard bool
+	Guard bool   `json:"guard,omitempty"`
+	Note  string `json:"note,omitempty"` // why this list, for whoever edits the catalog
 }
 
-// DefaultSources are the built-in lists.
-var DefaultSources = []Source{
-	// abuse.ch retired its keyless exports (2026-10-21); this mirror republishes
-	// the URLhaus data every 12 hours.
-	{Category: apitypes.ListMalware, Name: "URLhaus (malware-filter)", License: "CC0",
-		URL: "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-hosts.txt",
-		Mirrors: []string{"https://malware-filter.pages.dev/urlhaus-filter-hosts.txt",
-			"https://curbengh.github.io/malware-filter/urlhaus-filter-hosts.txt"}},
-	// Phishing and scam sites, checked daily to still be up; big (about
-	// 400,000 domains) and with a few popular sites caught by mistake, so
-	// guarded.
-	{Category: apitypes.ListMalware, Name: "Phishing.Database", License: "MIT", Guard: true,
-		URL:     "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt",
-		Mirrors: jsdelivr("Phishing-Database/Phishing.Database@master/phishing-domains-ACTIVE.txt")},
-	{Category: apitypes.ListAds, Name: "StevenBlack hosts", License: "MIT",
-		URL:     "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
-		Mirrors: jsdelivr("StevenBlack/hosts@master/hosts")},
-	// Chinese ad, tracking and analytics domains, which the lists above
-	// hardly cover; its own mirror is reachable from mainland China.
-	{Category: apitypes.ListAds, Name: "anti-AD", License: "MIT",
-		URL: "https://anti-ad.net/domains.txt",
-		Mirrors: append([]string{"https://raw.githubusercontent.com/privacy-protection-tools/anti-AD/master/anti-ad-domains.txt"},
-			jsdelivr("privacy-protection-tools/anti-AD@master/anti-ad-domains.txt")...)},
-	{Category: apitypes.ListAdult, Name: "StevenBlack porn-only", License: "MIT",
-		URL:     "https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/porn-only/hosts",
-		Mirrors: jsdelivr("StevenBlack/hosts@master/alternates/porn-only/hosts")},
+// Fix is a domain Trafend itself keeps unblocked ("修正误拦"): lists are
+// known to catch it and blocking it breaks common sites.
+type Fix struct {
+	Domain string `json:"domain"`
+	Why    string `json:"why,omitempty"`
 }
 
-// jsdelivr is a GitHub file on jsDelivr's CDNs.
-func jsdelivr(path string) []string {
+// listCatalog is lists.json in the catalog bundle.
+type listCatalog struct {
+	Sources []Source `json:"sources"`
+	Fixes   []Fix    `json:"fixes"`
+}
+
+var listCat atomic.Pointer[listCatalog]
+
+func init() {
+	if err := LoadCatalog(catalog.Builtin().Files["lists.json"]); err != nil {
+		panic("lists: lists.json: " + err.Error())
+	}
+}
+
+// LoadCatalog checks the list sources and fixes of a catalog and, when
+// they are sound, puts them in use for lists made from now on.
+func LoadCatalog(data []byte) error {
+	var c listCatalog
+	if err := json.Unmarshal(data, &c); err != nil {
+		return err
+	}
+	if len(c.Sources) == 0 {
+		return errors.New("no list sources")
+	}
+	names := map[string]bool{}
+	for _, s := range c.Sources {
+		if bitOf(s.Category) == 0 || s.Name == "" || names[s.Name] || s.License == "" {
+			return fmt.Errorf("list %q: bad category, name or licence", s.Name)
+		}
+		names[s.Name] = true
+		for _, u := range append([]string{s.URL}, s.Mirrors...) {
+			if !strings.HasPrefix(u, "https://") {
+				return fmt.Errorf("list %q: %q is not https", s.Name, u)
+			}
+		}
+	}
+	for _, f := range c.Fixes {
+		if f.Domain == "" || f.Domain != strings.ToLower(f.Domain) || strings.ContainsAny(f.Domain, ":/ *") {
+			return fmt.Errorf("bad fix %q", f.Domain)
+		}
+	}
+	listCat.Store(&c)
+	return nil
+}
+
+// DefaultSources are the lists the catalog names.
+func DefaultSources() []Source { return slices.Clone(listCat.Load().Sources) }
+
+// Fixes are the domains kept unblocked.
+func Fixes() []string {
 	var out []string
-	for _, host := range []string{"cdn.jsdelivr.net", "fastly.jsdelivr.net", "gcore.jsdelivr.net"} {
-		out = append(out, "https://"+host+"/gh/"+path)
+	for _, f := range listCat.Load().Fixes {
+		out = append(out, f.Domain)
 	}
 	return out
-}
-
-// Fixes are domains Trafend itself keeps unblocked ("修正误拦"): lists are
-// known to catch them and blocking them breaks common sites.
-var Fixes = []string{
-	"s.youtube.com", "www.googleadservices.com.cn",
-	"clients4.google.com", "clients2.google.com",
-	"login.microsoftonline.com", "msftconnecttest.com",
-	"captive.apple.com", "connectivitycheck.gstatic.com",
-	"dl.google.com", "itunes.apple.com", "apps.apple.com",
-	"cdn.jsdelivr.net", "github.com", "raw.githubusercontent.com",
 }
 
 // set holds the list domains by a 64-bit hash, not the names: half a
@@ -160,7 +180,7 @@ func New(dir string, sources []Source, client *http.Client, log *slog.Logger) *L
 	}
 	l := &Lists{dir: dir, sources: sources, client: client, log: log,
 		fixes: map[string]bool{}, info: map[string]apitypes.ListInfo{}, user: map[string]bool{}}
-	for _, d := range Fixes {
+	for _, d := range Fixes() {
 		l.fixes[d] = true
 	}
 	l.cur.Store(newSet(0))
