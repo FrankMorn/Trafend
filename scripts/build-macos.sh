@@ -207,3 +207,12 @@ if (( install )); then
 	echo "    open it and press 开启真实拦截, or run:"
 	echo "    \"/Applications/$(basename "$app")/Contents/MacOS/$(ls "$app/Contents/MacOS" | head -1)\" -sysext activate"
 fi
+
+# The build leaves copies of the app (Xcode's TrafendHost.app, mygo's
+# staging and output) that share its bundle identifier. Launch Services
+# registers them, may pick one of them over /Applications/Trafend.app, and
+# then Launchpad and the Apps view leave Trafend out: forget them all.
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+find "$out" -name "*.app" -type d -prune -print0 | while IFS= read -r -d '' a; do
+	"$lsregister" -u "$a" 2>/dev/null || true
+done
