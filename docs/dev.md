@@ -64,6 +64,8 @@ The data folder has a protected ACL:
 
 The service sets this at every start (`app/acl_windows.go`).
 
+`scripts/build-windows.sh` builds the Windows installer and the signed update on any system (cross-compiled; needs `makensis`, `brew install makensis` on a Mac); `--upload` adds them to the GitHub release of the version. See the script's header.
+
 To install or update the service from a fresh build:
 
 ```powershell

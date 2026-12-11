@@ -20,7 +20,7 @@ import (
 	"trafend.local/core/internal/platform"
 )
 
-var resources, _ = filepath.Abs("../../../../app/resources")
+var resources, _ = filepath.Abs("../../../../app/resources/windows-amd64")
 
 type nopHandler struct{}
 

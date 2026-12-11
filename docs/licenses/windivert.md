@@ -7,7 +7,7 @@ The Windows interception layer (`core/internal/platform/windivert`) uses WinDive
 | Version | 2.2.2-A (official release https://github.com/basil00/WinDivert/releases/tag/v2.2.2) |
 | Release zip SHA-256 | `63cb41763bb4b20f600b6de04e991a9c2be73279e317d4d82f237b150c5f3f15` |
 | License | Dual-licensed under LGPLv3 or GPLv2; **Trafend uses it under LGPLv3** |
-| Files we ship | `WinDivert.dll`, `WinDivert64.sys` (x64), `WinDivert-LICENSE.txt` (the original license text), in `app/resources/`, copied next to the exe when packaged |
+| Files we ship | `WinDivert.dll`, `WinDivert64.sys` (x64), `WinDivert-LICENSE.txt` (the original license text), in `app/resources/windows-amd64/` (Windows builds only), copied next to the exe when packaged |
 | Driver signature | `WinDivert64.sys` has a valid Authenticode signature; `WinDivert.dll` is unsigned in the official release |
 
 ## Obligations under LGPLv3 and how we meet them

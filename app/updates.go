@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	goruntime "runtime"
 	"strings"
 	"time"
 
@@ -92,7 +93,7 @@ func (st *state) checkUpdate(byHand bool) {
 			case found != nil && u.notified != found.Version:
 				u.notified = found.Version
 				mygo.NewNotification(mygo.NotificationOptions{ID: "update", Title: "Trafend " + found.Version + " 可以更新了",
-					Body: "打开 Trafend，点「更新并重启」。更新只需几秒，保护不会中断。", Silent: true}).Show()
+					Body: "打开 Trafend，点「更新并重启」，只需几秒。", Silent: true}).Show()
 			}
 			st.trayChanged()
 		})
@@ -146,8 +147,12 @@ func (st *state) updateBanner(c *ui.Context) {
 		return
 	}
 	ui.Column(c).Gap(8).Margin(0, 0, 24, 0).Children(func() {
+		how := "更新只需几秒：装好后 Trafend 自动重启，保护不会中断。"
+		if goruntime.GOOS == "windows" {
+			how = "更新只需几秒：装好后 Trafend 自动重启，再请你同意一次，更新后台服务。"
+		}
 		feedback.Alert(c, "Trafend "+u.found.Version+" 可以更新了", feedback.AlertProps{Type: feedback.Info,
-			Description: "更新只需几秒：装好后 Trafend 自动重启，保护不会中断。" + notesLine(u.found.Notes)})
+			Description: how + notesLine(u.found.Notes)})
 		ui.Row(c).Children(func() {
 			if action.Button(c, st.updateLabel(), action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Clicked() {
 				st.installUpdate()
