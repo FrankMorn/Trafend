@@ -133,3 +133,36 @@ func TestQuietTimeHoldsThePanel(t *testing.T) {
 	}
 	st.quietTest = ""
 }
+
+// TestMissedWhileAway: a question that runs out while nobody is there
+// comes back once someone is; one that ran out in front of the user
+// stays in 待决定 only.
+func TestMissedWhileAway(t *testing.T) {
+	st := newState()
+	st.prefs.Onboarded = true
+	now := time.Now()
+	ask := func(id string, expired bool) apitypes.Prompt {
+		return apitypes.Prompt{ID: id, AppID: id, AppName: id, Created: now.Add(-time.Minute), Expires: now.Add(-30 * time.Second), Expired: expired}
+	}
+	st.r.prompts = []apitypes.Prompt{ask("night", false)}
+	st.noteExpired()
+	st.quietTest = "away"
+	st.r.prompts = []apitypes.Prompt{ask("night", true)}
+	st.noteExpired()
+	st.quietTest = ""
+	st.r.prompts = append(st.r.prompts, ask("ignored", true))
+	st.noteExpired()
+	p, ok := st.currentPrompt()
+	if !ok || p.ID != "night" {
+		t.Fatalf("on return: %v %v", p.ID, ok)
+	}
+	st.r.prompts = st.r.prompts[1:] // answered
+	st.noteExpired()
+	if p, ok := st.currentPrompt(); ok {
+		t.Fatalf("asked again about one that ran out in front of the user: %v", p.ID)
+	}
+	if background(apitypes.Prompt{StartedBy: "launchd", AppPath: "/w/btlab/.venv/bin/python"}) == false ||
+		background(apitypes.Prompt{StartedBy: "launchd", AppPath: "/Applications/X.app/Contents/MacOS/X"}) {
+		t.Fatal("background")
+	}
+}

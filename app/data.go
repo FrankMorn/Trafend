@@ -268,6 +268,7 @@ func (st *state) loadSettings() {
 func (st *state) loadPrompts() {
 	call(st, apitypes.MPrompts, nil, func(p []apitypes.Prompt) {
 		st.r.prompts = p
+		st.noteExpired()
 		st.trayChanged()
 	})
 }

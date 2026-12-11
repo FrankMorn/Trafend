@@ -96,11 +96,14 @@ type state struct {
 	privOpen map[string]bool // privacy findings showing their evidence
 	// riskConns: the recent connections of an open finding, by its ID
 	// (nil entry: loading)
-	riskConns   map[string]*apitypes.LogPage
-	learnChoice int       // welcome page: index into learnChoices
-	weeklyBusy  bool      // a weekly summary is being put together
-	privScanAt  time.Time // when a privacy check was started from here
-	privDoneAt  time.Time // when its result shows (after the scan has shown long enough)
+	riskConns map[string]*apitypes.LogPage
+	// missed: questions that ran out while the user was away, asked
+	// again on return (noteExpired); seenExpired: expiries already looked at
+	missed, seenExpired map[string]bool
+	learnChoice         int       // welcome page: index into learnChoices
+	weeklyBusy          bool      // a weekly summary is being put together
+	privScanAt          time.Time // when a privacy check was started from here
+	privDoneAt          time.Time // when its result shows (after the scan has shown long enough)
 
 	aq         appQuery
 	lq         logQuery

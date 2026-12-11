@@ -39,7 +39,56 @@ func (st *state) currentPrompt() (apitypes.Prompt, bool) {
 		}
 		return p, true
 	}
+	// then the questions that ran out while nobody was there, once
+	// someone is
+	for _, p := range st.r.prompts {
+		if st.missed[p.ID] && !st.promptLater[p.ID] {
+			return p, true
+		}
+	}
 	return apitypes.Prompt{}, false
+}
+
+// noteExpired remembers the questions that ran out while the user was
+// away (or the screen locked, or a game was on): they come back in the
+// panel when the user is, instead of only waiting in 待决定.
+func (st *state) noteExpired() {
+	if st.missed == nil {
+		st.missed = map[string]bool{}
+	}
+	live := map[string]bool{}
+	for _, p := range st.r.prompts {
+		live[p.ID] = true
+		if p.Expired && !st.seenExpired[p.ID] {
+			if st.seenExpired == nil {
+				st.seenExpired = map[string]bool{}
+			}
+			st.seenExpired[p.ID] = true
+			if st.quiet() != "" {
+				st.missed[p.ID] = true
+			}
+		}
+	}
+	for id := range st.missed {
+		if !live[id] {
+			delete(st.missed, id)
+		}
+	}
+	for id := range st.seenExpired {
+		if !live[id] {
+			delete(st.seenExpired, id)
+		}
+	}
+}
+
+// background reports a question from a job the system starts on its own
+// (a LaunchAgent, a cron job): it connects whether or not anyone is there.
+func background(p apitypes.Prompt) bool {
+	switch strings.ToLower(p.StartedBy) {
+	case "launchd", "cron":
+		return !strings.Contains(p.AppPath, ".app/")
+	}
+	return false
 }
 
 // openPanel creates the (hidden) prompt window once; syncPanel shows it.
@@ -136,6 +185,20 @@ func (st *state) panelHeight(p apitypes.Prompt) int {
 	if p.Caution != "" {
 		h += 36
 	}
+	if p.Cmdline != "" {
+		h += 18
+		if len([]rune(p.Cmdline)) > 48 {
+			h += 18 // two lines
+		}
+	}
+	if background(p) {
+		h += 36
+	} else if p.StartedBy != "" {
+		h += 18
+	}
+	if p.Expired {
+		h += 18 // the note takes two lines
+	}
 	return h
 }
 
@@ -189,6 +252,9 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			}
 		})
 		note := fmt.Sprintf("%d 秒内不选，就先拒绝这一次", secs)
+		if p.Expired {
+			note = "你刚才不在，它的连接先被拒绝了。现在决定，它下次联网就照办"
+		}
 		if n := len(st.r.prompts) - 1; n > 0 {
 			note += fmt.Sprintf(" · 还有 %d 个在等", n)
 		}
@@ -197,7 +263,10 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			if p.Cmdline != "" {
 				ui.Text(c, p.Cmdline).FontSize(12).TextColor(tk.TextTertiary).MaxLines(2).Selectable()
 			}
-			if p.StartedBy != "" {
+			if background(p) {
+				ui.Text(c, "后台任务：开机或定时自己运行，你不在时也会联网。允许或拒绝后就不再问。").
+					FontSize(12).LineHeight(1.5).TextColor(tk.TextSecondary)
+			} else if p.StartedBy != "" {
 				ui.Text(c, fromVia(viaName(p.StartedBy))).FontSize(12).TextColor(tk.TextTertiary)
 			}
 			if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {

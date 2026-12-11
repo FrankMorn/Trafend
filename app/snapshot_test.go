@@ -198,6 +198,19 @@ func TestSnapshots(t *testing.T) {
 		df, _ := os.Create(filepath.Join(dir, "app-"+mode+"-panel-dev.png"))
 		png.Encode(df, dt.Image())
 		df.Close()
+		// a nightly job's question that ran out while nobody was there
+		st.r.prompts = []apitypes.Prompt{{ID: "night-snap", AppID: "dev:python:/users/a/btlab", AppName: "Python · btlab",
+			AppPath: "/Users/a/.local/share/uv/python/cpython-3.14.7-macos-aarch64-none/bin/python3.14", Domain: "fapi.binance.com",
+			Cmdline: "/Users/a/btlab/.venv/bin/python /Users/a/btlab/.venv/bin/btlab watch --every 30", StartedBy: "launchd",
+			Created: now.Add(-time.Hour), Expires: now.Add(-time.Hour + 15*time.Second), Expired: true}}
+		st.missed = map[string]bool{"night-snap": true}
+		nt := ui.NewTester(st.panelView, panelW, st.panelHeight(st.r.prompts[0]))
+		nt.SetDark(dark)
+		nt.Advance(400 * time.Millisecond)
+		nf, _ := os.Create(filepath.Join(dir, "app-"+mode+"-panel-missed.png"))
+		png.Encode(nf, nt.Image())
+		nf.Close()
+		st.missed = nil
 		// an unsigned program in Downloads: a line of caution
 		st.r.prompts = append([]apitypes.Prompt{{ID: "odd-snap", AppID: "odd", AppName: "setup", AppPath: `C:\Users\a\Downloads\setup.exe`,
 			Caution: "没有数字签名，又是从下载或临时文件夹里运行的，不像正常安装的软件。不认识它就拒绝。",
