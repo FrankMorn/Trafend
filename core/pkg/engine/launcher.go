@@ -1,7 +1,7 @@
 package engine
 
 import (
-	"path/filepath"
+	"path"
 	"strings"
 
 	"trafend.local/core/internal/known"
@@ -25,7 +25,7 @@ func (e *Engine) allowedLauncher(p *platform.Process) string {
 		return ""
 	}
 	root := installRoot(l.Path)
-	if root == "" || !strings.HasPrefix(strings.ToLower(filepath.Clean(p.Path)), root) {
+	if root == "" || !strings.HasPrefix(slashed(p.Path), root) {
 		return ""
 	}
 	return a.Name
@@ -35,15 +35,21 @@ func launcherReason(by string) apitypes.Reason {
 	return apitypes.Reason{Decider: apitypes.DeciderLauncher, Text: "没等到你的回答；它跟着 " + by + " 一起装、由它启动，先放行"}
 }
 
+// slashed is a path in lower case with forward slashes, the same on every
+// platform (Windows paths are compared on Linux in tests).
+func slashed(p string) string {
+	return path.Clean(strings.ToLower(strings.ReplaceAll(p, "\\", "/")))
+}
+
 // installRoot is the folder a program is installed in, above the usual
-// subfolders for executables, lower-case and ending in a separator.
-// Programs straight in a shared folder (Program Files, /usr/bin) have none.
-func installRoot(path string) string {
-	dir := filepath.Dir(filepath.Clean(strings.ReplaceAll(path, "\\", string(filepath.Separator))))
+// subfolders for executables, slashed and ending in "/". Programs straight
+// in a shared folder (Program Files, /usr/bin) have none.
+func installRoot(p string) string {
+	dir := path.Dir(slashed(p))
 	for {
-		switch strings.ToLower(filepath.Base(dir)) {
+		switch path.Base(dir) {
 		case "bin", "cmd", "sbin", "libexec", "lib", "mingw64", "mingw32", "usr", "x64", "x86", "macos", "contents", "git-core":
-			parent := filepath.Dir(dir)
+			parent := path.Dir(dir)
 			if parent == dir {
 				return ""
 			}
@@ -52,12 +58,12 @@ func installRoot(path string) string {
 		}
 		break
 	}
-	switch strings.ToLower(filepath.Base(dir)) {
-	case "", ".", string(filepath.Separator), "program files", "program files (x86)", "programs", "local", "opt", "applications":
+	switch path.Base(dir) {
+	case "", ".", "/", "program files", "program files (x86)", "programs", "local", "opt", "applications":
 		return ""
 	}
-	if len(strings.Split(strings.Trim(filepath.ToSlash(dir), "/"), "/")) < 2 {
+	if strings.Count(strings.Trim(dir, "/"), "/") < 1 {
 		return ""
 	}
-	return strings.ToLower(dir) + string(filepath.Separator)
+	return dir + "/"
 }

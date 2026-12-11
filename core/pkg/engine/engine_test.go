@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net"
 	"net/netip"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -471,15 +470,12 @@ func TestLauncherKeepsHelpersWorking(t *testing.T) {
 }
 
 func TestInstallRoot(t *testing.T) {
-	if runtime.GOOS != "windows" {
-		t.Skip("Windows paths")
-	}
 	for in, want := range map[string]string{
-		`C:\Program Files\Git\mingw64\bin\git.exe`:       `c:\program files\git\`,
-		`C:\Program Files\Git\cmd\git.exe`:               `c:\program files\git\`,
-		`C:\Program Files\Go\bin\go.exe`:                 `c:\program files\go\`,
+		`C:\Program Files\Git\mingw64\bin\git.exe`:       `c:/program files/git/`,
+		`C:\Program Files\Git\cmd\git.exe`:               `c:/program files/git/`,
+		`C:\Program Files\Go\bin\go.exe`:                 `c:/program files/go/`,
 		`C:\Program Files\notepad.exe`:                   "",
-		`C:\Users\a\AppData\Local\Programs\x\x.exe`:      `c:\users\a\appdata\local\programs\x\`,
+		`C:\Users\a\AppData\Local\Programs\x\x.exe`:      `c:/users/a/appdata/local/programs/x/`,
 		`C:\Users\a\AppData\Local\Programs\bin\tool.exe`: "",
 		`C:\tool.exe`: "",
 	} {
