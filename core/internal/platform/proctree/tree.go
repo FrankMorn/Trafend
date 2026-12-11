@@ -38,7 +38,11 @@ type Tree struct {
 	mu     sync.Mutex
 	agents map[int]cached[*platform.AgentRef]
 	procs  map[int]cached[*platform.Process]
+	runs   map[int]cached[run]
 }
+
+// run is what a program outside an app bundle runs, and who started it.
+type run struct{ cmdline, dir, by string }
 
 type cached[T any] struct {
 	start int64
@@ -58,6 +62,61 @@ func (t *Tree) Fill(p *platform.Process) {
 	if p.Agent == nil {
 		p.Agent = t.agentOf(p.PID, p.StartTime, p.Path, 0)
 	}
+	t.fillRun(p)
+	if p.Responsible != nil && p.Responsible.PID > 1 {
+		r := *p.Responsible // shared through the cache
+		t.fillRun(&r)       // go run's project is go's folder
+		p.Responsible = &r
+	}
+}
+
+// fillRun sets Cmdline, Dir and StartedBy of a program outside an app
+// bundle and the system's own folders.
+func (t *Tree) fillRun(p *platform.Process) {
+	if p.Cmdline != "" || p.Path == "" || strings.Contains(p.Path, ".app/") {
+		return
+	}
+	for _, sys := range []string{"/System/", "/Library/Apple/", "/usr/libexec/", "/usr/sbin/", "/sbin/"} {
+		if strings.HasPrefix(p.Path, sys) {
+			return
+		}
+	}
+	t.mu.Lock()
+	e, ok := t.runs[p.PID]
+	t.mu.Unlock()
+	if !ok || e.start != p.StartTime {
+		r := run{cmdline: known.Redact(t.OS.Cmdline(p.PID)), dir: t.OS.Dir(p.PID), by: t.startedBy(p.PID, p.StartTime)}
+		e = cached[run]{p.StartTime, r, time.Now()}
+		t.mu.Lock()
+		t.runs = put(t.runs, p.PID, e)
+		t.mu.Unlock()
+	}
+	p.Cmdline, p.Dir, p.StartedBy = e.v.cmdline, e.v.dir, e.v.by
+}
+
+// startedBy names the program that started pid past shells: Terminal,
+// Visual Studio Code, cron, or launchd for a job launchd started itself
+// (a LaunchAgent, a login item).
+func (t *Tree) startedBy(pid int, start int64) string {
+	for range 6 {
+		ppid := t.OS.Parent(pid)
+		if ppid == 1 {
+			return "launchd"
+		}
+		ppid, pstart := t.parent(pid, start)
+		if ppid == 0 {
+			return ""
+		}
+		path := t.OS.Path(ppid)
+		if path == "" {
+			return ""
+		}
+		if name := strings.TrimPrefix(strings.ToLower(filepath.Base(path)), "-"); !passThrough[name] {
+			return AppName(path)
+		}
+		pid, start = ppid, pstart
+	}
+	return ""
 }
 
 // AgentOf is the agent of a running process (for tools and tests).
@@ -109,6 +168,7 @@ func (t *Tree) describe(pid int, start int64) *platform.Process {
 	}
 	p.StartTime = start
 	p.Agent, p.Launcher = nil, nil
+	p.Cmdline, p.Dir, p.StartedBy = "", "", ""
 	t.mu.Lock()
 	t.procs = put(t.procs, pid, cached[*platform.Process]{start, p, time.Now()})
 	t.mu.Unlock()
@@ -208,6 +268,7 @@ var passThrough = map[string]bool{
 	"zsh": true, "bash": true, "sh": true, "dash": true, "fish": true, "nu": true, "login": true,
 	"tmux": true, "screen": true, "sudo": true, "env": true, "script": true,
 	"node": true, "bun": true, "npx": true,
+	"uv": true, "uvx": true, "npm": true, "pnpm": true, "yarn": true, "poetry": true, "pipenv": true, "make": true,
 }
 
 // AppName is the outermost .app of a path without ".app" (Visual Studio

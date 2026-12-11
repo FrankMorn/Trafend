@@ -85,3 +85,28 @@ func TestAppName(t *testing.T) {
 		}
 	}
 }
+
+func TestRun(t *testing.T) {
+	os := fakeOS{
+		1:  {path: "/sbin/launchd"},
+		50: {parent: 1, start: 30, path: "/opt/py/bin/python3.14", cmd: "python3 /w/btlab/.venv/bin/btlab watch --token s3cret", dir: "/"},
+		60: {parent: 4, start: 31, path: "/opt/py/bin/python3.14", cmd: "python3 job.py", dir: "/w/x"},
+		4:  mac[4], 3: mac[3], 2: mac[2],
+	}
+	tr := &Tree{OS: os}
+	job := &platform.Process{PID: 50, StartTime: 30, Path: os[50].path}
+	tr.Fill(job)
+	if job.Cmdline != "python3 /w/btlab/.venv/bin/btlab watch --token …" || job.Dir != "/" || job.StartedBy != "launchd" {
+		t.Fatalf("launchd job: %+v", job)
+	}
+	term := &platform.Process{PID: 60, StartTime: 31, Path: os[60].path}
+	tr.Fill(term)
+	if term.StartedBy != "Terminal" || term.Dir != "/w/x" {
+		t.Fatalf("from Terminal: %+v", term)
+	}
+	app := &platform.Process{PID: 2, StartTime: 10, Path: mac[2].path}
+	tr.Fill(app)
+	if app.Cmdline != "" || app.StartedBy != "" {
+		t.Fatalf("app bundle: %+v", app)
+	}
+}

@@ -1014,6 +1014,9 @@ func (e *Engine) newFlow(f platform.Flow) platform.Decision {
 		conn.Agent, conn.Session = a.Kind, fmt.Sprintf("%s-%d-%d", a.Kind, a.PID, a.StartTime)
 		conn.AgentDir, conn.AgentVia = a.Dir, a.Via
 	}
+	if f.Proc != nil {
+		conn.Cmdline, conn.Dir, conn.StartedBy = f.Proc.Cmdline, f.Proc.Dir, f.Proc.StartedBy
+	}
 	if f.Self || res.Reason.Decider == apitypes.DeciderInternal && s.IP.IsLoopback() {
 		// not worth a log line
 		if res.Verdict == apitypes.Block {
@@ -1080,6 +1083,8 @@ func (e *Engine) ask(f platform.Flow, s verdict.Subject, conn apitypes.Connectio
 		} else if d == platform.Drop && e.caps.CanRetroDrop {
 			e.interceptor().Update(f.ID, d)
 		}
+	}, func(p *apitypes.Prompt) {
+		p.Cmdline, p.StartedBy = conn.Cmdline, conn.StartedBy
 	})
 	mu.Lock()
 	returned = true

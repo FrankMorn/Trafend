@@ -91,6 +91,36 @@ func TestToolchainsMerge(t *testing.T) {
 	}
 }
 
+func TestScriptProjects(t *testing.T) {
+	s, err := Open(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	py := "/opt/homebrew/bin/python3.14"
+	plain, _ := s.Resolve(&platform.Process{PID: 1, Path: py, Cmdline: "python3", Dir: "/"})
+	if plain.ID != "dev:python" || plain.Name != "Python" {
+		t.Fatalf("plain python: %+v", plain)
+	}
+	s.SetState(plain.ID, apitypes.Allowed)
+	bt, _ := s.Resolve(&platform.Process{PID: 2, Path: py, Dir: "/",
+		Cmdline: "python /Users/a/btlab/.venv/bin/btlab watch --every 30"})
+	if bt.ID != "dev:python:/users/a/btlab" || bt.Name != "Python · btlab" || bt.State != apitypes.Allowed {
+		t.Fatalf("btlab: %+v", bt)
+	}
+	s.SetState(bt.ID, apitypes.Denied)
+	ot, _ := s.Resolve(&platform.Process{PID: 3, Path: py, Dir: "/",
+		Cmdline: "python /Users/a/otoku/.venv/bin/otoku run"})
+	if ot.ID == bt.ID || ot.State != apitypes.Allowed {
+		t.Fatalf("otoku: %+v", ot)
+	}
+	if _, ok := s.Get(bt.ID); !ok {
+		t.Fatal("one project replaced another")
+	}
+	if a, _ := s.Get("dev:python"); a.State != apitypes.Allowed {
+		t.Fatalf("toolchain changed: %+v", a)
+	}
+}
+
 // windowsPaths skips tests built on Windows paths (C:\...) elsewhere,
 // where filepath splits on "/" only.
 func windowsPaths(t *testing.T) {

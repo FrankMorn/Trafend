@@ -194,6 +194,12 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 		}
 		ui.Column(c).Gap(3).Margin(0, 0, 0, 42).Children(func() {
 			st.pathLink(c, tk, p.AppPath, 12)
+			if p.Cmdline != "" {
+				ui.Text(c, p.Cmdline).FontSize(12).TextColor(tk.TextTertiary).MaxLines(2).Selectable()
+			}
+			if p.StartedBy != "" {
+				ui.Text(c, fromVia(viaName(p.StartedBy))).FontSize(12).TextColor(tk.TextTertiary)
+			}
 			if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
 				// recognized, but not where installed software lives
 				ui.Text(c, "它的名字像 VPN 或代理软件，但放在下载或临时文件夹里。确认是你自己装的再允许。").

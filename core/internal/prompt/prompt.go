@@ -59,8 +59,9 @@ func caution(app apitypes.App) string {
 }
 
 // Ask holds a connection of app until the user answers or timeout passes.
-// A second connection of the same app joins the open prompt.
-func (m *Manager) Ask(app apitypes.App, domain string, timeout time.Duration, w Waiter) apitypes.Prompt {
+// A second connection of the same app joins the open prompt. with fills in
+// more about the connection (its command line) when a prompt is made.
+func (m *Manager) Ask(app apitypes.App, domain string, timeout time.Duration, w Waiter, with ...func(*apitypes.Prompt)) apitypes.Prompt {
 	appID, appName := app.ID, app.Name
 	m.mu.Lock()
 	e, ok := m.byApp[appID]
@@ -83,6 +84,9 @@ func (m *Manager) Ask(app apitypes.App, domain string, timeout time.Duration, w 
 	now := m.now()
 	e = &entry{p: apitypes.Prompt{ID: newID(), AppID: appID, AppName: appName, AppPath: app.Path, Domain: domain,
 		Caution: caution(app), Created: now, Expires: now.Add(timeout), Waiting: 1}, waiters: []Waiter{w}}
+	for _, f := range with {
+		f(&e.p)
+	}
 	m.byApp[appID] = e
 	noUI := m.HasUI != nil && !m.HasUI()
 	if !noUI {

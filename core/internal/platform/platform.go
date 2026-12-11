@@ -31,6 +31,13 @@ type Process struct {
 	// (git.exe for git-lfs.exe), when the platform can tell. Only its own
 	// fields are set.
 	Launcher *Process `json:"launcher,omitempty"`
+	// Cmdline (secrets hidden, shortened) and Dir, the working folder, of
+	// a program outside an app bundle, and StartedBy, the program that
+	// started it past shells ("launchd" for a launchd job), when the
+	// platform can tell. For people: what a script is and who ran it.
+	Cmdline   string `json:"cmdline,omitempty"`
+	Dir       string `json:"dir,omitempty"`
+	StartedBy string `json:"startedBy,omitempty"`
 }
 
 // AgentRef names one run of an AI coding agent: which agent, and its

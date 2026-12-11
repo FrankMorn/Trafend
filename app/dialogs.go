@@ -108,6 +108,19 @@ func (st *state) recordDialog(c *ui.Context, tk *theme.Tokens) {
 					ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() { st.pathLink(c, tk, path, 13) })
 				})
 			}
+			if e.StartedBy != "" {
+				row("启动者", viaName(e.StartedBy))
+			}
+			if e.Agent != "" {
+				who := e.Agent
+				if e.AgentDir != "" {
+					who += " · " + projectName(e.AgentDir)
+				}
+				if v := viaLabel(e.AgentVia); v != "" {
+					who += "（" + fromVia(v) + "）"
+				}
+				row("AI 会话", who)
+			}
 			row("网站", e.Domain)
 			if e.SNI != "" && e.SNI != e.Domain {
 				row("握手里的", e.SNI)
@@ -139,6 +152,11 @@ func (st *state) recordDialog(c *ui.Context, tk *theme.Tokens) {
 					kind = "DNS 查询"
 				}
 				row("类型", kind)
+				row("命令行", e.Cmdline)
+				row("工作目录", e.Dir)
+				if e.Agent != "" {
+					row("AI 目录", e.AgentDir)
+				}
 				row("地址", e.RemoteIP)
 				if e.RemotePort > 0 {
 					row("端口", fmt.Sprint(e.RemotePort))
@@ -176,10 +194,12 @@ func (st *state) recordDialog(c *ui.Context, tk *theme.Tokens) {
 // welcomePage is the first-run guide (design §7.1): what it does, the
 // preset, then turn protection on.
 func (st *state) welcomePage(c *ui.Context, tk *theme.Tokens) {
-	page(c, 560, 28, func() {
+	page(c, 560, 24, func() {
 		ui.Column(c).Gap(12).Children(func() {
-			logo(c, tk.Dark, 36)
-			ui.Text(c, "欢迎使用 Trafend").FontSize(26).FontWeight(600).LetterSpacing(-0.3)
+			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+				logo(c, tk.Dark, 32)
+				ui.Text(c, "欢迎使用 Trafend").FontSize(24).FontWeight(600).LetterSpacing(-0.3)
+			})
 			ui.Column(c).Gap(6).Children(func() {
 				for i, s := range []string{
 					"它能看到哪个应用在联网、连去了哪里。",

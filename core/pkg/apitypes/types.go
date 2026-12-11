@@ -132,6 +132,12 @@ type Connection struct {
 	// program that started it (WindowsTerminal, Code…).
 	AgentDir string `json:"agentDir,omitempty"`
 	AgentVia string `json:"agentVia,omitempty"`
+	// Cmdline (secrets hidden), Dir and StartedBy of a program outside an
+	// app bundle: what script ran, in which folder, started by whom
+	// (Terminal, launchd…).
+	Cmdline   string `json:"cmdline,omitempty"`
+	Dir       string `json:"dir,omitempty"`
+	StartedBy string `json:"startedBy,omitempty"`
 }
 
 // AgentSession is one run of an AI coding agent and where everything it
@@ -232,8 +238,12 @@ type Prompt struct {
 	Domain  string `json:"domain,omitempty"`
 	// Caution is a line worth reading before allowing: an unsigned
 	// program running from a download or temporary folder.
-	Caution string    `json:"caution,omitempty"`
-	Created time.Time `json:"created"`
+	Caution string `json:"caution,omitempty"`
+	// Cmdline and StartedBy of a script or command-line program (see
+	// Connection): which script of a toolchain is asking.
+	Cmdline   string    `json:"cmdline,omitempty"`
+	StartedBy string    `json:"startedBy,omitempty"`
+	Created   time.Time `json:"created"`
 	Expires time.Time `json:"expires"`
 	Waiting int       `json:"waiting"` // connections held for it
 	Expired bool      `json:"expired"` // timed out; still answerable

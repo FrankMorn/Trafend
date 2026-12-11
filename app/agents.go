@@ -589,8 +589,12 @@ func viaName(via string) string {
 	switch strings.ToLower(via) {
 	case "windowsterminal":
 		return "Windows Terminal"
-	case "code", "code - insiders":
+	case "code", "code - insiders", "visual studio code":
 		return "VS Code"
+	case "launchd":
+		return "系统的定时或后台任务（launchd）"
+	case "cron":
+		return "定时任务（cron）"
 	case "powershell", "pwsh":
 		return "PowerShell"
 	case "cmd":

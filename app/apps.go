@@ -169,6 +169,9 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 					ui.Text(c, "这是 VPN 或代理软件（梯子）。Trafend 认出了它，自动允许它联网，也不接管它自己查网址，免得它断网。"+
 						"注意：经过它的流量，在 Trafend 里都算在它名下，看不到最终去向。").
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
+				} else if proj := a.Meta["project"]; a.Kind == "dev" && proj != "" {
+					ui.Text(c, "项目 "+proj+" 里的脚本：用这个开发工具运行的、在这个文件夹里的程序都算在这里，和别的项目分开允许或拒绝。").
+						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				} else if a.Kind == "dev" {
 					ui.Text(c, "开发工具：它的所有版本，以及它编译后临时运行的程序（比如 go run、cargo run 生成的），都算在这一个应用里。"+
 						"打开「设置 → 开发者模式」后，它下载依赖不再询问。").

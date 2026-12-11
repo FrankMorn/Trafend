@@ -5,6 +5,7 @@ package apps
 import (
 	"database/sql"
 	"encoding/json"
+	"maps"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -107,7 +108,12 @@ func (s *Store) Fingerprint(p *platform.Process) string {
 		p = p.Responsible
 	}
 	if t, ok := known.Toolchain(p.Path); ok {
-		return DevPrefix + t.Key // every version of a toolchain is one app
+		// every version of a toolchain is one app; each project it runs
+		// is one of its own (Python · btlab)
+		if _, project := known.Script(p.Path, p.Cmdline, p.Dir); project != "" {
+			return DevPrefix + t.Key + ":" + strings.ToLower(filepath.ToSlash(project))
+		}
+		return DevPrefix + t.Key
 	}
 	switch {
 	case p.TeamID != "" && p.SigningID != "":
@@ -154,7 +160,7 @@ func (s *Store) legacyIDs(p *platform.Process) []string {
 	if t, ok := known.Toolchain(p.Path); ok {
 		var out []string
 		for id, a := range s.apps {
-			if o, ok := known.Toolchain(a.Path); ok && o.Key == t.Key && id != DevPrefix+t.Key {
+			if o, ok := known.Toolchain(a.Path); ok && o.Key == t.Key && !strings.HasPrefix(id, DevPrefix) {
 				out = append(out, id)
 			}
 		}
@@ -202,9 +208,19 @@ func (s *Store) Resolve(p *platform.Process) (app apitypes.App, created bool) {
 	}
 	a := &apitypes.App{ID: id, State: apitypes.Undecided, FirstSeen: s.now()}
 	describe(a, p)
+	// a project starts with what the user decided for its toolchain
+	tool, _, project := strings.Cut(strings.TrimPrefix(id, DevPrefix), ":")
+	project = project && strings.HasPrefix(id, DevPrefix)
+	if o, ok := s.apps[DevPrefix+tool]; ok && project {
+		a.State, a.Overrides, a.BlockedSites = o.State, maps.Clone(o.Overrides), slices.Clone(o.BlockedSites)
+	}
 	// carry the user's decision over from an ID of an earlier version
 	var gone []string
-	for _, old := range s.legacyIDs(p) {
+	var legacy []string
+	if !project {
+		legacy = s.legacyIDs(p)
+	}
+	for _, old := range legacy {
 		o := s.apps[old]
 		if a.State == apitypes.Undecided || o.State == apitypes.Denied {
 			a.State = o.State
@@ -251,6 +267,10 @@ func describe(a *apitypes.App, p *platform.Process) {
 	a.Vendor = p.Vendor
 	if t, ok := known.Toolchain(p.Path); ok {
 		a.Name, a.Kind, a.Vendor = t.Name, "dev", "开发工具"
+		if _, project := known.Script(p.Path, p.Cmdline, p.Dir); project != "" {
+			a.Name += " · " + path.Base(filepath.ToSlash(project))
+			a.Meta = map[string]string{"project": project}
+		}
 	}
 	if p.Platform {
 		a.System = true
