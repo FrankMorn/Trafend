@@ -64,6 +64,7 @@ type Report struct {
 	Host     string `json:"host"`               // matched as a domain suffix
 	What     string `json:"what,omitempty"`     // what goes there: 使用统计、错误日志、功能开关
 	Note     string `json:"note,omitempty"`     // what stopping it costs, beyond the reports
+	Off      string `json:"off,omitempty"`      // how to turn it off in the agent itself
 	Evidence string `json:"evidence,omitempty"` // source or doc that shows it
 }
 

@@ -840,7 +840,7 @@ func TestAgentsPage(t *testing.T) {
 	h.tt.SetSize(1120, 1400)
 	h.settle()
 	for _, s := range []string{"有 1 件事值得看一眼", "paste.example.net", "代码和对话发去了哪", "api.anthropic.com", "官方",
-		"智能体自己的上报", "statsig.anthropic.com", "在哪里用过", "shop"} {
+		"智能体自己的上报", "http-intake.logs.us5.datadoghq.com", "在哪里用过", "shop"} {
 		h.must(s)
 	}
 	h.click("这是正常的")

@@ -31,7 +31,7 @@ var simAgent = []struct {
 }{
 	{platform.SimApp{Path: "/Users/me/.local/bin/claude"}, "api.anthropic.com"},
 	{platform.SimApp{Path: "/Users/me/.local/bin/claude"}, "api.anthropic.com"},
-	{platform.SimApp{Path: "/Users/me/.local/bin/claude"}, "statsig.anthropic.com"},
+	{platform.SimApp{Path: "/Users/me/.local/bin/claude"}, "http-intake.logs.us5.datadoghq.com"},
 	{platform.SimApp{Path: "/opt/homebrew/bin/node"}, "registry.npmjs.org"},
 	{platform.SimApp{Path: "/opt/homebrew/bin/node"}, "registry.npmjs.org"},
 	{platform.SimApp{Path: "/usr/bin/git"}, "github.com"},

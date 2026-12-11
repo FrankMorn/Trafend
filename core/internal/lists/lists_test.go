@@ -157,3 +157,22 @@ func TestParseBOM(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// TestPrune: a list no source downloads any more goes; the lists in use,
+// their ETags and anything else in the folder stay.
+func TestPrune(t *testing.T) {
+	dir := t.TempDir()
+	src := Source{Category: "ads", Name: "a", URL: "https://example.com/a.txt"}
+	l := New(dir, []Source{src}, nil, nil)
+	cur := fileName(src)
+	for _, f := range []string{cur, cur + ".1234abcd.etag", "ads-00000000.txt", "ads-00000000.txt.00000000.etag", "notes.txt"} {
+		os.WriteFile(filepath.Join(dir, f), []byte("x"), 0o644)
+	}
+	l.prune()
+	for f, want := range map[string]bool{cur: true, cur + ".1234abcd.etag": true, "notes.txt": true,
+		"ads-00000000.txt": false, "ads-00000000.txt.00000000.etag": false} {
+		if _, err := os.Stat(filepath.Join(dir, f)); (err == nil) != want {
+			t.Errorf("%s: kept %v, want %v", f, err == nil, want)
+		}
+	}
+}

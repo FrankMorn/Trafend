@@ -28,8 +28,9 @@ func TestAgentOf(t *testing.T) {
 
 func TestPlaceOf(t *testing.T) {
 	for d, want := range map[string]string{
-		"api.anthropic.com": PlaceModel, "open.bigmodel.cn": PlaceModel, "statsig.anthropic.com": PlaceReport, "claude.ai": PlaceOwn, "http-intake.logs.us5.datadoghq.com": PlaceReport,
-		"registry.npmjs.org": PlaceRegistry, "api.github.com": PlaceCode, "paste.example.net": PlaceOther, "": PlaceOther,
+		"api.anthropic.com": PlaceModel, "open.bigmodel.cn": PlaceModel, "statsig.anthropic.com": PlaceOwn, "claude.ai": PlaceOwn, "http-intake.logs.us5.datadoghq.com": PlaceReport,
+		"browser-intake-us5-datadoghq.com": PlaceReport,
+		"registry.npmjs.org":               PlaceRegistry, "api.github.com": PlaceCode, "paste.example.net": PlaceOther, "": PlaceOther,
 	} {
 		if got := PlaceOf("claude", d); got != want {
 			t.Errorf("%q: %s", d, got)
@@ -87,5 +88,20 @@ func TestLoad(t *testing.T) {
 	}
 	if k, ok := AgentOf(`C:\Program Files\X\xagent.exe`, ""); !ok || k != "x" || AgentName("claude") != "claude" {
 		t.Errorf("new catalog not in use: %q %v", k, ok)
+	}
+}
+
+// TestReportsHaveEvidence: a report host goes in the catalog only with
+// what goes there and the source or doc that shows it.
+func TestReportsHaveEvidence(t *testing.T) {
+	for k, a := range Current().Agents {
+		for _, r := range a.Reports {
+			if r.What == "" || r.Evidence == "" {
+				t.Errorf("%s: %s has no what or evidence", k, r.Host)
+			}
+			if PlaceOf(k, r.Host) != PlaceReport {
+				t.Errorf("%s: %s is %s", k, r.Host, PlaceOf(k, r.Host))
+			}
+		}
 	}
 }

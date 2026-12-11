@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -281,7 +282,38 @@ func (l *Lists) LoadCached() error {
 // download keeps its previous copy.
 func (l *Lists) Update(ctx context.Context) error {
 	defer l.updated.Store(true)
-	return l.compile(true, ctx)
+	err := l.compile(true, ctx)
+	l.prune()
+	return err
+}
+
+// listFile is a downloaded list or its ETag: malware-593f9b8e.txt,
+// malware-593f9b8e.txt.593f9b8e.etag.
+var listFile = regexp.MustCompile(`^[a-z]+-[0-9a-f]{8}\.txt(\.[0-9a-f]{8}\.etag)?$`)
+
+// prune removes lists no source downloads any more (a source dropped, or
+// moved to a new address): nothing reads them, they only take room.
+func (l *Lists) prune() {
+	keep := map[string]bool{}
+	for _, src := range l.sources {
+		keep[fileName(src)] = true
+	}
+	entries, err := os.ReadDir(l.dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !listFile.MatchString(name) {
+			continue
+		}
+		if list, _, _ := strings.Cut(name, ".txt"); keep[list+".txt"] {
+			continue
+		}
+		if err := os.Remove(filepath.Join(l.dir, name)); err == nil {
+			l.log.Info("removed an unused list", "file", name)
+		}
+	}
 }
 
 // StaleAfter is how long a list may go without a successful update

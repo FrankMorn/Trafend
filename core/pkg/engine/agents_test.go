@@ -26,7 +26,7 @@ func TestAgentSessions(t *testing.T) {
 		"other":  {PID: 950, StartTime: 1, Path: "/usr/local/bin/other"},
 	}
 	for i, x := range []struct{ proc, host string }{
-		{"claude", "api.anthropic.com"}, {"claude", "api.anthropic.com"}, {"claude", "statsig.anthropic.com"},
+		{"claude", "api.anthropic.com"}, {"claude", "api.anthropic.com"}, {"claude", "http-intake.logs.us5.datadoghq.com"},
 		{"node", "registry.npmjs.org"}, {"curl", "paste.example.net"}, {"other", "example.org"},
 	} {
 		e.Handler().NewFlow(platform.Flow{ID: uint64(10 + i), Protocol: "tcp", Remote: netip.MustParseAddrPort("203.0.113.7:443"), RemoteHost: x.host, Proc: procs[x.proc]})
@@ -42,7 +42,7 @@ func TestAgentSessions(t *testing.T) {
 	if s.Name != "Claude Code" || s.Conns != 5 || s.Other != 1 || len(s.Programs) != 3 || time.Since(s.Started) > time.Minute {
 		t.Errorf("session: %+v", s)
 	}
-	want := map[string]string{"paste.example.net": "other", "api.anthropic.com": "model", "statsig.anthropic.com": "report", "registry.npmjs.org": "registry"}
+	want := map[string]string{"paste.example.net": "other", "api.anthropic.com": "model", "http-intake.logs.us5.datadoghq.com": "report", "registry.npmjs.org": "registry"}
 	for _, p := range s.Places {
 		if want[p.Dest] != p.Place {
 			t.Errorf("%s: %s", p.Dest, p.Place)
