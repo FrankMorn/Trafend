@@ -19,7 +19,8 @@
 #             v<version> of updates.github: a new draft, or the existing
 #             release of that version (the macOS build's), whose files stay.
 #             A published release serves the update at once. The install
-#             scripts and SHA256SUMS that mygo adds are removed again.
+#             scripts that mygo adds are removed again, and SHA256SUMS
+#             lists every file of the release.
 #
 # Needs Go and NSIS's makensis (macOS: brew install makensis; on Windows
 # mygo downloads NSIS). The update signing key of `mygo keygen` is read
@@ -57,17 +58,21 @@ if [[ -z "${MYGO_UPDATER_PRIVATE_KEY:-}" ]]; then
 	fi
 fi
 
-# trim_release keeps only what people and the updater need in the release
-# of the version: mygo -upload also adds install scripts and SHA256SUMS,
-# which Trafend does not use (the installers are signed, the updates are
-# signed with the update key).
+# trim_release tidies the release of the version: mygo -upload also adds
+# install scripts, which Trafend does not use, and a SHA256SUMS of this
+# build's files, rewritten here from the digests GitHub keeps of every file
+# of the release, so it covers the other platform's too.
 trim_release() {
-	local version repo
-	version="$(plutil -extract version raw "$root/app/mygo.json" 2>/dev/null || sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$root/app/mygo.json" | head -1)"
+	local version repo sums
+	version="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$root/app/mygo.json" | head -1)"
 	repo="$(sed -n 's/.*"github": *"\([^"]*\)".*/\1/p' "$root/app/mygo.json" | head -1)"
-	for f in install.sh install.ps1 SHA256SUMS; do
+	for f in install.sh install.ps1; do
 		gh release delete-asset "v$version" "$f" --repo "$repo" -y >/dev/null 2>&1 || true
 	done
+	sums="$(mktemp -d)/SHA256SUMS"
+	gh api "repos/$repo/releases/tags/v$version" \
+		-q '.assets[] | select(.name != "SHA256SUMS") | "\(.digest | ltrimstr("sha256:"))  \(.name)"' > "$sums"
+	gh release upload "v$version" "$sums" --repo "$repo" --clobber >/dev/null
 	echo "    release v$version: $(gh release view "v$version" --repo "$repo" --json assets -q '[.assets[].name]|join(", ")')"
 }
 

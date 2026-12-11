@@ -89,7 +89,7 @@ Trafend 想做的事很简单：**把这一切翻译成人话，摆在你眼前�
 
 第一次开启保护时，macOS 会请你确认两次：先在「系统设置」里允许 Trafend 的系统扩展，再允许它过滤网络内容。Trafend 会一步步告诉你在哪里点。
 
-**Windows 10 / 11：** 预览中，暂未提供安装包。
+**Windows 10 / 11（预览）：** 从 [Releases](../../releases/latest) 下载 `trafend-setup-….exe` 安装，不需要管理员权限。安装包还没有代码签名，SmartScreen 会提示「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」。要真实拦截时，Trafend 会请你同意一次管理员权限，安装后台服务。Windows 版还在实测中，遇到问题欢迎提 [Issue](../../issues)。
 
 ## 路线图
 
