@@ -25,9 +25,19 @@ type harness struct {
 
 func newHarness(t *testing.T, onboarded bool) *harness {
 	t.Helper()
+	return newHarnessWith(t, onboarded, nil)
+}
+
+// newHarnessWith simulates apps in place of the default ones, when given.
+func newHarnessWith(t *testing.T, onboarded bool, apps []engine.SimApp) *harness {
+	t.Helper()
 	dir := t.TempDir()
+	ic := engine.SimulatorN(2*time.Millisecond, 400)
+	if apps != nil {
+		ic = engine.SimulatorWith(2*time.Millisecond, 400, apps)
+	}
 	e, err := engine.New(engine.Options{DataDir: dir, NoDownload: true, NoNetwork: true, NoUpstream: true,
-		Interceptor: engine.SimulatorN(2*time.Millisecond, 400)})
+		Interceptor: ic})
 	if err != nil {
 		t.Fatal(err)
 	}

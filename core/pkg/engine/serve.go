@@ -26,6 +26,18 @@ func SimulatorN(rate time.Duration, n int) platform.Interceptor {
 	return s
 }
 
+// SimApp is a program the simulator plays: its path, signature, the
+// domains it connects to and how busy it is.
+type SimApp = platform.SimApp
+
+// SimulatorWith is SimulatorN playing apps in place of the default ones
+// (screenshots that show apps installed on the Mac that renders them).
+func SimulatorWith(rate time.Duration, n int, apps []SimApp) platform.Interceptor {
+	s := platform.NewSimulator(rate)
+	s.Max, s.Apps = n, apps
+	return s
+}
+
 // ServeDev serves the local API over WebSocket on addr (loopback) with a
 // fresh token and writes api.json to the data directory, so the app and
 // command-line tools can find it.

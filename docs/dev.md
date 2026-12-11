@@ -35,7 +35,7 @@ cd app && go test .                   # starts a real core with simulated traffi
 cd app && SNAP=<dir> go test -run TestSnapshots .   # screenshots of every page in light and dark mode
 ```
 
-Screenshots and the animation in the README come from the headless renderer too: `cd app && README_MEDIA=<dir> go test -run TestReadmeMedia .` writes the data-flow GIFs; the stills in `docs/media/` are `SNAP` shots (`home-showcase`, `agents`, `panel`, `privacy-risk` cropped).
+The README's pictures come from the headless renderer too. `cd app && README_MEDIA=../docs/media go test -run TestReadmeMedia .` (on a Mac) writes `home-*`, `prompt-*` and `flow-*`: it simulates apps installed on that Mac (`readmeApps`: Safari, Chrome, WeChat, 腾讯会议, VS Code, Edge, Music, Docker) and shows their real icons. `agents-*` and `privacy-*` are `SNAP` shots (`agents` cropped to 720 px high, `privacy-risk` cropped to the first behaviour finding).
 
 ## Code layout
 

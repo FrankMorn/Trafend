@@ -61,8 +61,8 @@ type iconCache struct {
 }
 
 func (st *state) iconFor(a apitypes.App) *ui.Bitmap {
-	if st.win == nil || a.ID == "" {
-		return nil // tests, placeholders
+	if a.ID == "" {
+		return nil // placeholders
 	}
 	key := a.Path
 	if key == "" {
@@ -73,6 +73,9 @@ func (st *state) iconFor(a apitypes.App) *ui.Bitmap {
 	defer ic.mu.Unlock()
 	if bm, ok := ic.bitmaps[key]; ok {
 		return bm
+	}
+	if st.win == nil {
+		return nil // tests: only the icons they put in the cache
 	}
 	if ic.pending[key] {
 		return nil
