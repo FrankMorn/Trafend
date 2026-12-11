@@ -607,7 +607,10 @@ func (e *Engine) upstreams() *dns.Group {
 
 func (e *Engine) startPlatform(ctx context.Context) error {
 	if w, ok := e.icpt.(platform.Watched); ok && e.opts.OnFailOpen != nil {
-		w.SetOnFailOpen(e.opts.OnFailOpen)
+		w.SetOnFailOpen(func() {
+			e.noteFailOpen(time.Now())
+			e.opts.OnFailOpen()
+		})
 	}
 	return e.icpt.Start(ctx, handler{e})
 }
@@ -702,7 +705,7 @@ func (e *Engine) Status() apitypes.Status {
 		Platform: e.caps.Name, Intercepting: e.caps.Name != "none",
 		AskNewApps: e.cfg.String(config.NewApps, nil) == "ask", Pending: len(e.prompts.List()),
 		DNSFallback: e.resolver.FallingBack(), LearningUntil: learnUntil, Stopped: stopped, StoppedUntil: stopUntil,
-		Problem: problem,
+		Problem: problem, ListsProblem: e.lists.Problem(time.Now()), FailOpens: e.failOpens(time.Now()),
 	})
 }
 

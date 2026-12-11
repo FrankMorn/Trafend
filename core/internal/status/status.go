@@ -37,6 +37,12 @@ type Inputs struct {
 	StoppedUntil  time.Time
 	// Problem is what the interception layer reports as wrong (watchdog).
 	Problem string
+	// ListsProblem: the lists are stale or an update was refused
+	// (lists.Problem).
+	ListsProblem string
+	// FailOpens is how often in the past day the watchdog switched
+	// interception off (everything let through until the restart).
+	FailOpens int
 }
 
 // Compute makes the status. The worst problem decides the light; the
@@ -49,7 +55,9 @@ func Compute(in Inputs) apitypes.Status {
 	mod := func(name string, l apitypes.Level, text string) {
 		s.Modules = append(s.Modules, apitypes.ModuleStatus{Name: name, Level: l, Text: text})
 	}
-	if in.ListsReady {
+	if in.ListsReady && in.ListsProblem != "" {
+		mod("lists", apitypes.Yellow, in.ListsProblem)
+	} else if in.ListsReady {
 		mod("lists", apitypes.Green, "拦截列表已加载")
 	} else {
 		mod("lists", apitypes.Yellow, "正在下载拦截列表")
@@ -65,6 +73,8 @@ func Compute(in Inputs) apitypes.Status {
 		mod("firewall", apitypes.Red, in.Problem)
 	} else if in.Stopped {
 		mod("firewall", apitypes.Yellow, "拦截已完全停止（游戏模式）")
+	} else if in.Intercepting && in.FailOpens > 0 {
+		mod("firewall", apitypes.Yellow, failOpenText(in.FailOpens))
 	} else if in.Intercepting {
 		mod("firewall", apitypes.Green, "应用防火墙运行中")
 	} else {
@@ -110,6 +120,12 @@ func Compute(in Inputs) apitypes.Status {
 	case !in.ListsReady:
 		s.Level = apitypes.Yellow
 		s.Text = "保护尚未就绪：正在下载拦截列表。"
+	case in.ListsProblem != "":
+		s.Level = apitypes.Yellow
+		s.Text = in.ListsProblem + "。其他保护照常。"
+	case in.Intercepting && in.FailOpens > 0:
+		s.Level = apitypes.Yellow
+		s.Text = failOpenText(in.FailOpens) + "。现在已恢复正常。"
 	case in.SelfCheck == "failed":
 		s.Level = apitypes.Yellow
 		s.Text = "有其他程序在接管网络（比如 VPN），保护可能不完整。"
@@ -195,4 +211,8 @@ func (c *SelfChecker) Run(ctx context.Context, zone string) bool {
 	case <-ctx.Done():
 		return false
 	}
+}
+
+func failOpenText(n int) string {
+	return fmt.Sprintf("过去 24 小时里 Trafend 卡住过 %d 次，自动重启前的那一小会儿，所有连接都直接放行了", n)
 }

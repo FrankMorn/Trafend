@@ -541,6 +541,21 @@ func TestSnapshots(t *testing.T) {
 		pf, _ := os.Create(filepath.Join(dir, "app-"+mode+"-panel.png"))
 		png.Encode(pf, pt.Image())
 		pf.Close()
+		// a developer tool's question carries a hint: the panel grows
+		prompts := st.r.prompts
+		now := time.Now()
+		st.r.prompts = append([]apitypes.Prompt{{ID: "dev-snap", AppID: "dev:go", AppName: "Go", AppPath: `C:\Program Files\Go\bin\go.exe`,
+			Domain: "proxy.golang.org", Created: now, Expires: now.Add(15 * time.Second)}}, prompts...)
+		dt := ui.NewTester(st.panelView, panelW, st.panelHeight(st.r.prompts[0]))
+		dt.SetDark(dark)
+		dt.Advance(400 * time.Millisecond)
+		if !slices.ContainsFunc(dt.Texts(), func(s string) bool { return strings.Contains(s, "打开开发者模式") }) {
+			t.Errorf("dev panel has no dev-mode hint: %v", dt.Texts())
+		}
+		df, _ := os.Create(filepath.Join(dir, "app-"+mode+"-panel-dev.png"))
+		png.Encode(df, dt.Image())
+		df.Close()
+		st.r.prompts = prompts
 		st.goTo(route{page: "apps"})
 		shot(mode + "-apps")
 		if len(st.r.apps) > 0 {

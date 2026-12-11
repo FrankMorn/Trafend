@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash/maphash"
 	"io"
 	"log/slog"
 	"net/http"
@@ -34,6 +35,9 @@ type Source struct {
 	// Mirrors are tried in turn when URL fails: GitHub and GitLab are
 	// often unreachable from mainland China.
 	Mirrors []string
+	// Guard drops entries that are popular sites (popular.txt), for lists
+	// known to catch some by mistake.
+	Guard bool
 }
 
 // DefaultSources are the built-in lists.
@@ -44,6 +48,12 @@ var DefaultSources = []Source{
 		URL: "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-hosts.txt",
 		Mirrors: []string{"https://malware-filter.pages.dev/urlhaus-filter-hosts.txt",
 			"https://curbengh.github.io/malware-filter/urlhaus-filter-hosts.txt"}},
+	// Phishing and scam sites, checked daily to still be up; big (about
+	// 400,000 domains) and with a few popular sites caught by mistake, so
+	// guarded.
+	{Category: apitypes.ListMalware, Name: "Phishing.Database", License: "MIT", Guard: true,
+		URL:     "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt",
+		Mirrors: jsdelivr("Phishing-Database/Phishing.Database@master/phishing-domains-ACTIVE.txt")},
 	{Category: apitypes.ListAds, Name: "StevenBlack hosts", License: "MIT",
 		URL:     "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
 		Mirrors: jsdelivr("StevenBlack/hosts@master/hosts")},
@@ -78,9 +88,29 @@ var Fixes = []string{
 	"cdn.jsdelivr.net", "github.com", "raw.githubusercontent.com",
 }
 
+// set holds the list domains by a 64-bit hash, not the names: half a
+// million names would take 45 MB, their hashes a third of that. A
+// collision (about 1 in 10^8 for this many) at worst blocks an unlisted
+// domain, which the user can let through.
 type set struct {
-	domains map[string]uint8 // bit per category
+	domains map[uint64]uint8 // bit per category
+	samples map[uint8][]string
 }
+
+var seed = maphash.MakeSeed()
+
+func newSet(n int) *set {
+	return &set{domains: make(map[uint64]uint8, n), samples: map[uint8][]string{}}
+}
+
+func (s *set) add(d string, bit uint8) {
+	s.domains[maphash.String(seed, d)] |= bit
+	if len(s.samples[bit]) < 8 {
+		s.samples[bit] = append(s.samples[bit], d)
+	}
+}
+
+func (s *set) get(d string) uint8 { return s.domains[maphash.String(seed, d)] }
 
 const (
 	bitMalware = 1 << iota
@@ -106,6 +136,7 @@ var catOrder = []string{apitypes.ListMalware, apitypes.ListAdult, apitypes.ListA
 // Lists holds the compiled lists; matching is lock-free.
 type Lists struct {
 	cur     atomic.Pointer[set]
+	updated atomic.Bool // an Update ran since start
 	fixes   map[string]bool
 	ready   atomic.Bool
 	dir     string
@@ -131,7 +162,7 @@ func New(dir string, sources []Source, client *http.Client, log *slog.Logger) *L
 	for _, d := range Fixes {
 		l.fixes[d] = true
 	}
-	l.cur.Store(&set{domains: map[string]uint8{}})
+	l.cur.Store(newSet(0))
 	return l
 }
 
@@ -150,7 +181,7 @@ func (l *Lists) Match(domain string, enabled func(cat string) bool) (cat, matche
 		}
 	}
 	for _, d := range parents(domain) {
-		bits := s.domains[d]
+		bits := s.get(d)
 		if bits == 0 {
 			continue
 		}
@@ -249,18 +280,57 @@ func (l *Lists) LoadCached() error {
 // Update downloads every list and recompiles. A list that fails to
 // download keeps its previous copy.
 func (l *Lists) Update(ctx context.Context) error {
+	defer l.updated.Store(true)
 	return l.compile(true, ctx)
 }
 
+// StaleAfter is how long a list may go without a successful update
+// before the status turns yellow.
+const StaleAfter = 7 * 24 * time.Hour
+
+// Problem describes, in plain words, what is wrong with the lists that
+// the user should know ("" when nothing): a list that has not been
+// updated for a week, or a download that was refused for shrinking.
+// Before the first update since start nothing counts as stale: the
+// computer may just have been off.
+func (l *Lists) Problem(now time.Time) string {
+	var oldest time.Time
+	for _, i := range l.Info() {
+		if errors.Is(errorOf(i.Error), errShrank) {
+			return "「" + i.Source + "」这次下载到的内容少了一大半，可能是坏的，先继续用上一版"
+		}
+		if i.Domains > 0 && !i.Updated.IsZero() && (oldest.IsZero() || i.Updated.Before(oldest)) {
+			oldest = i.Updated
+		}
+	}
+	if l.updated.Load() && !oldest.IsZero() && now.Sub(oldest) > StaleAfter {
+		return fmt.Sprintf("拦截列表已经 %d 天没更新成功，新出现的恶意网站可能拦不住", int(now.Sub(oldest).Hours()/24))
+	}
+	return ""
+}
+
+// errShrank: a download had far fewer domains than the copy in use.
+var errShrank = errors.New("list shrank")
+
+func errorOf(s string) error {
+	if strings.HasPrefix(s, errShrank.Error()) {
+		return errShrank
+	}
+	return nil
+}
+
 func (l *Lists) compile(download bool, ctx context.Context) error {
-	next := &set{domains: make(map[string]uint8, 200_000)}
+	next := newSet(700_000)
 	var errs []error
 	loaded := 0
 	for _, src := range l.sources {
 		path := filepath.Join(l.dir, fileName(src))
 		info := apitypes.ListInfo{Category: src.Category, Source: src.Name}
 		if download {
-			if err := l.fetch(ctx, src, path); err != nil {
+			l.mu.Lock()
+			prev := l.info[src.Name].Domains
+			l.mu.Unlock()
+			if err := l.fetch(ctx, src, path, prev); err != nil {
 				info.Error = err.Error()
 				errs = append(errs, fmt.Errorf("%s: %w", src.Name, err))
 			}
@@ -273,7 +343,11 @@ func (l *Lists) compile(download bool, ctx context.Context) error {
 			l.setInfo(src.Name, info)
 			continue
 		}
-		n, err := Parse(f, func(d string) { next.domains[d] |= bitOf(src.Category) })
+		n, err := Parse(f, func(d string) {
+			if !src.Guard || !popular(d) {
+				next.add(d, bitOf(src.Category))
+			}
+		})
 		f.Close()
 		if err != nil {
 			info.Error = err.Error()
@@ -300,9 +374,9 @@ func (l *Lists) setInfo(name string, info apitypes.ListInfo) {
 
 // Load compiles lists from readers (tests, bundled lists).
 func (l *Lists) Load(lists map[string]io.Reader) error {
-	next := &set{domains: map[string]uint8{}}
+	next := newSet(0)
 	for cat, r := range lists {
-		if _, err := Parse(r, func(d string) { next.domains[d] |= bitOf(cat) }); err != nil {
+		if _, err := Parse(r, func(d string) { next.add(d, bitOf(cat)) }); err != nil {
 			return err
 		}
 	}
@@ -317,14 +391,17 @@ func fileName(s Source) string {
 }
 
 // fetch downloads a list from its URL or, failing that, its mirrors.
-func (l *Lists) fetch(ctx context.Context, src Source, path string) error {
+// prev is how many domains the copy in use has (0: none): a download with
+// less than half as many is refused, keeping that copy, as a list broken
+// upstream or cut short on the way would otherwise quietly replace it.
+func (l *Lists) fetch(ctx context.Context, src Source, path string, prev int) error {
 	var errs []error
 	for _, u := range append([]string{src.URL}, src.Mirrors...) {
 		cctx, cancel := context.WithTimeout(ctx, 45*time.Second)
-		err := l.fetchURL(cctx, u, path)
+		err := l.fetchURL(cctx, u, path, prev)
 		cancel()
-		if err == nil {
-			return nil
+		if err == nil || errors.Is(err, errShrank) {
+			return err // a mirror would serve the same shrunken list
 		}
 		errs = append(errs, err)
 		if ctx.Err() != nil {
@@ -337,14 +414,20 @@ func (l *Lists) fetch(ctx context.Context, src Source, path string) error {
 	return errs[0]
 }
 
-func (l *Lists) fetchURL(ctx context.Context, url, path string) error {
+func (l *Lists) fetchURL(ctx context.Context, url, path string, prev int) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("User-Agent", "Trafend")
+	// The ETag is kept per URL: mirrors make their own.
+	h := sha256.Sum256([]byte(url))
+	etagPath := path + "." + hex.EncodeToString(h[:4]) + ".etag"
 	if st, err := os.Stat(path); err == nil {
 		req.Header.Set("If-Modified-Since", st.ModTime().UTC().Format(http.TimeFormat))
+		if tag, err := os.ReadFile(etagPath); err == nil && len(tag) > 0 {
+			req.Header.Set("If-None-Match", string(tag))
+		}
 	}
 	resp, err := l.client.Do(req)
 	if err != nil {
@@ -375,7 +458,18 @@ func (l *Lists) fetchURL(ctx context.Context, url, path string) error {
 	if n == 0 {
 		return errors.New("list is empty")
 	}
-	return os.Rename(tmp.Name(), path)
+	if prev > 0 && n < prev/2 {
+		return fmt.Errorf("%w from %d to %d domains: keeping the copy in use", errShrank, prev, n)
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		return err
+	}
+	if tag := resp.Header.Get("ETag"); tag != "" {
+		os.WriteFile(etagPath, []byte(tag), 0o644)
+	} else {
+		os.Remove(etagPath)
+	}
+	return nil
 }
 
 // Parse reads hosts files ("0.0.0.0 example.com"), plain domain lists and
@@ -450,9 +544,8 @@ func validDomain(d string) bool {
 // Sample returns one domain on the category's list ("" when the list is
 // empty), for trying the block out in dev mode.
 func (l *Lists) Sample(cat string) string {
-	bit := bitOf(cat)
-	for d, bits := range l.cur.Load().domains {
-		if bits&bit != 0 && !l.fixes[d] && !l.isUserAllowed(d) {
+	for _, d := range l.cur.Load().samples[bitOf(cat)] {
+		if !l.fixes[d] && !l.isUserAllowed(d) {
 			return d
 		}
 	}

@@ -21,7 +21,7 @@ import (
 // 应用留在「待决定」里，之后还能在主窗口回答。
 
 const (
-	panelW, panelH = 400, 212
+	panelW, panelH = 340, 164
 	panelMargin    = 16
 )
 
@@ -91,18 +91,20 @@ func (st *state) syncPanel() {
 	if st.panel == nil {
 		return
 	}
-	_, ask := st.currentPrompt()
+	cur, ask := st.currentPrompt()
 	if ask && st.quiet() != "" {
 		// a game, a presentation, or nobody there: the question waits in
 		// the tray and the main window; held connections time out as usual
 		ask = false
 	}
+	h := st.panelHeight(cur)
 	switch {
 	case ask && !st.panelShown.Load():
-		wa := mygo.Screen.PrimaryDisplay().WorkArea
-		st.panel.SetPosition(wa.X+wa.Width-panelW-panelMargin, wa.Y+wa.Height-panelH-panelMargin)
+		st.placePanel(h)
 		st.panel.ShowInactive() // keep the keyboard in the app the user is typing in
 		st.panelShown.Store(true)
+	case ask && h != st.panelAt:
+		st.placePanel(h) // the next question has a line more or less
 	case !ask && st.panelShown.Load():
 		st.panel.Hide()
 		st.panelShown.Store(false)
@@ -110,6 +112,27 @@ func (st *state) syncPanel() {
 	if ask {
 		st.panel.Update(func() {}) // redraw: the state changed on another window's thread turn
 	}
+}
+
+// placePanel puts the panel in the bottom right corner, h tall.
+func (st *state) placePanel(h int) {
+	wa := mygo.Screen.PrimaryDisplay().WorkArea
+	st.panel.SetBounds(mygo.Rectangle{X: wa.X + wa.Width - panelW - panelMargin, Y: wa.Y + wa.Height - h - panelMargin,
+		Width: panelW, Height: h})
+	st.panelAt = h
+}
+
+// panelHeight is how tall the panel must be for p: taller when the card
+// carries a warning or a hint (promptCard).
+func (st *state) panelHeight(p apitypes.Prompt) int {
+	h := panelH
+	if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
+		h += 36
+	}
+	if strings.HasPrefix(p.AppID, "dev:") && !st.settingBool("dev.mode") {
+		h += 26
+	}
+	return h
 }
 
 func (st *state) panelView(c *ui.Context) {
@@ -136,21 +159,21 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 	ui.Box(c).Height(3).Shrink(0).Background(tk.FillTertiary).Children(func() {
 		ui.Box(c).Height(3).WidthPercent(frac * 100).Background(tk.Text)
 	})
-	ui.Column(c).Grow(1).Padding(16, 18, 16, 18).Gap(12).Children(func() {
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			st.appIcon(c, apitypes.App{ID: p.AppID, Name: p.AppName, Path: p.AppPath}, 40)
-			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
+	ui.Column(c).Grow(1).Padding(12, 14, 12, 14).Gap(8).Children(func() {
+		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+			st.appIcon(c, apitypes.App{ID: p.AppID, Name: p.AppName, Path: p.AppPath}, 32)
+			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(1).Children(func() {
 				ui.Row(c).Children(func() {
-					ui.Text(c, p.AppName).FontSize(15).FontWeight(600).SingleLine()
-					ui.Text(c, " 想要联网").FontSize(15).PreserveSpaces().Shrink(0)
+					ui.Text(c, p.AppName).FontSize(14).FontWeight(600).SingleLine()
+					ui.Text(c, " 想要联网").FontSize(14).PreserveSpaces().Shrink(0)
 				})
 				target := "第一次联网"
 				if p.Domain != "" {
 					target = p.Domain
 				}
-				ui.Text(c, target).FontSize(13).TextColor(tk.TextTertiary).SingleLine()
+				ui.Text(c, target).FontSize(12).TextColor(tk.TextTertiary).SingleLine()
 			})
-			close := ui.ButtonBase(c.Key("later")).Label("稍后决定").Size(24, 24).Radius(6).Center().
+			close := ui.ButtonBase(c.Key("later")).Label("稍后决定").Size(22, 22).Radius(6).Center().
 				Cursor(ui.CursorPointer).Tooltip("稍后决定（这次先拒绝）").AlignSelf(ui.Start)
 			if close.Hovered() {
 				close.Background(tk.FillTertiary)
@@ -165,7 +188,7 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 		if n := len(st.r.prompts) - 1; n > 0 {
 			note += fmt.Sprintf(" · 还有 %d 个在等", n)
 		}
-		ui.Column(c).Gap(6).Margin(0, 0, 0, 52).Children(func() {
+		ui.Column(c).Gap(3).Margin(0, 0, 0, 42).Children(func() {
 			st.pathLink(c, tk, p.AppPath, 12)
 			if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
 				// recognized, but not where installed software lives
@@ -174,7 +197,7 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			}
 			if strings.HasPrefix(p.AppID, "dev:") && !st.settingBool("dev.mode") {
 				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "开发工具下载依赖时不想每次都问？").FontSize(12).TextColor(tk.TextTertiary)
+					ui.Text(c, "开发工具不想每次都问？").FontSize(12).TextColor(tk.TextTertiary)
 					if action.Button(c, "打开开发者模式", action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
 						st.setSetting("dev.mode", true)
 					}
@@ -199,10 +222,10 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			if !remember {
 				deny, allow = apitypes.DecideDenyOnce, apitypes.DecideOnce
 			}
-			if action.Button(c, "拒绝", action.ButtonProps{}).Clicked() {
+			if action.Button(c, "拒绝", action.ButtonProps{Size: theme.Small}).Clicked() {
 				st.answerFromPanel(p, deny)
 			}
-			if action.Button(c, "允许", action.ButtonProps{Variant: action.Primary}).Clicked() {
+			if action.Button(c, "允许", action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Clicked() {
 				st.answerFromPanel(p, allow)
 			}
 		})

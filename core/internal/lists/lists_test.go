@@ -2,10 +2,15 @@ package lists
 
 import (
 	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"trafend.local/core/pkg/apitypes"
 )
@@ -68,8 +73,79 @@ func TestMirrorsLive(t *testing.T) {
 	l := New(t.TempDir(), DefaultSources, nil, nil)
 	for _, src := range DefaultSources {
 		for _, u := range append([]string{src.URL}, src.Mirrors...) {
-			err := l.fetchURL(context.Background(), u, filepath.Join(t.TempDir(), "x.txt"))
+			err := l.fetchURL(context.Background(), u, filepath.Join(t.TempDir(), "x.txt"), 0)
 			t.Logf("%-24s %v  %s", src.Name, err == nil, u)
 		}
 	}
+}
+
+func TestGuardKeepsPopularSites(t *testing.T) {
+	for d, want := range map[string]bool{
+		"amazon.ie": true, "www.pastebin.com": true, "gravatar.com": true,
+		"0-amazon.weebly.com": false, "login.example-bank.top": false,
+	} {
+		if got := popular(d); got != want {
+			t.Errorf("popular(%q) = %v, want %v", d, got, want)
+		}
+	}
+}
+
+// TestUpdateGuards: a list that shrinks by more than half is refused and
+// the copy in use kept; ETags are sent back; a week without a successful
+// update shows as a problem, but only once an update has run.
+func TestUpdateGuards(t *testing.T) {
+	body := domains(100)
+	var gotTag string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotTag = r.Header.Get("If-None-Match")
+		w.Header().Set("ETag", `"v1"`)
+		io.WriteString(w, body)
+	}))
+	defer srv.Close()
+	src := []Source{{Category: apitypes.ListMalware, Name: "test", URL: srv.URL}}
+	l := New(t.TempDir(), src, nil, nil)
+	now := time.Now()
+	if l.Problem(now) != "" {
+		t.Fatal("problem before any update")
+	}
+	if err := l.Update(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := l.Info()[0].Domains; got != 100 {
+		t.Fatalf("domains = %d", got)
+	}
+	body = domains(30)
+	if err := l.Update(context.Background()); err == nil {
+		t.Fatal("a list shrunk to 30% was taken")
+	}
+	if gotTag != `"v1"` {
+		t.Errorf("If-None-Match = %q", gotTag)
+	}
+	if got := l.Info()[0].Domains; got != 100 {
+		t.Errorf("after the shrunken download: %d domains, want the old 100", got)
+	}
+	if _, _, ok := l.Match("d99.example", func(string) bool { return true }); !ok {
+		t.Error("the old copy is no longer matched")
+	}
+	if p := l.Problem(now); !strings.Contains(p, "少了一大半") {
+		t.Errorf("problem = %q", p)
+	}
+	body = domains(80) // a normal change
+	if err := l.Update(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if p := l.Problem(now); p != "" {
+		t.Errorf("problem after a good update = %q", p)
+	}
+	if p := l.Problem(now.Add(8 * 24 * time.Hour)); !strings.Contains(p, "7 天没更新") {
+		t.Errorf("stale problem = %q", p)
+	}
+}
+
+func domains(n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, "d%d.example\n", i)
+	}
+	return b.String()
 }
