@@ -1,6 +1,7 @@
 package apps
 
 import (
+	"runtime"
 	"testing"
 
 	"trafend.local/core/internal/platform"
@@ -8,6 +9,7 @@ import (
 )
 
 func TestFingerprintSurvivesUpdates(t *testing.T) {
+	windowsPaths(t)
 	s, err := Open(nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -33,6 +35,7 @@ func TestFingerprintSurvivesUpdates(t *testing.T) {
 }
 
 func TestLegacyIDCarriesDecision(t *testing.T) {
+	windowsPaths(t)
 	s, err := Open(nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -85,5 +88,14 @@ func TestToolchainsMerge(t *testing.T) {
 	}
 	if c, _ := s.Resolve(&platform.Process{PID: 42, Path: `C:\Users\a\Downloads\python.exe`}); c.ID == "dev:python" {
 		t.Fatal("a python.exe in Downloads is not the toolchain")
+	}
+}
+
+// windowsPaths skips tests built on Windows paths (C:\...) elsewhere,
+// where filepath splits on "/" only.
+func windowsPaths(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows paths")
 	}
 }
