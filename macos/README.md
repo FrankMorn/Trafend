@@ -1,6 +1,6 @@
 # macOS: system extension
 
-> Built, signed (Apple Development) and running on macOS 27 (2026-12-10): the extension activates, both providers run in one process with the Go core, DNS is filtered and flows are judged per app. Not yet: Developer ID signing and notarization, and M0 V3, V4, V5, V6, V10.
+> Built, signed (Apple Development) and running on macOS 27 (2026-12-10): the extension activates, both providers run in one process with the Go core, DNS is filtered and flows are judged per app. Developer ID signing works (`--release`, 2026-12-12); notarization waits for the notary credentials. Not yet: M0 V3, V4, V5, V6, V10.
 
 Handoff for the next Mac session (what changed since, what to verify): [HANDOFF.md](HANDOFF.md).
 
@@ -19,7 +19,7 @@ scripts/build-macos.sh             # → macos/build/out.noindex/dist/darwin-arm
 scripts/build-macos.sh --install   # also copies it to /Applications
 ```
 
-Needs Xcode, xcodegen, Go, and an Xcode account for the team. Xcode's automatic signing registers the App IDs (Network Extension and System Extension capabilities) and makes Apple Development profiles, which only work on registered devices: register this Mac once (developer portal, or `XCODEBUILD_FLAGS=-allowProvisioningDeviceRegistration scripts/build-macos.sh`). Apple Development profiles allow `content-filter-provider` and `dns-proxy` (leave `TRAFEND_NE_SUFFIX` empty); Developer ID needs the `-systemextension` values. Developer ID distribution (notarized, no device list) is a later step.
+Needs Xcode, xcodegen, Go, and an Xcode account for the team. Xcode's automatic signing registers the App IDs (Network Extension and System Extension capabilities) and makes Apple Development profiles, which only work on registered devices: register this Mac once (developer portal, or `XCODEBUILD_FLAGS=-allowProvisioningDeviceRegistration scripts/build-macos.sh`). Apple Development profiles allow `content-filter-provider` and `dns-proxy` (leave `TRAFEND_NE_SUFFIX` empty); Developer ID needs the `-systemextension` values. For other Macs, `scripts/build-macos.sh --release` archives and exports for Developer ID: Xcode makes "Team Direct" profiles (every Mac, no device list) and turns the Network Extension values into the `-systemextension` ones itself, so `TRAFEND_NE_SUFFIX` stays empty. It then signs with a secure timestamp, notarizes, staples and makes `Trafend.dmg`. Notarizing needs a notarytool keychain profile, made once: `xcrun notarytool store-credentials trafend --apple-id <Apple ID> --team-id <team>` (an app-specific password from appleid.apple.com; another name in `TRAFEND_NOTARY_PROFILE`).
 
 `NEMachServiceName` must start with an App Group of the extension, so both targets keep `<TeamID>.<bundle ID>` as an App Group, though nothing is stored there.
 
