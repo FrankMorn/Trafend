@@ -187,7 +187,11 @@
       "kind": "员工监控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["teramind"]
+      "marks": [
+        "teramind", "bmtzwhqn7f", "com.teramind.", "/usr/local/teramind/", "teramind agent.app",
+        "tmagent.app"
+      ],
+      "evidence": ["https://kb.teramind.co/en/articles/8791090-how-to-install-the-mac-agent-remotely-using-jamf"]
     },
     {
       "name": "ActivTrak",
@@ -195,7 +199,11 @@
       "kind": "员工监控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["activtrak", "svctcom"]
+      "marks": ["activtrak", "svctcom", "b3mj3fu6nz", "com.bgrove.", "scthost.app"],
+      "evidence": [
+        "https://community.jamf.com/t5/jamf-pro/pppc-settings-for-activtrak/td-p/249688",
+        "https://support.activtrak.com/hc/en-us/articles/30043256082715"
+      ]
     },
     {
       "name": "Hubstaff",
@@ -203,7 +211,11 @@
       "kind": "员工监控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["hubstaff"]
+      "marks": ["hubstaff", "24bcjt3jw2", "com.netsoft.hubstaff", "/applications/hubstaff.app"],
+      "evidence": [
+        "https://github.com/Installomator/Installomator/blob/main/fragments/labels/hubstaff.sh",
+        "https://formulae.brew.sh/cask/hubstaff"
+      ]
     },
     {
       "name": "Veriato",
@@ -259,7 +271,10 @@
       "kind": "员工监控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["timedoctor", "time doctor"]
+      "marks": ["timedoctor", "time doctor", "/opt/sfproc/", "sfproc.app"],
+      "evidence": [
+        "https://support.timedoctor.com/knowledge/how-to-install-the-time-doctor-silent-application-using-jamf"
+      ]
     },
     {
       "name": "Insightful",
@@ -275,7 +290,8 @@
       "kind": "员工监控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["desktime"]
+      "marks": ["desktime", "com.desktime.desktime", "/applications/desktime.app"],
+      "evidence": ["https://formulae.brew.sh/cask/desktime"]
     },
     {
       "name": "Monitask",
@@ -299,7 +315,8 @@
       "kind": "间谍软件",
       "group": "monitor",
       "level": "alert",
-      "marks": ["spyrix"]
+      "marks": ["spyrix"],
+      "evidence": ["https://apps.apple.com/us/app/id1496912457"]
     },
     {
       "name": "Refog",
@@ -315,7 +332,8 @@
       "kind": "间谍软件",
       "group": "monitor",
       "level": "alert",
-      "marks": ["mspy"]
+      "marks": ["mspy"],
+      "evidence": ["https://macpaw.com/how-to/remove-mspy-from-mac"]
     },
     {
       "name": "FlexiSPY",
@@ -323,7 +341,8 @@
       "kind": "间谍软件",
       "group": "monitor",
       "level": "alert",
-      "marks": ["flexispy"]
+      "marks": ["flexispy"],
+      "evidence": ["https://www.malwarebytes.com/es/blog/detections/osx-flexispy"]
     },
     {
       "name": "KidLogger",
@@ -331,7 +350,8 @@
       "kind": "家长控制",
       "group": "monitor",
       "level": "warn",
-      "marks": ["kidlogger"]
+      "marks": ["kidlogger"],
+      "evidence": ["https://macpaw.com/how-to/remove-kidlogger-from-mac"]
     },
     {
       "name": "Qustodio",
@@ -339,7 +359,8 @@
       "kind": "家长控制",
       "group": "monitor",
       "level": "warn",
-      "marks": ["qustodio"]
+      "marks": ["qustodio"],
+      "evidence": ["https://help.qustodio.com/hc/en-us/articles/360015325738"]
     },
     {
       "name": "Net Nanny",
@@ -347,7 +368,8 @@
       "kind": "家长控制",
       "group": "monitor",
       "level": "warn",
-      "marks": ["netnanny", "net nanny"]
+      "marks": ["netnanny", "net nanny"],
+      "evidence": ["https://discussions.apple.com/thread/7446384"]
     },
     {
       "name": "Forcepoint",
@@ -355,7 +377,10 @@
       "kind": "数据防泄漏",
       "group": "monitor",
       "level": "alert",
-      "marks": ["forcepoint", "websense"]
+      "marks": ["forcepoint", "websense", "4388xwhpgw", "com.forcepoint.neo.", "websense endpoint"],
+      "evidence": [
+        "https://help.forcepoint.com/endpoint/en-us/onlinehelp/guid-ef134009-6677-4e83-91a0-87a2a0536de2.html"
+      ]
     },
     {
       "name": "Digital Guardian",
@@ -371,7 +396,10 @@
       "kind": "上网行为管理",
       "group": "monitor",
       "level": "warn",
-      "marks": ["zscaler"]
+      "marks": ["zscaler", "pcbcqzj7s7", "com.zscaler."],
+      "evidence": [
+        "https://github.com/fleetdm/fleet/blob/main/docs/solutions/macos/configuration-profiles/zscaler-client-connector-extensions.mobileconfig"
+      ]
     },
     {
       "name": "Netskope",
@@ -379,7 +407,8 @@
       "kind": "上网行为管理",
       "group": "monitor",
       "level": "warn",
-      "marks": ["netskope"]
+      "marks": ["netskope", "24w52p9m7w", "com.netskope.client", "com.netskope.epdlp"],
+      "evidence": ["https://docs.netskope.com/en/deploy-client-on-macos-using-jamf-pro"]
     },
     {
       "name": "CrowdStrike Falcon",
@@ -387,7 +416,8 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["crowdstrike", "csfalcon"]
+      "marks": ["crowdstrike", "csfalcon", "x9e956p446", "com.crowdstrike.falcon.agent", "/applications/falcon.app"],
+      "evidence": ["https://oit.duke.edu/help/articles/kb0035361"]
     },
     {
       "name": "SentinelOne",
@@ -395,7 +425,14 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["sentinelone", "sentinelagent"]
+      "marks": [
+        "sentinelone", "sentinelagent", "4aye5j54kn", "com.sentinelone.network-monitoring",
+        "com.sentinelone.sentineld", "com.sentinelone.sentinelagent", "com.sentinelone.extensions-wrapper"
+      ],
+      "evidence": [
+        "https://kb.filewave.com/books/software-deployment-recipes-macos/page/sentinelone-deployment-macos",
+        "https://www.hexnode.com/mobile-device-management/help/deploy-sentinelone-on-macos-devices-using-hexnode-uem.md"
+      ]
     },
     {
       "name": "Carbon Black",
@@ -403,7 +440,11 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["carbonblack", "carbon black"]
+      "marks": [
+        "carbonblack", "carbon black", "7agznq2s2t", "com.vmware.carbonblack.cloud.se-agent",
+        "com.carbonblack.es-loader", "com.vmware.carbonblack.appc-es-loader", "com.carbonblack.defense.kext"
+      ],
+      "evidence": ["https://knowledge.broadcom.com/external/article/291305/carbon-black-cloud-how-to-add-removable.html"]
     },
     {
       "name": "Microsoft Defender for Endpoint",
@@ -411,7 +452,8 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["mssense", "windows defender advanced threat protection"]
+      "marks": ["mssense", "windows defender advanced threat protection", "com.microsoft.dlp.daemon"],
+      "evidence": ["https://learn.microsoft.com/en-us/defender-endpoint/mac-install-with-intune"]
     },
     {
       "name": "向日葵",
@@ -435,7 +477,8 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["teamviewer"]
+      "marks": ["teamviewer", "h7ugfbugv6", "com.teamviewer."],
+      "evidence": ["https://formulae.brew.sh/cask/teamviewer"]
     },
     {
       "name": "AnyDesk",
@@ -443,7 +486,8 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["anydesk"]
+      "marks": ["anydesk", "khrwm533lu", "com.philandro.anydesk"],
+      "evidence": ["https://github.com/Installomator/Installomator/blob/main/fragments/labels/anydesk.sh"]
     },
     {
       "name": "RustDesk",
@@ -451,7 +495,8 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["rustdesk"]
+      "marks": ["rustdesk", "hzf9jmc8yn", "com.carriez.rustdesk"],
+      "evidence": ["https://github.com/Installomator/Installomator/blob/main/fragments/labels/rustdesk.sh"]
     },
     {
       "name": "Splashtop",
@@ -459,7 +504,15 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["splashtop"]
+      "marks": [
+        "com.splashtop.splashtop-streamer", "com.splashtop.streamer", "splashtop remote\\server",
+        "splashtopremoteservice", "srservice.exe", "srserver.exe", "splashtop streamer"
+      ],
+      "evidence": [
+        "https://formulae.brew.sh/cask/splashtop-streamer",
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/splashtop.yaml"
+      ],
+      "note": "只认被控端 Streamer，不认用来连别人的 Splashtop Business / Personal"
     },
     {
       "name": "Chrome 远程桌面",
@@ -467,7 +520,8 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["remoting_host", "chrome remote desktop"]
+      "marks": ["remoting_host", "chrome remote desktop", "org.chromium.chromoting"],
+      "evidence": ["https://formulae.brew.sh/cask/chrome-remote-desktop-host"]
     },
     {
       "name": "VNC",
@@ -475,7 +529,12 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["tightvnc", "ultravnc", "realvnc", "tvnserver", "winvnc", "vncserver"]
+      "marks": [
+        "tvnserver", "winvnc", "vncserver", "com.realvnc.vncserver", "com.realvnc.vncagent",
+        "com.realvnc.rvncserver"
+      ],
+      "evidence": ["https://formulae.brew.sh/cask/vnc-server"],
+      "note": "只认接受连接的服务端（vncserver、winvnc、tvnserver），不认用来连别人的查看器"
     },
     {
       "name": "Radmin",
@@ -491,7 +550,10 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["screenconnect", "connectwise control"]
+      "marks": ["screenconnect", "connectwise control", "k8m3xdzv9y", "com.screenconnect.client"],
+      "evidence": [
+        "https://screenconnect.product.connectwise.com/communities/1/topics/2250-osx-team-id-for-kernel-extension-configuration-profiles"
+      ]
     },
     {
       "name": "网易 UU 远程",
@@ -694,9 +756,13 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["tmlisten.exe", "ntrtscan.exe", "tmbmsrv.exe"],
+      "marks": [
+        "tmlisten.exe", "ntrtscan.exe", "tmbmsrv.exe", "/applications/trendmicrosecurity.app",
+        "/applications/edrmainui.app"
+      ],
       "evidence": [
-        "https://docs.trendmicro.com/en-us/documentation/article/trend-micro-apex-one-patch-6-online-help-trend-client-program_016"
+        "https://docs.trendmicro.com/en-us/documentation/article/trend-micro-apex-one-patch-6-online-help-trend-client-program_016",
+        "https://success.trendmicro.com/en-US/solution/KA-0011072/"
       ]
     },
     {
@@ -705,9 +771,13 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["\\cylance\\", "cylancesvc.exe", "cylanceui.exe"],
+      "marks": [
+        "\\cylance\\", "cylancesvc.exe", "cylanceui.exe", "6enj69k633",
+        "com.cylance.cylanceendpointsecurity", "cylancesvc.app", "cylanceesextension"
+      ],
       "evidence": [
-        "https://sonicwall.com/support/knowledge-base/cylance-directories-files-and-processes-to-exclude/241216190829313"
+        "https://sonicwall.com/support/knowledge-base/cylance-directories-files-and-processes-to-exclude/241216190829313",
+        "https://www.sonicwall.com/support/knowledge-base/cylance-protect-installing-agent-macos-big-sur/kA1VN0000000L9U0AU"
       ]
     },
     {
@@ -915,10 +985,14 @@
       "kind": "终端管控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["desktopcentral_agent", "uems_agent", "dcagentservice"],
+      "marks": [
+        "desktopcentral_agent", "uems_agent", "dcagentservice", "com.manageengine.protectord",
+        "com.manageengine.appctrl.driver", "com.zoho.assist.manageengineremoteaccess"
+      ],
       "evidence": [
         "https://manageengine.com/desktop-management-msp/desktop_agent_symantec_endpoint.html",
-        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/manage_engine_(desktop_central).yaml"
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/manage_engine_(desktop_central).yaml",
+        "https://www.manageengine.com/products/desktop-central/help/permissions-for-endpoint-central-agent-via-mdm.html"
       ],
       "note": "远程看屏幕、清点软件、管控 U 盘和应用、执行脚本"
     },
@@ -928,10 +1002,14 @@
       "kind": "终端管控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["ninjarmmagent", "ncstreamer", "ninjarmm, llc", "ninjaone, llc"],
+      "marks": [
+        "ninjarmmagent", "ncstreamer", "ninjarmm, llc", "ninjaone, llc", "ebnt3zx97e",
+        "/applications/ninjarmmagent/", "ninjarmm-macagent", "com.ninjarmm.ncstreamer"
+      ],
       "evidence": [
         "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
-        "https://www.ninjaone.com/docs/integrations/antivirus/sentinelone/fix-sentinelone-false-positive-detection/"
+        "https://www.ninjaone.com/docs/integrations/antivirus/sentinelone/fix-sentinelone-false-positive-detection/",
+        "https://www.ninjaone.com/docs/mdm/apple-macos-enrollment-and-policies/macos-agent-permissions-third-party-mdm/"
       ],
       "note": "远程看屏幕、执行脚本、清点软件"
     },
@@ -941,8 +1019,11 @@
       "kind": "终端管控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["\\kaseya\\", "kaseyaremotecontrolhost", "kausrtsk"],
-      "evidence": ["https://helpdesk.kaseya.com/hc/en-gb/articles/229014948-Anti-Virus-Exclusions-Trusted-Apps"],
+      "marks": ["\\kaseya\\", "kaseyaremotecontrolhost", "kausrtsk", "com.kaseya.", "kusrtsk"],
+      "evidence": [
+        "https://helpdesk.kaseya.com/hc/en-gb/articles/229014948-Anti-Virus-Exclusions-Trusted-Apps",
+        "https://helpdesk.kaseya.com/hc/en-gb/articles/229037108-Manually-Uninstall-the-VSA-Agent-from-macOS"
+      ],
       "note": "远程看屏幕、执行脚本、清点软件"
     },
     {
@@ -951,8 +1032,11 @@
       "kind": "终端管控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["centrastage", "aemagent", "cagservice"],
-      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/centrastage_(now_datto).yaml"],
+      "marks": ["centrastage", "aemagent", "cagservice", "aem agent.app"],
+      "evidence": [
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/centrastage_(now_datto).yaml",
+        "https://rmm.datto.com/help/en/Content/3NEWUI/Devices/AddADevice/InstallMac.htm"
+      ],
       "note": "远程看屏幕、执行脚本、清点软件"
     },
     {
@@ -961,7 +1045,10 @@
       "kind": "终端管控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["n-able technologies", "msp-agent-core", "basupsrvc", "/library/mspagent"],
+      "marks": [
+        "n-able technologies", "msp-agent-core", "basupsrvc", "/library/mspagent", "com.n-able.mspagent",
+        "/library/mspagent/", "/opt/msp-agent/"
+      ],
       "evidence": [
         "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/n-able_n-central.yaml",
         "https://documentation.n-able.com/N-central/userguide/Content/Modern-agent/exclusions-modern-agent.htm"
@@ -1016,8 +1103,14 @@
       "kind": "终端管控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["syncro.service", "syncrolive", "kabuto.service", "servably"],
-      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/syncro.yaml"],
+      "marks": [
+        "syncro.service", "syncrolive", "kabuto.service", "servably", "y3lyq633ef",
+        "/library/application support/syncromsp"
+      ],
+      "evidence": [
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/syncro.yaml",
+        "https://github.com/autopkg/peetinc-recipes/blob/master/SyncroMSP/SyncroMSP.download.recipe"
+      ],
       "note": "远程看屏幕、执行脚本"
     },
     {
@@ -1046,9 +1139,71 @@
       "kind": "终端管控",
       "group": "monitor",
       "level": "warn",
-      "marks": ["microsoft intune management extension", "intunewindowsagent"],
-      "evidence": ["https://learn.microsoft.com/en-my/intune/intune-service/apps/apps-win32-troubleshoot"],
+      "marks": [
+        "microsoft intune management extension", "intunewindowsagent", "microsoft intune agent.app",
+        "intunemdmagent", "com.microsoft.companyportalmac"
+      ],
+      "evidence": [
+        "https://learn.microsoft.com/en-my/intune/intune-service/apps/apps-win32-troubleshoot",
+        "https://learn.microsoft.com/en-us/intune/app-management/deployment/management-agent-macos"
+      ],
       "note": "装删软件、运行脚本、读取设备和软件清单；不能远程看屏幕"
+    },
+    {
+      "name": "Kandji (Iru)",
+      "maker": "Iru",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["p3fgv63vk7", "io.kandji.", "/library/kandji/"],
+      "evidence": ["https://github.com/kandji-inc/support/blob/main/Scripts/iru-finder-access/README.md"],
+      "note": "Mac 管理：远程运行脚本、装软件、读设备清单"
+    },
+    {
+      "name": "Workspace ONE Intelligent Hub",
+      "maker": "Omnissa (VMware)",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["s2zmfgqm93", "com.airwatch.", "com.ws1.hub", "/library/application support/airwatch"],
+      "evidence": ["https://formulae.brew.sh/cask/workspace-one-intelligent-hub"],
+      "note": "远程运行脚本、装软件、读设备和应用清单"
+    },
+    {
+      "name": "Fleet / osquery",
+      "maker": "Fleet / osquery",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "warn",
+      "marks": [
+        "8vbz3948lu", "com.fleetdm.orbit", "/opt/orbit/", "3522fa9pxf", "com.facebook.osqueryd",
+        "io.osquery.agent"
+      ],
+      "evidence": [
+        "https://github.com/fleetdm/fleet/blob/main/docs/solutions/macos/configuration-profiles/allow-fleetd-full-disk-access.mobileconfig",
+        "https://github.com/Installomator/Installomator/blob/main/fragments/labels/osquery.sh"
+      ],
+      "note": "查询进程、文件、网络连接；Fleet 还能远程运行脚本。开发者也常自己装 osquery"
+    },
+    {
+      "name": "ConnectWise Automate",
+      "maker": "ConnectWise",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["com.labtechsoftware.ltechagent", "/usr/local/ltechagent/"],
+      "evidence": ["https://community.jamf.com/t5/jamf-pro/connectwise-automate-silent-installation-woes/m-p/222286"],
+      "note": "远程运行命令、装软件、读设备信息"
+    },
+    {
+      "name": "Jamf Connect",
+      "maker": "Jamf",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["com.jamf.connect"],
+      "evidence": ["https://github.com/Installomator/Installomator/blob/main/fragments/labels/jamfconnect.sh"],
+      "note": "用公司账户登录这台 Mac 并同步密码"
     },
     {
       "name": "Jamf",
@@ -1056,9 +1211,15 @@
       "kind": "终端管控",
       "group": "monitor",
       "level": "warn",
-      "marks": ["/usr/local/jamf/", "jamfdaemon", "jamfmanagementservice", "com.jamf.protect"],
+      "marks": [
+        "/usr/local/jamf/", "jamfdaemon", "jamfmanagementservice", "com.jamf.protect", "483dwkw443",
+        "com.jamfsoftware.", "com.jamf.management.", "/library/application support/jamf/",
+        "com.jamf.remoteassist"
+      ],
       "evidence": [
-        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://learn.jamf.com/r/en-US/jamf-pro-documentation-current/Components_Installed_on_Managed_Computers",
+        "https://github.com/Installomator/Installomator/blob/main/fragments/labels/jamfconnect.sh"
       ],
       "note": "Mac 管理：装软件、跑脚本、收集设备和软件清单"
     },
@@ -1078,10 +1239,11 @@
       "kind": "员工监控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["it client utility", "it-agent-delegator", "it-servicecontroller"],
+      "marks": ["it client utility", "it-agent-delegator", "it-servicecontroller", "djr63qycgl"],
       "evidence": [
         "https://docs.public.analyze.proofpoint.com/itm_endpoint_dlp_configuration/itm_endpoint_dlp_exclude_processes_from_antivirus_software_windows.htm",
-        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://github.com/Installomator/Installomator/blob/main/fragments/labels/proofpointautoupdater.sh"
       ],
       "note": "截图或录屏、应用和网页活动、文件外传"
     },
@@ -1103,8 +1265,11 @@
       "kind": "数据防泄漏",
       "group": "monitor",
       "level": "alert",
-      "marks": ["manufacturer\\endpoint agent", "edpa.exe"],
-      "evidence": ["https://knowledge.broadcom.com/external/article/160045"],
+      "marks": ["manufacturer\\endpoint agent", "edpa.exe", "/library/manufacturer/endpoint agent"],
+      "evidence": [
+        "https://knowledge.broadcom.com/external/article/160045",
+        "https://knowledge.broadcom.com/external/article/199285/check-teamid-on-macos-edpa-agent.html"
+      ],
       "note": "检查复制、打印、上传、发送的内容，可拦截并上报"
     },
     {
@@ -1113,9 +1278,10 @@
       "kind": "员工监控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["\\nexthink\\", "nexthinkversions"],
+      "marks": ["\\nexthink\\", "nexthinkversions", "pdekaz43ql", "com.nexthink."],
       "evidence": [
-        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://github.com/autopkg/rtrouton-recipes/tree/master/NexThinkCollector"
       ],
       "note": "持续记录用了哪些程序、用多久、连了哪里"
     },
@@ -1135,10 +1301,14 @@
       "kind": "员工监控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["netsupport school", "\\netsupport\\", "pcictlui", "netsupport ltd"],
+      "marks": [
+        "netsupport school", "\\netsupport\\", "pcictlui", "netsupport ltd", "sxfuxr3yqj",
+        "com.netsupportsoftware."
+      ],
       "evidence": [
         "https://kb.netsupportsoftware.com/knowledge-base/netsupport-school-file-and-folder-locations/",
-        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/netsupport_manager.yaml"
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/netsupport_manager.yaml",
+        "https://github.com/autopkg/davidbpirie-recipes/blob/main/NetSupport/NetSupportSchool.download.recipe.yaml"
       ],
       "note": "看屏幕、远程控制、记录网页和输入"
     },
@@ -1197,7 +1367,10 @@
       "group": "monitor",
       "level": "warn",
       "marks": ["kaspersky safe kids"],
-      "evidence": ["https://support.kaspersky.com/15400"]
+      "evidence": [
+        "https://support.kaspersky.com/15400",
+        "https://support.kaspersky.com/safe-kids-for-mac/1.0mr9/221020"
+      ]
     },
     {
       "name": "LogMeIn",
@@ -1226,8 +1399,11 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["bomgar-scc", "bomgar-pac", "bomgar corporation"],
-      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/beyondtrust_(bomgar).yaml"]
+      "marks": ["bomgar-scc", "bomgar-pac", "bomgar corporation", "b65tm49e24", "com.bomgar."],
+      "evidence": [
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/beyondtrust_(bomgar).yaml",
+        "https://github.com/autopkg/MLBZ521-recipes/tree/master/BeyondTrust_Bomgar"
+      ]
     },
     {
       "name": "Dameware",
@@ -1235,8 +1411,11 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["dwrcs", "dameware mini remote control", "dameware remote support"],
-      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/dameware.yaml"]
+      "marks": ["dwrcs", "dameware mini remote control", "dameware remote support", "com.mspanywhere.agent"],
+      "evidence": [
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/dameware.yaml",
+        "https://community.jamf.com/general-discussions-2/dameware-remote-everywhere-29291"
+      ]
     },
     {
       "name": "Zoho Assist",
@@ -1244,8 +1423,14 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["zohoursservice", "zohours.exe", "zaservice.exe", "za_connect"],
-      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/zohoassist.yaml"]
+      "marks": [
+        "zohoursservice", "zohours.exe", "zaservice.exe", "za_connect", "com.zoho.assist.",
+        "/library/application support/zohoassist", "zoho assist unattended"
+      ],
+      "evidence": [
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/zohoassist.yaml",
+        "https://www.zoho.com/assist/help/troubleshooting/installation-issue/unattended/mac.html"
+      ]
     },
     {
       "name": "Remote Utilities",
@@ -1262,8 +1447,14 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["supremoremotedesktop", "supremoservice", "supremosystem", "nanosystems s.r.l"],
-      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/supremo.yaml"]
+      "marks": [
+        "supremoremotedesktop", "supremoservice", "supremosystem", "nanosystems s.r.l",
+        "/applications/supremo.app"
+      ],
+      "evidence": [
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/supremo.yaml",
+        "https://formulae.brew.sh/cask/supremo"
+      ]
     },
     {
       "name": "Ammyy Admin",
@@ -1290,7 +1481,7 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["meshagent", "mesh agent background service"],
+      "marks": ["meshagent", "mesh agent background service", "/usr/local/mesh_services/meshagent"],
       "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/meshcentral.yaml"]
     },
     {
@@ -1299,8 +1490,11 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["nomachine", "nxservice"],
-      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/nomachine.yaml"]
+      "marks": ["nomachine", "nxservice", "493c5jzagr", "com.nomachine.", "/library/application support/nomachine"],
+      "evidence": [
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/nomachine.yaml",
+        "https://github.com/Installomator/Installomator/blob/main/fragments/labels/nomachine.sh"
+      ]
     },
     {
       "name": "DWService",
@@ -1317,8 +1511,11 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["program files\\parsec", "parsecd.exe", "parsecvirtualds"],
-      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/parsec.yaml"]
+      "marks": ["program files\\parsec", "parsecd.exe", "parsecvirtualds", "y9my52xzdb", "tv.parsec.www"],
+      "evidence": [
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/parsec.yaml",
+        "https://github.com/Installomator/Installomator/blob/main/fragments/labels/parsec.sh"
+      ]
     },
     {
       "name": "Goverlan Reach",
@@ -1346,8 +1543,15 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["fireeye\\xagt", "xagt.exe"],
-      "evidence": ["https://helpdesk.kaseya.com/hc/en-gb/articles/229014948-Anti-Virus-Exclusions-Trusted-Apps"]
+      "marks": [
+        "fireeye\\xagt", "xagt.exe", "p2bnl68l2c", "com.fireeye.system-extension", "com.fireeye.helper",
+        "/library/fireeye/xagt"
+      ],
+      "evidence": [
+        "https://helpdesk.kaseya.com/hc/en-gb/articles/229014948-Anti-Virus-Exclusions-Trusted-Apps",
+        "https://community.jamf.com/t5/jamf-pro/silent-install-issue-with-fireeye-hx-agent-v33-51-0/m-p/242820",
+        "https://docs-dr.trellix.com/docs/uninstalling-macos-xagent-software"
+      ]
     },
     {
       "name": "Cisco Secure Endpoint",
@@ -1355,9 +1559,13 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["cisco\\amp\\", "amp for endpoints connector", "/opt/cisco/amp"],
+      "marks": [
+        "cisco\\amp\\", "amp for endpoints connector", "/opt/cisco/amp", "com.cisco.endpoint.svc",
+        "ampdaemon", "cisco secure endpoint", "cisco amp for endpoints", "com.cisco.amp."
+      ],
       "evidence": [
-        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://www.cisco.com/c/en/us/support/docs/security/amp-endpoints/216089-advisory-for-amp-for-endpoints-mac-conne.html"
       ]
     },
     {
@@ -1366,10 +1574,24 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["palo alto networks\\traps", "cyserver.exe", "cortex xdr"],
+      "marks": [
+        "palo alto networks\\traps", "cyserver.exe", "cortex xdr", "com.paloaltonetworks.traps",
+        "com.paloaltonetworks.cortex", "/library/application support/paloaltonetworks/traps"
+      ],
       "evidence": [
-        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://cortex-docs.paloaltonetworks.com/cortex-xdr-agent/9.4-cortex-xdr-agent-admin-guide/cortex-xdr-agent-for-macos/install-the-cortex-xdr-agent-for-mac/install-the-cortex-xdr-agent-using-jamf"
       ]
+    },
+    {
+      "name": "Sophos Home",
+      "maker": "Sophos",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["sophos home", "hitmanpro.alert"],
+      "evidence": ["https://support.home.sophos.com/hc/en-us/articles/360039617192"],
+      "note": "可开 HTTPS 网站解密"
     },
     {
       "name": "Sophos Endpoint",
@@ -1377,9 +1599,15 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["sophoshealth", "sedservice.exe", "sophosfilescanner", "mcsagent.exe"],
+      "marks": [
+        "sophoshealth", "sedservice.exe", "sophosfilescanner", "mcsagent.exe",
+        "com.sophos.endpoint.uiserver", "com.sophos.endpoint.scanextension",
+        "com.sophos.endpoint.networkextension", "2h5gfh3774"
+      ],
       "evidence": [
-        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://docs.sophos.com/central/customer/help/en-us/PeopleAndDevices/ProtectDevices/EndpointProtection/MacCheckSecurityPermissions/index.html",
+        "https://support.addigy.com/hc/en-us/articles/4403549690131"
       ]
     },
     {
@@ -1388,8 +1616,14 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["elastic\\agent", "elastic-agent"],
-      "evidence": ["https://www.elastic.co/guide/en/fleet/current/installation-layout.html"]
+      "marks": [
+        "elastic\\agent", "elastic-agent", "2bt3hpn62z", "co.elastic.systemextension", "co.elastic.endpoint",
+        "co.elastic.elastic-agent", "elastic security.app"
+      ],
+      "evidence": [
+        "https://www.elastic.co/guide/en/fleet/current/installation-layout.html",
+        "https://www.elastic.co/docs/solutions/security/configure-elastic-defend/deploy-on-macos-with-mdm"
+      ]
     },
     {
       "name": "Wazuh",
@@ -1397,9 +1631,10 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["ossec-agent", "wazuh-agent", "/library/ossec"],
+      "marks": ["ossec-agent", "wazuh-agent", "/library/ossec", "com.wazuh.agent"],
       "evidence": [
-        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://documentation.wazuh.com/current/installation-guide/wazuh-agent/wazuh-agent-package-macos.html"
       ]
     },
     {
@@ -1408,9 +1643,10 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["ir_agent", "rapid7"],
+      "marks": ["ir_agent", "rapid7", "ul6cgn7mal", "com.rapid7.ir_agent", "/opt/rapid7/ir_agent"],
       "evidence": [
-        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://docs.rapid7.com/insight-agent/mac-installation/"
       ]
     },
     {
@@ -1419,9 +1655,10 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["qualysagent", "qualys\\"],
+      "marks": ["qualysagent", "qualys\\", "clrumg7lz6", "com.qualys.cloud-agent", "qualyscloudagent.app"],
       "evidence": [
-        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://docs.qualys.com/en/ca/install-guide/macos/privacy_features_permissions/privacy_feature_permisiions.htm"
       ]
     },
     {
@@ -1430,9 +1667,10 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["nessus agent", "nessusagent"],
+      "marks": ["nessus agent", "nessusagent", "/library/nessusagent/"],
       "evidence": [
-        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://docs.tenable.com/nessus-agent/Content/InstallNessusAgentMacOS.htm"
       ]
     },
     {
@@ -1441,9 +1679,13 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["arctic wolf networks\\agent", "arcticwolfnetworks"],
+      "marks": [
+        "arctic wolf networks\\agent", "arcticwolfnetworks", "s2bmd89zpn", "/library/arcticwolfnetworks/",
+        "/usr/local/libexec/scout-desktop"
+      ],
       "evidence": [
-        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://docs.arcticwolf.com/en/arctic-wolf-agent/arctic-wolf-agent/arctic-wolf-agent/install/macos/multiple-endpoints/jamf"
       ]
     },
     {
@@ -1452,10 +1694,43 @@
       "kind": "企业安全",
       "group": "monitor",
       "level": "info",
-      "marks": ["huntressagent", "program files\\huntress"],
+      "marks": [
+        "huntressagent", "program files\\huntress", "7w6hq9j9xa", "com.huntress.sysext",
+        "/applications/huntress.app", "com.huntresslabs"
+      ],
       "evidence": [
-        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://help.swif.ai/en/articles/16009264-how-to-install-huntress-on-macos-using-the-swif-app-template"
       ]
+    },
+    {
+      "name": "CleverControl",
+      "maker": "CleverControl",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["/library/clv/clv.app", "clevercontrol"],
+      "evidence": ["https://clevercontrol.com/manual/mac-guide/"],
+      "note": "截屏、键盘和网页活动"
+    },
+    {
+      "name": "Accountable2You",
+      "maker": "Accountable2You",
+      "kind": "家长控制",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["accountable2you"],
+      "evidence": ["https://support.accountable2you.com/article/775-uninstall-accountable2you-for-apple-mac"],
+      "note": "把浏览记录报告给监督人"
+    },
+    {
+      "name": "Aobo Keylogger",
+      "maker": "AoBo Software",
+      "kind": "间谍软件",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["aobokeylogger", "aobo keylogger"],
+      "evidence": ["https://www.pcrisk.com/removal-guides/18805-aobo-keylogger-mac"]
     },
     {
       "name": "深信服的管控组件",
@@ -1479,10 +1754,16 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["webroot", "wrsa.exe", "wrsvc", "wrcoreservice", "wrskyclient"],
+      "marks": [
+        "webroot", "wrsa.exe", "wrsvc", "wrcoreservice", "wrskyclient", "6q6rvxvyc2",
+        "com.webroot.wsdaemon.wsanetworkextension", "com.webroot.webroot-secureanywhere",
+        "com.webroot.security.mac", "com.webroot.webfilter.mac", "/library/application support/webroot"
+      ],
       "evidence": [
         "https://windowsreport.com/wrsa-exe/",
-        "https://community.opentextcybersecurity.com/got-a-question-10/2-new-processes-343911"
+        "https://community.opentextcybersecurity.com/got-a-question-10/2-new-processes-343911",
+        "https://support.addigy.com/hc/en-us/articles/4403542697875",
+        "https://gist.github.com/excenter/005c217beb554fc275c3deed95488aa7"
       ],
       "note": "主要靠云端查询，会上传未归类的可疑文件；网页防护是浏览器扩展，没找到它装根证书的证据"
     },
@@ -1492,10 +1773,14 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["\\norton\\suite\\", "nortonsvc", "nortonui.exe", "nswscsvc", "nortonsecurity.exe"],
+      "marks": [
+        "\\norton\\suite\\", "nortonsvc", "nortonui.exe", "nswscsvc", "nortonsecurity.exe",
+        "com.symantec.mes.systemextension"
+      ],
       "evidence": [
         "https://www.advanceduninstaller.com/Norton-360-a6b311446cc8396a48bccb7311314ed5-application.htm",
-        "https://www.file.net/process/nortonsecurity.exe.html"
+        "https://www.file.net/process/nortonsecurity.exe.html",
+        "https://discussions.apple.com/thread/254877761"
       ],
       "note": "Safe Web 扫描加密网页要装 Norton 自签名证书"
     },
@@ -1505,8 +1790,11 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["mcafee", "mcshield", "mfemms", "modulecoreservice"],
-      "evidence": ["https://www.file.net/process/mcshield.exe.html", "https://www.file.net/process/mfemms.exe.html"],
+      "marks": ["mcafee", "mcshield", "mfemms", "modulecoreservice", "com.mcafee.cmf.networkextension"],
+      "evidence": [
+        "https://www.file.net/process/mcshield.exe.html", "https://www.file.net/process/mfemms.exe.html",
+        "https://discussions.apple.com/thread/254767720"
+      ],
       "note": "日本ドコモ、SoftBank、BIGLOBE 等运营商的安全包多是改名的 McAfee"
     },
     {
@@ -1515,10 +1803,16 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["trend micro\\amsp", "coreserviceshell", "ptsessionagent", "\\trend micro\\titanium"],
+      "marks": [
+        "trend micro\\amsp", "coreserviceshell", "ptsessionagent", "\\trend micro\\titanium",
+        "com.trendmicro.icore.es", "com.trendmicro.icore.netfilter", "com.trendmicro.tmsm.mainui",
+        "e8p47u2h32"
+      ],
       "evidence": [
         "https://success.trendmicro.com/en-US/solution/KA-0002055",
-        "https://helpcenter.trendmicro.com/en-us/article/tmka-14440"
+        "https://helpcenter.trendmicro.com/en-us/article/tmka-14440",
+        "https://helpcenter.trendmicro.com/en-us/article/tmka-11181",
+        "https://support.addigy.com/hc/en-us/articles/4403542503443-Installing-Trend-Micro-Apex-Using-Addigy"
       ],
       "note": "NTT 西日本「セキュリティ対策ツール」用趋势科技的技术"
     },
@@ -1528,8 +1822,14 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["kaspersky lab", "\\avp.exe", "avpui.exe"],
-      "evidence": ["https://www.freefixer.com/library/file/avp.exe-305853", "https://support.kaspersky.com/14620"],
+      "marks": [
+        "kaspersky lab", "\\avp.exe", "avpui.exe", "2y8xe5cq94", "com.kaspersky.kav.sysext",
+        "com.kaspersky.kav"
+      ],
+      "evidence": [
+        "https://www.freefixer.com/library/file/avp.exe-305853", "https://support.kaspersky.com/14620",
+        "https://support.kaspersky.com/15647"
+      ],
       "note": "装 Kaspersky 根证书解密 HTTPS（保护组件需要时）；KSN 把访问的网址发去查"
     },
     {
@@ -1538,8 +1838,15 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["ekrn", "egui.exe", "\\eset\\eset security", "\\eset\\eset nod32", "\\eset\\eset smart security"],
-      "evidence": ["https://support.eset.com/en/kb2955", "https://www.file.net/process/egui.exe.html"],
+      "marks": [
+        "ekrn", "egui.exe", "\\eset\\eset security", "\\eset\\eset nod32", "\\eset\\eset smart security",
+        "p8dqrxpvlp", "com.eset.endpoint", "com.eset.network", "com.eset.firewall", "com.eset.devices",
+        "com.eset.ees.g2", "eset cyber security"
+      ],
+      "evidence": [
+        "https://support.eset.com/en/kb2955", "https://www.file.net/process/egui.exe.html",
+        "https://support.eset.com/en/kb7718", "https://support.eset.com/kb8712"
+      ],
       "note": "默认开 SSL/TLS 过滤（ESET SSL Filter CA）；LiveGrid 默认上传可疑文件"
     },
     {
@@ -1548,10 +1855,14 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["avastsvc", "avastui", "\\avast software\\"],
+      "marks": [
+        "avastsvc", "avastui", "\\avast software\\", "6h4hrtu5e3", "com.avast.antivirus.systemextension",
+        "com.avast.aacm"
+      ],
       "evidence": [
         "https://community.avast.com/t/what-is-avastsvc-exe-and-why-does-it-hog-my-system/640180",
-        "https://www.file.net/process/avastui.exe.html"
+        "https://www.file.net/process/avastui.exe.html",
+        "https://businesshelp.avast.com/Content/Products/AfB_Management_Consoles/DeviceManagement/DeployingonMacOSwithJamf.htm"
       ],
       "note": "默认开 HTTPS 扫描；CyberCapture 默认上传罕见文件"
     },
@@ -1561,8 +1872,11 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["avg antivirus"],
-      "evidence": ["https://businesshelp.avg.com/Content/Products/AVG_Antivirus/ConfiguringSettings/WebShield.htm"],
+      "marks": ["avg antivirus", "com.avg.antivirus.systemextension"],
+      "evidence": [
+        "https://businesshelp.avg.com/Content/Products/AVG_Antivirus/ConfiguringSettings/WebShield.htm",
+        "https://discussions.apple.com/thread/253238750"
+      ],
       "note": "有 HTTPS 扫描（AVG Web/Mail Shield Root）"
     },
     {
@@ -1571,10 +1885,14 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["avira.servicehost", "avira.spotlight", "avguard.exe", "\\avira\\"],
+      "marks": [
+        "avira.servicehost", "avira.spotlight", "avguard.exe", "\\avira\\", "com.avira.scanservice",
+        "/library/application support/avira"
+      ],
       "evidence": [
         "https://www.freefixer.com/library/file/avguard.exe-273876",
-        "https://www.file.net/process/avira.spotlight.service.exe.html"
+        "https://www.file.net/process/avira.spotlight.service.exe.html",
+        "https://support.avira.com/hc/de/community/posts/360015184278-Cannot-delete-the-file-com-avira-scanservice"
       ]
     },
     {
@@ -1583,8 +1901,15 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["bitdefender", "bdservicehost", "bdagent.exe", "vsserv.exe"],
-      "evidence": ["https://www.bitdefender.com/consumer/support/answer/90444"],
+      "marks": [
+        "bitdefender", "bdservicehost", "bdagent.exe", "vsserv.exe", "gunfmw623y",
+        "com.bitdefender.epsecurity.bdldaemonapp", "com.bitdefender.cst.net.dci.dci-networkextension"
+      ],
+      "evidence": [
+        "https://www.bitdefender.com/consumer/support/answer/90444",
+        "https://bitdefender.com/business/support/en/77211-157540-bitdefender-system-extension-blocked-on-macos-high-sierra--10-13--and-later.html",
+        "https://community.jamf.com/t5/jamf-pro/new-system-extensions-for-bitdefender/m-p/227385"
+      ],
       "note": "加密网页扫描（Bitdefender Personal CA）"
     },
     {
@@ -1593,18 +1918,11 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["f-secure", "fshoster", "fsulhoster", "fsulprothoster"],
-      "evidence": ["https://freefixer.com/library/file/fshoster32.exe-143286"]
-    },
-    {
-      "name": "Sophos Home",
-      "maker": "Sophos",
-      "kind": "杀毒软件",
-      "group": "monitor",
-      "level": "info",
-      "marks": ["sophos home", "hitmanpro.alert"],
-      "evidence": ["https://support.home.sophos.com/hc/en-us/articles/360039617192"],
-      "note": "可开 HTTPS 网站解密"
+      "marks": ["f-secure", "fshoster", "fsulhoster", "fsulprothoster", "6kalsafzjc", "com.f-secure.fsmac"],
+      "evidence": [
+        "https://freefixer.com/library/file/fshoster32.exe-143286",
+        "https://community.withsecure.com/en/kb/articles/31284-pre-announcement-new-withsecure-client-for-macos"
+      ]
     },
     {
       "name": "Malwarebytes",
@@ -1612,8 +1930,14 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["malwarebytes", "mbamservice", "mbamtray"],
-      "evidence": ["https://www.file.net/process/mbamservice.exe.html"]
+      "marks": [
+        "malwarebytes", "mbamservice", "mbamtray", "gvzry6kdkr", "rtprotectiondaemon",
+        "com.malwarebytes.mbam"
+      ],
+      "evidence": [
+        "https://www.file.net/process/mbamservice.exe.html",
+        "https://support.threatdown.com/hc/en-us/articles/4413789386643-Approve-kernel-extension-for-Nebula-on-macOS-devices-using-UAMDM"
+      ]
     },
     {
       "name": "Panda Dome",
@@ -1621,10 +1945,11 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["psanhost", "psuaservice", "psuaconsole", "\\panda security\\"],
+      "marks": ["psanhost", "psuaservice", "psuaconsole", "\\panda security\\", "d3u2n4a6j7"],
       "evidence": [
         "https://www.file.net/process/psanhost.exe.html",
-        "https://www.advanceduninstaller.com/Panda-Dome-0df5cd4436445a267973ff55b2d5fcb2-application.htm"
+        "https://www.advanceduninstaller.com/Panda-Dome-0df5cd4436445a267973ff55b2d5fcb2-application.htm",
+        "https://techsearch.pandasecurity.com/pandakbview?id=kA16S000000bz0KSAQ"
       ]
     },
     {
@@ -1633,10 +1958,11 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["avkservice", "avktray", "\\g data\\"],
+      "marks": ["avkservice", "avktray", "\\g data\\", "g data antivirus", "g data rtp service"],
       "evidence": [
         "https://www.processlibrary.com/en/directory/files/avkservice/233459/",
-        "https://www.freefixer.com/library/file/AVKTray.exe-9392/"
+        "https://www.freefixer.com/library/file/AVKTray.exe-9392/",
+        "https://www.gdata.de/help-en/business/ProblemSolving/GeneralSolutions/missingPermissionsForWritingOnHDMacOS13/"
       ]
     },
     {
@@ -1654,8 +1980,11 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["cmdagent", "cmdvirth", "comodo internet security"],
-      "evidence": ["https://www.file.net/process/cmdagent.exe.html"]
+      "marks": ["cmdagent", "cmdvirth", "comodo internet security", "comodo antivirus"],
+      "evidence": [
+        "https://www.file.net/process/cmdagent.exe.html",
+        "https://help.comodo.com/uploads/helpers/Comodo_Antivirus_for_MAC_v2.1_User_Guide.pdf"
+      ]
     },
     {
       "name": "Emsisoft Anti-Malware",
@@ -1672,8 +2001,14 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["drweb", "spideragent", "doctor web"],
-      "evidence": ["https://www.freefixer.com/library/file/SpIDerAgent.exe-189351/"],
+      "marks": [
+        "drweb", "spideragent", "doctor web", "com.drweb.", "/library/application support/drweb",
+        "/applications/dr.web"
+      ],
+      "evidence": [
+        "https://www.freefixer.com/library/file/SpIDerAgent.exe-189351/",
+        "https://cdn-download.drweb.com/pub/drweb/mac/12/documentation/html/en/installation_and_removal.html"
+      ],
       "note": "可开加密流量扫描（SpIDer Gate 证书）"
     },
     {
@@ -1691,8 +2026,11 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["quick heal", "scsecsvc"],
-      "evidence": ["https://www.freefixer.com/library/file/ScSecSvc.exe-91611"]
+      "marks": ["quick heal", "scsecsvc", "/library/application support/quick heal", "quick heal total security"],
+      "evidence": [
+        "https://www.freefixer.com/library/file/ScSecSvc.exe-91611",
+        "https://docs.quickheal.com/docs/qhts-for-mac/getting-started/"
+      ]
     },
     {
       "name": "火绒安全",
@@ -1748,8 +2086,8 @@
       "kind": "杀毒软件",
       "group": "monitor",
       "level": "info",
-      "marks": ["totalav", "ss protect limited"],
-      "evidence": ["https://www.file.net/process/totalav.exe.html"]
+      "marks": ["totalav", "ss protect limited", "net.protected.macos.totalav"],
+      "evidence": ["https://www.file.net/process/totalav.exe.html", "https://discussions.apple.com/thread/254635125"]
     },
     {
       "name": "Surfshark Antivirus",
@@ -1759,6 +2097,24 @@
       "level": "info",
       "marks": ["surfshark.antivirusservice", "surfshark antivirus service"],
       "evidence": ["https://support.surfshark.com/hc/en-us/articles/6087092520338"]
+    },
+    {
+      "name": "Intego",
+      "maker": "Intego",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["/library/intego", "com.intego", "/library/application support/intego"],
+      "evidence": ["https://iboysoft.com/jp/howto/uninstall-intego-on-mac.html"]
+    },
+    {
+      "name": "ClamXAV",
+      "maker": "Canimaan Software",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["clamxav"],
+      "evidence": ["https://www.clamxav.com/about-us/"]
     }
   ],
   "interceptors": [

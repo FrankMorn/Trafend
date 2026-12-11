@@ -66,3 +66,61 @@ func TestPluginRoots(t *testing.T) {
 		t.Fatal("ESET is antivirus HTTPS scanning")
 	}
 }
+
+// TestMacMarksMissOrdinarySoftware: the same for Mac apps, their bundle
+// IDs and code signatures, including harmless apps from vendors whose
+// monitoring products are listed.
+func TestMacMarksMissOrdinarySoftware(t *testing.T) {
+	for _, s := range []string{
+		"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "com.google.Chrome", "Developer ID Application: Google LLC (EQHXZ8M8AV)",
+		"/Applications/Microsoft Word.app/Contents/MacOS/Microsoft Word", "com.microsoft.Word", "Developer ID Application: Microsoft Corporation (UBF8T346G9)",
+		"/Applications/zoom.us.app/Contents/MacOS/zoom.us", "us.zoom.xos", "/Applications/Slack.app/Contents/MacOS/Slack", "com.tinyspeck.slackmacgap",
+		"/Applications/Visual Studio Code.app/Contents/MacOS/Electron", "com.microsoft.VSCode", "/Applications/iTerm.app/Contents/MacOS/iTerm2", "com.googlecode.iterm2",
+		"/Applications/Docker.app/Contents/MacOS/Docker Desktop.app", "com.docker.docker", "/Applications/1Password.app/Contents/MacOS/1Password", "com.1password.1password",
+		"/Applications/Tailscale.app/Contents/MacOS/Tailscale", "io.tailscale.ipn.macsys", "/Applications/Little Snitch.app/Contents/MacOS/Little Snitch", "at.obdev.littlesnitch",
+		"/opt/homebrew/bin/node", "/opt/homebrew/Cellar/go/1.26.0/libexec/bin/go", "/Applications/Spotify.app/Contents/MacOS/Spotify", "com.spotify.client",
+		"/Applications/Dropbox.app/Contents/MacOS/Dropbox", "com.getdropbox.dropbox", "/Applications/Notion.app/Contents/MacOS/Notion", "notion.id",
+		"/Applications/Figma.app/Contents/MacOS/Figma", "com.figma.Desktop", "/Applications/Raycast.app/Contents/MacOS/Raycast", "com.raycast.macos",
+		"/Applications/WeChat.app/Contents/MacOS/WeChat", "com.tencent.xinWeChat", "/Applications/QQ.app/Contents/MacOS/QQ", "/Applications/DingTalk.app/Contents/MacOS/DingTalk",
+		"/Applications/LINE.app/Contents/MacOS/LINE", "jp.naver.line.mac", "/Applications/Lark.app/Contents/MacOS/Lark",
+		// harmless products of vendors that also make listed ones
+		"/Applications/GoTo Meeting.app/Contents/MacOS/GoTo Meeting", "com.logmein.GoToMeeting", "/Applications/VNC Viewer.app/Contents/MacOS/vncviewer", "com.realvnc.vncviewer",
+		"/Applications/Cisco/Cisco Secure Client.app/Contents/MacOS/Cisco Secure Client", "com.cisco.secureclient.gui",
+		"/Applications/GlobalProtect.app/Contents/MacOS/GlobalProtect", "com.paloaltonetworks.GlobalProtect.client", "/Applications/Zoho Mail - Desktop.app/Contents/MacOS/Zoho Mail - Desktop", "com.zoho.mail.desktop",
+		"/Applications/Splashtop Business.app/Contents/MacOS/Splashtop Business", "com.splashtop.business", "/Applications/Surfshark.app/Contents/MacOS/Surfshark", "com.surfshark.vpnclient.macos",
+		"/Applications/Hamachi.app/Contents/MacOS/Hamachi", "/Library/Application Support/LogMeIn Hamachi/bin/hamachid",
+	} {
+		if v, ok := match(s); ok {
+			t.Errorf("%q is taken for %s", s, v.name)
+		}
+	}
+	// and the listed ones are found by their bundle ID or team ID
+	for s, want := range map[string]string{
+		"Developer ID Application: CrowdStrike Inc. (X9E956P446)": "CrowdStrike Falcon",
+		"com.teamviewer.TeamViewer":                                "TeamViewer",
+		"/Library/Application Support/JAMF/bin/jamf":              "Jamf",
+		"/usr/local/teramind/agent":                                "Teramind",
+	} {
+		if v, ok := match(s); !ok || v.name != want {
+			t.Errorf("%q: got %q, want %s", s, v.name, want)
+		}
+	}
+}
+
+// TestViewersAreNotRemoteControl: the program one uses to control another
+// computer is not a sign that this one can be controlled.
+func TestViewersAreNotRemoteControl(t *testing.T) {
+	for _, s := range []string{
+		`C:\Program Files\RealVNC\VNC Viewer\vncviewer.exe`, `C:\Program Files\TightVNC\tvnviewer.exe`, `C:\Program Files\uvnc bvba\UltraVNC\vncviewer.exe`,
+		`C:\Program Files (x86)\Splashtop\Splashtop Remote\Client for STB\strwinclt.exe`,
+	} {
+		if v, ok := match(s); ok {
+			t.Errorf("%q is taken for %s", s, v.name)
+		}
+	}
+	for _, s := range []string{`C:\Program Files\RealVNC\VNC Server\vncserver.exe`, `C:\Program Files (x86)\Splashtop\Splashtop Remote\Server\SRServer.exe`} {
+		if _, ok := match(s); !ok {
+			t.Errorf("%q not found", s)
+		}
+	}
+}
