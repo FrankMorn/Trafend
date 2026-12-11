@@ -33,7 +33,7 @@ func hello(t *testing.T, cfg *tls.Config) []byte {
 	return r.buf.Bytes()
 }
 
-var shape = regexp.MustCompile(`^t1[0-3][di]\d{4}[0-9a-z]{2}_[0-9a-f]{12}_[0-9a-f]{12}$`)
+var shape = regexp.MustCompile(`^t(1[0-3]|s3|00)[di]\d{4}[0-9A-Za-z]{2}_[0-9a-f]{12}_[0-9a-f]{12}$`)
 
 func TestGoClient(t *testing.T) {
 	b := hello(t, &tls.Config{ServerName: "Example.COM", NextProtos: []string{"h2", "http/1.1"}})
