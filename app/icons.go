@@ -1,6 +1,7 @@
 package main
 
 import (
+	"embed"
 	goruntime "runtime"
 	"strings"
 	"sync"
@@ -21,6 +22,35 @@ import (
 // 都没有就显示首字方块。
 
 const iconDIP = 28
+
+//go:embed devlogos/*.svg
+var devLogoFS embed.FS
+
+var (
+	devLogoMu sync.Mutex
+	devLogos  = map[string]*ui.SVG{}
+)
+
+// devLogo is a developer toolchain's mark (Simple Icons, CC0) for an app
+// ID dev:python or dev:python:/project, or nil.
+func devLogo(id string) *ui.SVG {
+	key, ok := strings.CutPrefix(id, "dev:")
+	if !ok {
+		return nil
+	}
+	key, _, _ = strings.Cut(key, ":")
+	devLogoMu.Lock()
+	defer devLogoMu.Unlock()
+	if svg, ok := devLogos[key]; ok {
+		return svg
+	}
+	var svg *ui.SVG
+	if b, err := devLogoFS.ReadFile("devlogos/" + key + ".svg"); err == nil {
+		svg, _ = ui.ParseSVG(b)
+	}
+	devLogos[key] = svg
+	return svg
+}
 
 type iconCache struct {
 	mu        sync.Mutex
@@ -72,6 +102,9 @@ func (st *state) fetchIcon(key string, a apitypes.App) {
 			if data, err := mygo.Shell.FileIcon(p, px); err == nil {
 				bm, _ = ui.DecodeBitmap(data)
 			}
+		}
+		if bm == nil && !strings.Contains(a.Path, ".app") {
+			path = "" // the generic exec icon, or a blank page: the terminal mark says more
 		}
 	}
 	if bm == nil && path != "" {
@@ -180,13 +213,20 @@ func matchApp(name string, installed []string) int {
 	return -1
 }
 
-// appIcon 画应用图标：有真实图标用真实的，没有就用首字方块。
+// appIcon 画应用图标：开发工具用语言的标志；有真实图标用真实的；
+// 命令行程序用终端图标；都没有就用首字方块。
 func (st *state) appIcon(c *ui.Context, a apitypes.App, size float32) {
+	tk := theme.TokensOf(c)
+	if logo := devLogo(a.ID); logo != nil {
+		ui.Row(c).Size(size, size).Shrink(0).Center().Radius(tk.BorderRadius).Background(tk.FillTertiary).Children(func() {
+			ui.Icon(c, logo).FontSize(size * 0.55).TextColor(tk.Text)
+		})
+		return
+	}
 	if bm := st.iconFor(a); bm != nil {
 		ui.Image(c, bm).Size(size, size).Shrink(0)
 		return
 	}
-	tk := theme.TokensOf(c)
 	if isCommandLine(a.Path) {
 		ui.Row(c).Size(size, size).Shrink(0).Center().Radius(tk.BorderRadius).Background(tk.FillTertiary).Children(func() {
 			ui.Icon(c, lucide.SquareTerminal()).FontSize(size * 0.55).TextColor(tk.TextSecondary)
@@ -263,8 +303,19 @@ func (st *state) pathLink(c *ui.Context, tk *theme.Tokens, path string, size flo
 }
 
 // isCommandLine reports whether path is a command-line program (not inside
-// an app bundle, in a bin directory), which has no icon of its own.
+// an app bundle, in a bin directory; on macOS anywhere outside a bundle
+// but Downloads and temporary folders), which has no icon of its own.
 func isCommandLine(path string) bool {
+	if goruntime.GOOS == "darwin" && strings.HasPrefix(path, "/") && !strings.Contains(path, ".app/") {
+		// not one from Downloads or a temporary folder: it should not
+		// look like the tools the user installed
+		for _, m := range []string{"/Downloads/", "/var/folders/", "/tmp/", "/.Trash/"} {
+			if strings.Contains(path, m) {
+				return false
+			}
+		}
+		return true
+	}
 	if path == "" || strings.Contains(path, ".app/") || strings.HasSuffix(strings.ToLower(path), ".exe") && !strings.Contains(strings.ToLower(path), `\system32\`) {
 		return false
 	}
