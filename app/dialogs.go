@@ -166,11 +166,11 @@ func (st *state) recordDialog(c *ui.Context, tk *theme.Tokens) {
 // welcomePage is the first-run guide (design §7.1): what it does, the
 // preset, then turn protection on.
 func (st *state) welcomePage(c *ui.Context, tk *theme.Tokens) {
-	page(c, 560, 40, func() {
-		ui.Column(c).Gap(16).Children(func() {
-			logo(c, tk.Dark, 40)
-			ui.Text(c, "欢迎使用 Trafend").FontSize(28).FontWeight(600).LetterSpacing(-0.3)
-			ui.Column(c).Gap(10).Children(func() {
+	page(c, 560, 28, func() {
+		ui.Column(c).Gap(12).Children(func() {
+			logo(c, tk.Dark, 36)
+			ui.Text(c, "欢迎使用 Trafend").FontSize(26).FontWeight(600).LetterSpacing(-0.3)
+			ui.Column(c).Gap(6).Children(func() {
 				for i, s := range []string{
 					"它能看到哪个应用在联网、连去了哪里。",
 					"新应用第一次联网时，会先问你允不允许。",
@@ -182,13 +182,13 @@ func (st *state) welcomePage(c *ui.Context, tk *theme.Tokens) {
 					})
 				}
 			})
-			ui.Column(c).Gap(8).Margin(12, 0, 0, 0).Children(func() {
+			ui.Column(c).Gap(8).Margin(6, 0, 0, 0).Children(func() {
 				ui.Text(c, "保护强度").FontSize(13).FontWeight(600).TextColor(tk.TextSecondary)
 				cur := st.settingString("preset")
 				for _, p := range presets {
 					selected := p.key == cur || cur == "" && p.key == "standard"
 					b := ui.ButtonBase(c.Key(p.key)).Label(p.label).Column().AlignItems(ui.Start).Gap(2).
-						Padding(10, 14).Radius(tk.BorderRadiusLG).Border(1, tk.BorderSecondary).Cursor(ui.CursorPointer)
+						Padding(8, 14).Radius(tk.BorderRadiusLG).Border(1, tk.BorderSecondary).Cursor(ui.CursorPointer)
 					if selected {
 						b.Border(1.5, tk.Text)
 					} else if b.Hovered() {
@@ -213,7 +213,7 @@ func (st *state) welcomePage(c *ui.Context, tk *theme.Tokens) {
 				ui.Text(c, "刚开始，电脑上已有的程序会一下子都来联网").FontSize(13).FontWeight(600).TextColor(tk.TextSecondary)
 				for i, o := range learnChoices {
 					b := ui.ButtonBase(c.Key(fmt.Sprint("learn", i))).Label(o.label).Column().AlignItems(ui.Start).Gap(2).
-						Padding(10, 14).Radius(tk.BorderRadiusLG).Border(1, tk.BorderSecondary).Cursor(ui.CursorPointer)
+						Padding(8, 14).Radius(tk.BorderRadiusLG).Border(1, tk.BorderSecondary).Cursor(ui.CursorPointer)
 					if st.learnChoice == i {
 						b.Border(1.5, tk.Text)
 					} else if b.Hovered() {
