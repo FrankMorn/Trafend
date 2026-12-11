@@ -1,7 +1,6 @@
 package known
 
 import (
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,18 +11,18 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
+
+	"trafend.local/core/internal/catalog"
 )
 
 // AI coding agents: which processes are one, and where an agent's
 // connections usually go. A session is one run of an agent with
 // everything it starts (claude → bash → npm → node).
 
-// The catalog of agents lives in agents.json: which programs are agents
-// and where their connections go. It changes as agents do, so it is data:
-// the copy built in now, a newer one from the website later (Load).
-
-//go:embed agents.json
-var builtinCatalog []byte
+// The catalog of agents lives in agents.json (package catalog): which
+// programs are agents and where their connections go. It changes as
+// agents do, so it is data: the copy built in, or a newer signed one
+// (Load).
 
 // Catalog is agents.json.
 type Catalog struct {
@@ -68,10 +67,10 @@ type Report struct {
 	Evidence string `json:"evidence,omitempty"` // source or doc that shows it
 }
 
-var catalog atomic.Pointer[Catalog]
+var cur atomic.Pointer[Catalog]
 
 func init() {
-	if err := Load(builtinCatalog); err != nil {
+	if err := Load(catalog.Builtin().Files["agents.json"]); err != nil {
 		panic("known: agents.json: " + err.Error())
 	}
 }
@@ -110,15 +109,15 @@ func Load(data []byte) error {
 			return fmt.Errorf("bad host %q", h)
 		}
 	}
-	catalog.Store(&c)
+	cur.Store(&c)
 	return nil
 }
 
 // Current is the catalog in use.
-func Current() *Catalog { return catalog.Load() }
+func Current() *Catalog { return cur.Load() }
 
 // AgentInfo is what the catalog says of one agent (zero when unknown).
-func AgentInfo(kind string) Agent { return catalog.Load().Agents[kind] }
+func AgentInfo(kind string) Agent { return cur.Load().Agents[kind] }
 
 // AgentName is an agent's display name, its kind when unknown.
 func AgentName(kind string) string {
@@ -141,7 +140,7 @@ func AgentOf(path, cmdline string) (kind string, ok bool) {
 	base := exeName(path)
 	if runtimes[base] || pythonExe.MatchString(base) {
 		cl := strings.ToLower(strings.ReplaceAll(cmdline, "\\", "/"))
-		for k, a := range catalog.Load().Agents {
+		for k, a := range cur.Load().Agents {
 			for _, p := range a.Packages {
 				if strings.Contains(cl, "/"+p+"/") || strings.Contains(cl, "/"+p+"@") {
 					return k, true
@@ -153,7 +152,7 @@ func AgentOf(path, cmdline string) (kind string, ok bool) {
 		}
 		return "", false
 	}
-	for k, a := range catalog.Load().Agents {
+	for k, a := range cur.Load().Agents {
 		for _, e := range a.Exes {
 			if base == e {
 				return k, true
@@ -208,11 +207,11 @@ func PlaceOf(kind, domain string) string {
 		return PlaceOther
 	case suffix(d, reportHosts(kind)):
 		return PlaceReport
-	case slices.Contains(AgentInfo(kind).Models, d), suffix(d, catalog.Load().ModelAPIs):
+	case slices.Contains(AgentInfo(kind).Models, d), suffix(d, cur.Load().ModelAPIs):
 		return PlaceModel
 	case suffix(d, AgentInfo(kind).Own):
 		return PlaceOwn
-	case suffix(d, catalog.Load().CodeHosts):
+	case suffix(d, cur.Load().CodeHosts):
 		return PlaceCode
 	case Registry(d):
 		return PlaceRegistry
@@ -260,7 +259,7 @@ var baseURL = regexp.MustCompile(`(?i)(?:base_?url|baseURL|api_?base|endpoint)["
 // configs under a home folder.
 func ConfiguredModelHosts(home string) []string {
 	var hosts []string
-	for _, f := range catalog.Load().Configs {
+	for _, f := range cur.Load().Configs {
 		b, err := os.ReadFile(filepath.Join(home, f))
 		if err != nil || len(b) > 1<<20 {
 			continue

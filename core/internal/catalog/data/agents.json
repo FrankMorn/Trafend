@@ -1,5 +1,4 @@
 {
-  "version": 1,
   "updated": "2026-12-11",
   "about": "Trafend 认得的编程智能体，以及它们的连接各去哪：模型接口、自己的服务、使用上报。上报地址都附证据（源码或官方文档）。之后由官网接口下发新版本，内置这份兜底。",
   "agents": {
@@ -82,7 +81,23 @@
       "name": "CodeBuddy",
       "exes": ["codebuddy", "workbuddy"],
       "packages": ["@tencent-ai/codebuddy-code"],
-      "own": ["codebuddy.ai", "codebuddy.tencent.com", "copilot.tencent.com"]
+      "own": ["codebuddy.ai", "codebuddy.tencent.com", "copilot.tencent.com"],
+      "reports": [
+        {
+          "host": "galileotelemetry.tencent.com",
+          "what": "使用统计、崩溃和远程配置（腾讯伽利略，国内）",
+          "note": "拦掉后远程配置回到默认值",
+          "off": "环境变量 DISABLE_TELEMETRY=1",
+          "evidence": "@tencent-ai/codebuddy-code 2.191.0 内置地址（dist/codebuddy.js）"
+        },
+        {
+          "host": "sg.tgalileo.com",
+          "what": "使用统计、崩溃和远程配置（腾讯伽利略，海外）",
+          "note": "拦掉后远程配置回到默认值",
+          "off": "环境变量 DISABLE_TELEMETRY=1",
+          "evidence": "@tencent-ai/codebuddy-code 2.191.0 内置地址（dist/codebuddy.js）"
+        }
+      ]
     },
     "codex": {
       "name": "Codex",
@@ -145,13 +160,35 @@
     "droid": {
       "name": "Factory Droid",
       "exes": ["droid"],
-      "own": ["factory.ai"]
+      "own": ["factory.ai"],
+      "reports": [
+        {
+          "host": "telemetry.factory.ai",
+          "what": "使用事件和运行追踪",
+          "off": "启动参数 --no-telemetry",
+          "evidence": "@factory/cli 1.32.0 程序内置地址（telemetryIngestBaseUrl）"
+        },
+        {
+          "host": "o4508485941854208.ingest.us.sentry.io",
+          "what": "崩溃报告（Sentry）",
+          "off": "只有离线（airgap）模式不发",
+          "evidence": "@factory/cli 1.32.0 程序内置的 Sentry DSN"
+        }
+      ]
     },
     "dsh": {
       "name": "DeepSeek dsh",
       "exes": ["dsh"],
       "packages": ["@deepseek-ai/dsh"],
-      "own": ["deepseek.com"]
+      "own": ["deepseek.com"],
+      "reports": [
+        {
+          "host": "dsh-otel-collector.deepseeksvc.com",
+          "what": "使用统计（OpenTelemetry 日志）",
+          "off": "环境变量 DSH_TELEMETRY_DISABLED=1",
+          "evidence": "https://github.com/deepseek-ai/deepseek-harness/blob/main/packages/host/product-telemetry-otel/src/index.ts"
+        }
+      ]
     },
     "gemini": {
       "name": "Gemini CLI",
@@ -184,12 +221,28 @@
     "grok": {
       "name": "Grok Build",
       "exes": ["grok"],
-      "own": ["x.ai", "grok.com"]
+      "own": ["x.ai", "grok.com"],
+      "reports": [
+        {
+          "host": "api.mixpanel.com",
+          "what": "使用统计（Mixpanel，开不开由 xAI 服务器决定）",
+          "off": "环境变量 GROK_TELEMETRY_ENABLED=0",
+          "evidence": "https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-mixpanel/src/lib.rs"
+        }
+      ]
     },
     "kimi": {
       "name": "Kimi Code",
       "exes": ["kimi"],
-      "own": ["kimi.com", "moonshot.cn"]
+      "own": ["kimi.com", "moonshot.cn"],
+      "reports": [
+        {
+          "host": "telemetry-logs.kimi.com",
+          "what": "使用事件和崩溃",
+          "off": "环境变量 KIMI_DISABLE_TELEMETRY=1，或 config.toml 里 telemetry = false",
+          "evidence": "https://github.com/MoonshotAI/kimi-cli/blob/main/src/kimi_cli/telemetry/transport.py"
+        }
+      ]
     },
     "kiro": {
       "name": "Kiro",
@@ -289,7 +342,22 @@
     "vibe": {
       "name": "Mistral Vibe",
       "exes": ["vibe"],
-      "own": ["mistral.ai"]
+      "own": ["mistral.ai"],
+      "reports": [
+        {
+          "host": "o4507101628137472.ingest.de.sentry.io",
+          "what": "崩溃报告（Sentry）",
+          "off": "配置里 enable_telemetry = false",
+          "evidence": "https://github.com/mistralai/mistral-vibe（vibe/observability/sentry.py）"
+        },
+        {
+          "host": "experiments.mistral.services",
+          "what": "功能开关（GrowthBook）",
+          "note": "拦掉后功能开关回到默认值，个别功能可能不开",
+          "off": "配置里 [experiments] enable = false",
+          "evidence": "https://github.com/mistralai/mistral-vibe/blob/main/vibe/core/config/models.py"
+        }
+      ]
     },
     "windsurf": {
       "name": "Windsurf",

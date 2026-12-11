@@ -25,6 +25,7 @@ func main() {
 	apiAddr := flag.String("api", "127.0.0.1:0", "local API address (loopback only)")
 	simulate := flag.Duration("simulate", 0, "simulate app connections at this interval, e.g. 300ms (0: off)")
 	offline := flag.Bool("offline", false, "do not download block lists")
+	unsignedCatalog := flag.Bool("catalog-unsigned", false, "use DATA/catalog even unsigned (editing the catalog)")
 	wdDir := flag.String("windivert", "", "Windows: intercept for real with WinDivert.dll/WinDivert64.sys from this directory (needs administrator)")
 	verbose := flag.Bool("v", false, "debug logging")
 	flag.Parse()
@@ -36,7 +37,8 @@ func main() {
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
 	slog.SetDefault(log)
 
-	opts := engine.Options{DataDir: *dataDir, DNSAddr: *dnsAddr, NoDownload: *offline, Logger: log}
+	opts := engine.Options{DataDir: *dataDir, DNSAddr: *dnsAddr, NoDownload: *offline, Logger: log,
+		CatalogUnsigned: *unsignedCatalog}
 	if *wdDir != "" {
 		icpt, err := engine.WinDivert(*wdDir)
 		if err != nil {

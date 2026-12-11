@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"trafend.local/core/internal/catalog"
 )
 
 func TestAgentOf(t *testing.T) {
@@ -70,7 +72,7 @@ func TestVendor(t *testing.T) {
 
 // TestLoad: a newer catalog replaces the one in use only when it is sound.
 func TestLoad(t *testing.T) {
-	defer Load(builtinCatalog)
+	defer Load(catalog.Builtin().Files["agents.json"])
 	for _, bad := range []string{
 		`{}`, `not json`,
 		`{"agents":{"x":{"name":"X"}},"modelAPIs":["a.com"]}`,

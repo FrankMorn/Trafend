@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"trafend.local/core/internal/apps"
+	"trafend.local/core/internal/catalog"
 	"trafend.local/core/internal/config"
 	"trafend.local/core/internal/dns"
 	"trafend.local/core/internal/features"
@@ -65,6 +66,10 @@ type Options struct {
 	// interception off because the core stopped answering (the service
 	// exits so Windows restarts it).
 	OnFailOpen func()
+	// CatalogUnsigned uses an unsigned catalog in DataDir/catalog
+	// (development: edit the data without a release key). Never in the
+	// service.
+	CatalogUnsigned bool
 }
 
 // Engine is a running core.
@@ -193,6 +198,25 @@ func (e *Engine) path(name string) string {
 	return filepath.Join(e.opts.DataDir, name)
 }
 
+// loadCatalog puts in use the newest catalog that checks out: a
+// downloaded one in DataDir/catalog, else the built-in one. Its parts go
+// in together: when one does not load, all of the built-in one does.
+func (e *Engine) loadCatalog() {
+	b := catalog.Builtin()
+	if dir := e.path("catalog"); dir != "" {
+		var err error
+		if b, err = catalog.Open(dir, catalog.PublicKey, e.opts.CatalogUnsigned); err != nil {
+			e.log.Warn("catalog: using the built-in one", "err", err)
+		}
+	}
+	if err := known.Load(b.Files["agents.json"]); err != nil {
+		e.log.Warn("catalog: using the built-in one", "from", b.Source, "err", err)
+		b = catalog.Builtin()
+		known.Load(b.Files["agents.json"])
+	}
+	e.log.Info("catalog", "version", b.Version, "from", b.Source)
+}
+
 // ---- modules ----
 
 func (e *Engine) startStore(context.Context) error {
@@ -217,6 +241,7 @@ func (e *Engine) stopStore(context.Context) error {
 }
 
 func (e *Engine) startConfig(context.Context) error {
+	e.loadCatalog()
 	var err error
 	e.cfg, err = config.Load(e.path("settings.json"), e.bus)
 	return err
