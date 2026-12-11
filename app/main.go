@@ -131,6 +131,7 @@ type state struct {
 	post    func(func()) // run on the UI thread (win.Update); nil in tests
 	win     *mygo.Window
 	tray    *mygo.Tray
+	trayKey string // the menu last set (trayChanged)
 	ctx     *ui.Context
 	toastFn func(title, desc string)
 	quit    func()

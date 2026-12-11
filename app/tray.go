@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"strings"
 
 	"github.com/egoist/mygo"
 
@@ -94,8 +95,28 @@ func (st *state) trayChanged() {
 		mygo.Separator(),
 		&mygo.MenuItem{Label: "退出 Trafend", Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }},
 	)
+	// Rebuilding the menu is a call into the system; most reloads change
+	// nothing in it. The prompt IDs are in the key: the same labels can
+	// stand for other questions, which the clicks answer.
+	key := menuKey(items) + head
+	for _, p := range st.r.prompts {
+		key += "|" + p.ID
+	}
+	if key == st.trayKey {
+		return
+	}
+	st.trayKey = key
 	st.tray.SetMenu(mygo.NewMenu(items))
 	st.tray.SetToolTip(appName + " · " + head)
+}
+
+// menuKey is the labels of a menu and its submenus.
+func menuKey(items []*mygo.MenuItem) string {
+	var b strings.Builder
+	for _, it := range items {
+		fmt.Fprintf(&b, "%s/%v/%v{%s}", it.Label, it.Disabled, it.Type, menuKey(it.Submenu))
+	}
+	return b.String()
 }
 
 // trayMaxPrompts is how many pending apps the tray menu lists itself.
