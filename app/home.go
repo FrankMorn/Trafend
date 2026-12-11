@@ -433,24 +433,71 @@ func (st *state) macBanner(c *ui.Context, button func(string, func()), alert fun
 		return
 	}
 	switch r.sysextStep {
-	case "approval":
-		alert(feedback.Info, "还差一步：在系统设置里允许 Trafend",
-			"打开「系统设置 → 通用 → 登录项与扩展」，在「网络扩展」里打开 Trafend 的开关（可能要输入开机密码）。允许以后，Trafend 会接着往下走。",
-			func() { button("打开系统设置", openExtensionSettings) })
-	case "activating", "configuring", "waiting":
-		desc := map[string]string{
-			"activating":  "正在安装系统扩展…",
-			"configuring": "系统会问你是否允许 Trafend「过滤网络内容」，请点「允许」。",
-			"waiting":     "正在等系统扩展启动，好了以后 Trafend 会自动重新打开。",
-		}[r.sysextStep]
-		alert(feedback.Info, "正在开启真实拦截", desc, nil)
+	case "activating", "approval", "configuring", "waiting":
+		alert(feedback.Info, "正在开启真实拦截", "按下面的步骤走，Trafend 会自己接着往下做。", func() { st.sysextSteps(c) })
 	default:
-		desc := "要拦截这台 Mac 上真实应用的联网，Trafend 需要装一个系统扩展：先在系统设置里允许一次，再同意「过滤网络内容」。装好以后开机就开始保护，不用打开 Trafend 窗口。"
+		desc := "要拦截这台 Mac 上真实应用的联网，Trafend 需要装一个系统扩展。系统会请你同意两次，按下面的步骤做，大约一分钟。装好以后开机就开始保护，不用打开 Trafend 窗口。"
 		if r.sysextErr != "" {
 			desc = r.sysextErr
 		}
-		alert(feedback.Warning, "没有真正拦截：现在是模拟模式", desc, func() { button("开启真实拦截", st.enableSysext) })
+		alert(feedback.Warning, "没有真正拦截：现在是模拟模式", desc, func() {
+			st.sysextSteps(c)
+			button("开启真实拦截", st.enableSysext)
+		})
 	}
+}
+
+// sysextSteps lists what turning on the system extension asks of the
+// user, where to go and what to press, with the current step marked.
+func (st *state) sysextSteps(c *ui.Context) {
+	tk := theme.TokensOf(c)
+	cur := map[string]int{"activating": 0, "approval": 0, "configuring": 1, "waiting": 2}[st.r.sysextStep]
+	started := st.r.sysextStep != ""
+	steps := []struct{ title, how, note string }{
+		{"在系统设置里允许 Trafend 的系统扩展",
+			"打开「系统设置 → 通用 → 登录项与扩展」，往下翻到「扩展」，点「网络扩展」右边的 ⓘ，打开 Trafend 的开关，再点「完成」。可能要输入开机密码或按指纹。",
+			"macOS 14 及更早：在「系统设置 → 隐私与安全性」最下面，点「允许」。"},
+		{"同意「过滤网络内容」",
+			"弹出「“Trafend”想要过滤网络内容」时点「允许」。如果接着弹出「添加代理配置」，也点「允许」：那是 Trafend 用来查网址的部分。", ""},
+		{"等它启动",
+			"不用做什么。系统扩展启动后，Trafend 会自动重新打开，这条提示就会消失。", ""},
+	}
+	ui.Column(c).Gap(10).Padding(4, 4, 4, 4).Children(func() {
+		for i, s := range steps {
+			done, now := started && i < cur, started && i == cur
+			ui.Row(c.Key(i)).Gap(10).AlignItems(ui.Start).Children(func() {
+				ui.Row(c).Size(22, 22).Shrink(0).Radius(11).Center().Background(map[bool]ui.Color{true: tk.Text, false: tk.FillTertiary}[now]).Children(func() {
+					switch {
+					case done:
+						ui.Icon(c, lucide.Check()).FontSize(13).TextColor(tk.Success)
+					default:
+						ui.Text(c, fmt.Sprint(i+1)).FontSize(12).FontWeight(600).TextColor(map[bool]ui.Color{true: tk.BgContainer, false: tk.TextSecondary}[now])
+					}
+				})
+				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(3).Children(func() {
+					color := tk.Text
+					if done {
+						color = tk.TextTertiary
+					}
+					ui.Text(c, s.title).FontSize(14).FontWeight(600).TextColor(color)
+					if done {
+						return
+					}
+					ui.Text(c, s.how).FontSize(13).LineHeight(1.5).TextColor(tk.TextSecondary)
+					if s.note != "" {
+						ui.Text(c, s.note).FontSize(12).LineHeight(1.5).TextColor(tk.TextTertiary)
+					}
+					if now && i == 0 && st.r.sysextStep == "approval" {
+						ui.Row(c).Margin(4, 0, 0, 0).Children(func() {
+							if action.Button(c, "打开系统设置", action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Clicked() {
+								openExtensionSettings()
+							}
+						})
+					}
+				})
+			})
+		}
+	})
 }
 
 // learningBanner explains the first-run learning period.

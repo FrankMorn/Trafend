@@ -284,7 +284,7 @@ func (st *state) welcomeFooter(c *ui.Context, tk *theme.Tokens) {
 	ui.Column(c).AlignItems(ui.Center).Padding(12, 24, 16, 24).Shrink(0).Children(func() {
 		ui.Column(c).Width(560).MaxWidthPercent(100).Gap(10).Children(func() {
 			if st.r.embedded && st.r.sysextID != "" {
-				ui.Text(c, "下一步，系统会请你批准 Trafend 的网络扩展：在「系统设置 → 通用 → 登录项与扩展 → 网络扩展」里打开 Trafend，再在弹窗里点「允许」。").
+				ui.Text(c, "下一步，系统会请你同意两次：在系统设置里允许 Trafend 的网络扩展，再允许它过滤网络内容。首页会一步步告诉你去哪里、点哪个。").
 					FontSize(12).LineHeight(1.5).TextColor(tk.TextTertiary)
 			}
 			ui.Row(c).Children(func() {

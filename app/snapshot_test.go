@@ -5,6 +5,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -158,6 +159,16 @@ func TestSnapshots(t *testing.T) {
 		st.navOpen = false
 		shot(mode + "-home-rail")
 		st.navOpen = true
+		if goruntime.GOOS == "darwin" {
+			// the system extension guide, before and during
+			st.r.sysextID = "app.example.extension"
+			shot(mode + "-home-sysext")
+			st.r.sysextStep = "approval"
+			shot(mode + "-home-sysext-approval")
+			st.r.sysextStep = "configuring"
+			shot(mode + "-home-sysext-configuring")
+			st.r.sysextID, st.r.sysextStep = "", ""
+		}
 		st.r.intercept, st.r.interceptWhy = "", ""
 		// the harness's questions have timed out by now: ask the first again
 		st.r.prompts[0].Expired, st.r.prompts[0].Created, st.r.prompts[0].Expires = false, time.Now(), time.Now().Add(15*time.Second)
