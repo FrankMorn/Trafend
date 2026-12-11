@@ -51,7 +51,10 @@ type Resolver struct {
 	MaxTTL      func() uint32
 	Rebind      func() bool
 	OnSelfCheck func(token string)
-	Log         *slog.Logger
+	// OnQuery sees every name an app may look up (the behaviour analysis
+	// looks for data hidden in names).
+	OnQuery func(app apitypes.App, domain string)
+	Log     *slog.Logger
 
 	mu       sync.Mutex
 	fellBack time.Time // last time the network's DNS stood in
@@ -121,6 +124,10 @@ func (r *Resolver) Resolve(ctx context.Context, q Query) *mdns.Msg {
 		if res := r.Judge(q.App, domain, nil); res.Verdict == apitypes.Block {
 			return r.blocked(m, q.App, domain, res)
 		}
+	}
+
+	if r.OnQuery != nil {
+		r.OnQuery(q.App, domain)
 	}
 
 	// ④ cache, then upstream

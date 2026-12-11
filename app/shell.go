@@ -233,7 +233,7 @@ func (st *state) header(c *ui.Context, tk *theme.Tokens) {
 	case "apps":
 		dotTabs(c, tk, &st.aq.tab, map[int]int{3: len(st.r.prompts)}, "全部", "已允许", "已阻止", "待决定")
 	case "log":
-		dotTabs(c, tk, &st.lq.kind, nil, "全部", "仅拦截", "已放行")
+		dotTabs(c, tk, &st.lq.kind, nil, "全部", "仅拦截", "已放行", "值得留意")
 	case "app":
 		name := st.r.detail.Name
 		if name == "" {

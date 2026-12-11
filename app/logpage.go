@@ -119,6 +119,14 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 			ui.Text(c, fmt.Sprintf("次拦下 · 占 %d%%", s.Blocked*100/max(total, 1))).FontSize(12).TextColor(tk.TextTertiary)
 			ui.Box(c).Grow(1)
 			ui.Text(c, fmt.Sprintf("共 %s 条 · %d 个应用", num(total), s.Apps)).FontSize(12).TextColor(tk.TextQuaternary)
+			if s.Notable > 0 && st.lq.kind != 3 {
+				n := ui.ButtonBase(c.Key("notable")).Label("只看值得留意的").Cursor(ui.CursorPointer).Children(func() {
+					ui.Text(c, fmt.Sprintf("%s 条值得留意", num(s.Notable))).FontSize(12).TextColor(tk.TextSecondary)
+				})
+				if n.Clicked() {
+					st.lq.kind = 3
+				}
+			}
 			label := "收起"
 			if folded {
 				label = "展开"

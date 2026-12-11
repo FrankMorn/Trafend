@@ -151,6 +151,7 @@ func (st *state) homePage(c *ui.Context, tk *theme.Tokens) {
 		)
 		st.flowSection(c, tk)
 		st.dnsCard(c, tk, sum.DNS)
+		st.riskCard(c, tk)
 		st.privacyHint(c, tk)
 
 		ui.Column(c).Margin(32, 0, 0, 0).Gap(32).Children(func() {
@@ -301,7 +302,12 @@ func (st *state) logItem(c *ui.Context, tk *theme.Tokens, e apitypes.Connection)
 		target = e.RemoteIP
 	}
 	item(c, tk, func() { st.appBadge(c, tk, app, e.Verdict == apitypes.Block) }, connectTitle(e.AppName, target), logDesc(e),
-		func() { small(c, tk, clock(e.Start)).MinWidth(56).TextAlign(ui.End) },
+		func() {
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				flagTags(c, tk, e.Flags)
+				small(c, tk, clock(e.Start)).MinWidth(56).TextAlign(ui.End)
+			})
+		},
 		func() { rec := e; st.record, st.moreInfo = &rec, false })
 }
 

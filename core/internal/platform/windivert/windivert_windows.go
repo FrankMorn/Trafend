@@ -20,6 +20,7 @@ import (
 
 	"trafend.local/core/internal/known"
 	"trafend.local/core/internal/platform"
+	"trafend.local/core/internal/tlsmeta"
 )
 
 // WinDivert API constants (windivert.h).
@@ -220,6 +221,10 @@ type flow struct {
 	in, out  int64
 	reported [2]int64
 	last     time.Time
+	// the first bytes the app sent, until its TLS hello is read
+	hello   []byte
+	tlsDone bool
+	tlsSeen int
 }
 
 type ownerKey struct {
@@ -484,6 +489,7 @@ func (w *Interceptor) statLoop(ctx context.Context) {
 		}
 		now := time.Now()
 		b := buf[:n]
+		var hellos []flowHello
 		w.mu.Lock()
 		for i := 0; i < k && len(b) > 0; i++ {
 			size := ipLen(b)
@@ -495,6 +501,9 @@ func (w *Interceptor) statLoop(ctx context.Context) {
 				if f, ok := w.flows[tupleOf(p, out)]; ok {
 					if out {
 						f.out += int64(size)
+						if h, ok := f.readHello(p); ok {
+							hellos = append(hellos, flowHello{f.id, h})
+						}
 					} else {
 						f.in += int64(size)
 					}
@@ -504,7 +513,32 @@ func (w *Interceptor) statLoop(ctx context.Context) {
 			b = b[size:]
 		}
 		w.mu.Unlock()
+		if o, ok := w.h.(platform.TLSObserver); ok {
+			for _, fh := range hellos {
+				o.FlowTLS(fh.id, fh.h.SNI, fh.h.JA4)
+			}
+		}
 	}
+}
+
+type flowHello struct {
+	id uint64
+	h  tlsmeta.Hello
+}
+
+// readHello collects a TCP flow's first outbound bytes until they make a
+// TLS ClientHello (or plainly are not one). It reports a hello once.
+func (f *flow) readHello(p packet) (tlsmeta.Hello, bool) {
+	if f.tlsDone || p.proto != protoTCP || len(p.payload) == 0 {
+		return tlsmeta.Hello{}, false
+	}
+	f.hello = append(f.hello, p.payload...)
+	f.tlsSeen++
+	h, err := tlsmeta.Parse(f.hello)
+	if err == nil || !errors.Is(err, tlsmeta.ErrIncomplete) || f.tlsSeen >= 4 || len(f.hello) > 16<<10 {
+		f.tlsDone, f.hello = true, nil
+	}
+	return h, err == nil
 }
 
 // ipLen is the total length of the IP packet at the start of b.

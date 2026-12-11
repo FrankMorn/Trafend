@@ -109,6 +109,15 @@ func (st *state) recordDialog(c *ui.Context, tk *theme.Tokens) {
 				})
 			}
 			row("网站", e.Domain)
+			if e.SNI != "" && e.SNI != e.Domain {
+				row("握手里的", e.SNI)
+			}
+			if len(e.Flags) > 0 {
+				ui.Row(c.Key("flags")).Gap(12).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, "留意").FontSize(13).TextColor(tk.TextTertiary).Width(72).Shrink(0)
+					ui.Row(c).Gap(6).Children(func() { flagTags(c, tk, e.Flags) })
+				})
+			}
 			if e.Reason.Domain != "" && e.Reason.Domain != e.Domain {
 				row("命中", e.Reason.Domain)
 			}
@@ -138,6 +147,7 @@ func (st *state) recordDialog(c *ui.Context, tk *theme.Tokens) {
 				row("方向", map[string]string{"out": "出站", "in": "入站"}[e.Direction])
 				row("判定", e.Reason.Decider)
 				row("应用 ID", e.AppID)
+				row("TLS 指纹", e.JA4)
 			}
 			ui.Row(c).Gap(8).Margin(8, 0, 0, 0).Children(func() {
 				if e.Verdict == apitypes.Block && e.Reason.List != "" {

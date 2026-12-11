@@ -26,3 +26,6 @@ var popularSet = sync.OnceValue(func() map[string]bool {
 func popular(d string) bool {
 	return popularSet()[strings.TrimPrefix(d, "www.")]
 }
+
+// Popular reports one of the 10,000 most popular sites (or its www. name).
+func Popular(d string) bool { return popular(d) }

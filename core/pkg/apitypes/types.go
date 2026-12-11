@@ -115,15 +115,74 @@ type Connection struct {
 	End        time.Time `json:"end,omitzero"`
 	BytesIn    int64     `json:"bytesIn,omitempty"`
 	BytesOut   int64     `json:"bytesOut,omitempty"`
+	// SNI is the name in the TLS handshake and JA4 the client's TLS
+	// fingerprint (read in the clear, nothing decrypted).
+	SNI string `json:"sni,omitempty"`
+	JA4 string `json:"ja4,omitempty"`
+	// Flags are what the behaviour analysis noticed (Flag…).
+	Flags []string `json:"flags,omitempty"`
+}
+
+// What the behaviour analysis notices about a connection.
+const (
+	FlagNew         = "new"         // a place the app had not been to before
+	FlagBeat        = "beat"        // part of a steady beat to one place
+	FlagUpload      = "upload"      // sent far more than it received
+	FlagNoDNS       = "nodns"       // named in TLS but never looked up through the system DNS
+	FlagBrowserLike = "browserlike" // speaks TLS exactly like a browser, but is not one
+)
+
+// RiskReport is what the behaviour analysis noticed lately (连接风险).
+type RiskReport struct {
+	Updated  time.Time     `json:"updated,omitzero"`
+	Days     int           `json:"days"` // days of history looked at; under 3, baselines are not ready
+	Findings []RiskFinding `json:"findings"`
+}
+
+// RiskFinding is one thing worth a look, said in plain words.
+type RiskFinding struct {
+	ID       string    `json:"id"`    // kind:appID, stable: acknowledgements hold for it
+	Kind     string    `json:"kind"`  // beacon, upload, night, newplaces, dnsdata, nodns, browserlike
+	Level    string    `json:"level"` // "notice" (建议看看) or "info" (仅供参考)
+	AppID    string    `json:"appId,omitempty"`
+	AppName  string    `json:"appName"`
+	Path     string    `json:"path,omitempty"`
+	Title    string    `json:"title"`            // what it did: 每 5 分钟往同一个地址发一次数据
+	Detail   string    `json:"detail,omitempty"` // compared with usual: 平时一天约 20 MB
+	Evidence []string  `json:"evidence,omitempty"`
+	Advice   string    `json:"advice,omitempty"`
+	Chart    string    `json:"chart,omitempty"` // "beats" (equal bars) or "series" (Series, oldest first)
+	Series   []float64 `json:"series,omitempty"`
+	Since    time.Time `json:"since,omitzero"`
+	Acked    bool      `json:"acked,omitempty"` // the user said it is fine
+}
+
+// AppBehavior is how an app usually uses the network, next to today.
+type AppBehavior struct {
+	AppID       string        `json:"appId"`
+	Days        int           `json:"days"`     // days it has been seen
+	DailyOut    []int64       `json:"dailyOut"` // bytes up per day, the last 7 days, today last
+	TypicalOut  int64         `json:"typicalOut"`
+	Places      int           `json:"places"`      // places it usually goes to in a day
+	PlacesToday int           `json:"placesToday"` // places today
+	NewPlaces   []string      `json:"newPlaces,omitempty"`
+	BeatGap     time.Duration `json:"beatGap,omitempty"`
+	BeatDest    string        `json:"beatDest,omitempty"`
+	NoDNS       int           `json:"noDns,omitempty"` // connections today that skipped the system DNS
+	BrowserLike bool          `json:"browserLike,omitempty"`
+	Findings    []RiskFinding `json:"findings,omitempty"`
 }
 
 // Prompt asks the user whether an app may connect (design §4.8).
 type Prompt struct {
-	ID      string    `json:"id"`
-	AppID   string    `json:"appId"`
-	AppName string    `json:"appName"`
-	AppPath string    `json:"appPath,omitempty"` // the executable, to show where it lives
-	Domain  string    `json:"domain,omitempty"`
+	ID      string `json:"id"`
+	AppID   string `json:"appId"`
+	AppName string `json:"appName"`
+	AppPath string `json:"appPath,omitempty"` // the executable, to show where it lives
+	Domain  string `json:"domain,omitempty"`
+	// Caution is a line worth reading before allowing: an unsigned
+	// program running from a download or temporary folder.
+	Caution string    `json:"caution,omitempty"`
 	Created time.Time `json:"created"`
 	Expires time.Time `json:"expires"`
 	Waiting int       `json:"waiting"` // connections held for it
@@ -337,8 +396,10 @@ type LogQuery struct {
 	Hour   *int   `json:"hour,omitempty"`   // hour of today, 0–23
 	Search string `json:"search,omitempty"`
 	Oldest bool   `json:"oldest,omitempty"` // oldest first
-	Cursor string `json:"cursor,omitempty"`
-	Limit  int    `json:"limit,omitempty"` // default 50
+	// Notable: only connections the behaviour analysis flagged.
+	Notable bool   `json:"notable,omitempty"`
+	Cursor  string `json:"cursor,omitempty"`
+	Limit   int    `json:"limit,omitempty"` // default 50
 }
 
 // LogPage is one page of the log.
@@ -358,6 +419,7 @@ type LogStats struct {
 	Reasons  []LogCount `json:"reasons"` // why blocked, most first
 	TopApps  []LogCount `json:"topApps"` // most blocked apps (all records when none blocked)
 	TopSites []LogCount `json:"topSites"`
+	Notable  int        `json:"notable,omitempty"` // flagged by the behaviour analysis
 }
 
 // LogCount is a key with a count.
@@ -447,12 +509,15 @@ const (
 	MPrompts       = "prompts.list"
 	MPromptAnswer  = "prompts.answer" // {id, decision}
 	MSummary       = "summary.today"
-	MPrivacyGet    = "privacy.get"  // the last report
-	MPrivacyScan   = "privacy.scan" // check again; the report comes on TPrivacy
-	MPrivacyAck    = "privacy.ack"  // {id, ok}: the user says a finding is fine (or takes that back)
-	MFlow          = "flow.get"     // {live}: FlowMap
-	MHourly        = "stats.hourly" // {from, to, appId?}
-	MLog           = "log.query"    // LogQuery
+	MPrivacyGet    = "privacy.get"   // the last report
+	MPrivacyScan   = "privacy.scan"  // check again; the report comes on TPrivacy
+	MPrivacyAck    = "privacy.ack"   // {id, ok}: the user says a finding is fine (or takes that back)
+	MRiskGet       = "risk.get"      // → RiskReport
+	MRiskAck       = "risk.ack"      // {id, ok} → RiskReport
+	MAppBehavior   = "apps.behavior" // {appId} → AppBehavior
+	MFlow          = "flow.get"      // {live}: FlowMap
+	MHourly        = "stats.hourly"  // {from, to, appId?}
+	MLog           = "log.query"     // LogQuery
 	MLogClear      = "log.clear"
 	MHistoryUsage  = "history.usage"
 	MListsUpdate   = "lists.update"
@@ -479,6 +544,7 @@ const (
 	TPrompts   = "prompts"
 	TStatsLive = "stats.live"
 	TPrivacy   = "privacy" // a privacy check finished
+	TRisk      = "risk"    // the behaviour analysis has a new report
 	TLog       = "log"     // new log records (batched)
 	// TSelfCheck: the core asks the app to look up a name (event "probe",
 	// data the name), where the core cannot (macOS: its own lookups skip

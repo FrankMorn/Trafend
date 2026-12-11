@@ -1,0 +1,434 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/action"
+	"github.com/lobehub/lobe-mygo/pkg/layout"
+	"github.com/lobehub/lobe-mygo/pkg/lucide"
+	"github.com/lobehub/lobe-mygo/pkg/theme"
+
+	"trafend.local/core/pkg/apitypes"
+)
+
+// 连接风险：核心按每个应用平时的样子，留意定时上报、上传突增、陌生去处、
+// 藏数据的 DNS 查询这些行为。只提醒，不拦截；认识就点「没问题」。
+
+func (st *state) loadRisk() {
+	call(st, apitypes.MRiskGet, nil, func(r apitypes.RiskReport) { st.r.risk = r })
+}
+
+func (st *state) riskEvent(data json.RawMessage) {
+	var r apitypes.RiskReport
+	if json.Unmarshal(data, &r) != nil {
+		return
+	}
+	st.r.risk = r
+	st.notifyRisk(r)
+}
+
+func (st *state) ackRisk(id string, ok bool) {
+	call(st, apitypes.MRiskAck, map[string]any{"id": id, "ok": ok}, func(r apitypes.RiskReport) {
+		st.r.risk = r
+		if st.route.page == "app" {
+			st.loadBehavior(st.route.appID)
+		}
+	})
+}
+
+func (st *state) loadBehavior(id string) {
+	call(st, apitypes.MAppBehavior, map[string]string{"appId": id}, func(b apitypes.AppBehavior) {
+		if st.route.appID == id {
+			st.r.behavior = b
+		}
+	})
+}
+
+// riskOpen is the findings not yet called fine, those worth a look first.
+func (st *state) riskOpen() []apitypes.RiskFinding {
+	var fs []apitypes.RiskFinding
+	for _, f := range st.r.risk.Findings {
+		if !f.Acked {
+			fs = append(fs, f)
+		}
+	}
+	slices.SortStableFunc(fs, func(a, b apitypes.RiskFinding) int { return cmpBool(a.Level != "notice", b.Level != "notice") })
+	return fs
+}
+
+// riskCard is the overview's 值得留意: the first three findings, each with
+// what it did and its picture.
+func (st *state) riskCard(c *ui.Context, tk *theme.Tokens) {
+	fs := st.riskOpen()
+	if len(fs) == 0 {
+		return
+	}
+	ui.Column(c).Margin(32, 0, 0, 0).Gap(8).Children(func() {
+		section(c, tk, "值得留意", fmt.Sprint(len(fs)), func() {
+			more(c, "全部", func() { st.goTo(route{page: "privacy"}) })
+		})
+		layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Column().Padding(4, 0).Children(func() {
+			for i, f := range fs[:min(3, len(fs))] {
+				if i > 0 {
+					ui.Box(c).Height(1).Margin(0, 16).Background(tk.BorderSecondary)
+				}
+				st.riskRow(c.Key(f.ID), tk, f)
+			}
+		})
+	})
+}
+
+// riskDot is ● for 建议看看 and ○ for 仅供参考.
+func riskDot(c *ui.Context, tk *theme.Tokens, level string) {
+	d := ui.Box(c).Size(8, 8).Radius(4).Shrink(0)
+	if level == "notice" {
+		d.Background(tk.Text)
+	} else {
+		d.Border(1.5, tk.TextTertiary)
+	}
+}
+
+// riskRow is one finding on the overview: dot, what, who, picture, answer.
+func (st *state) riskRow(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFinding) {
+	ui.Row(c).Padding(12, 16).Gap(12).AlignItems(ui.Center).Children(func() {
+		riskDot(c, tk, f.Level)
+		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
+			ui.Text(c, f.Title).FontSize(14).SingleLine()
+			sub := f.AppName
+			if f.Detail != "" {
+				sub += " · " + f.Detail
+			}
+			ui.Text(c, sub).FontSize(12).TextColor(tk.TextTertiary).SingleLine()
+		})
+		riskChart(c, tk, f, 72, 22)
+		if f.AppID != "" && action.Button(c, "看看它", action.ButtonProps{Size: theme.Small}).Clicked() {
+			st.openApp(f.AppID)
+		}
+		if action.Button(c, "没问题", action.ButtonProps{Size: theme.Small, Variant: action.Text}).Tooltip("我认识它，这样没问题：以后不再提这件事").Clicked() {
+			st.ackRisk(f.ID, true)
+		}
+	})
+}
+
+// riskChart is a finding's picture: equal bars for a beat, the last days
+// for an amount (today darkest).
+func riskChart(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFinding, w, h float32) {
+	switch f.Chart {
+	case "beats":
+		ui.Row(c).Size(w, h).Gap(3).AlignItems(ui.End).Shrink(0).Children(func() {
+			for range 10 {
+				ui.Box(c).Grow(1).Basis(0).Height(h * 0.7).Radius(1).Background(tk.Text.Alpha(0.7))
+			}
+		})
+	case "series":
+		top := 0.0
+		for _, v := range f.Series {
+			top = max(top, v)
+		}
+		if top == 0 {
+			return
+		}
+		ui.Row(c).Size(w, h).Gap(3).AlignItems(ui.End).Shrink(0).Children(func() {
+			for i, v := range f.Series {
+				col := tk.Text.Alpha(0.25)
+				if i == len(f.Series)-1 {
+					col = tk.Text
+				}
+				ui.Box(c).Grow(1).Basis(0).Height(max(2, h*float32(v/top))).Radius(1).Background(col)
+			}
+		})
+	}
+}
+
+// riskFinding is a finding on the privacy page, in its 按行为发现 group:
+// the same card as the check's own findings.
+func (st *state) riskFinding(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFinding) {
+	if f.Acked {
+		layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Padding(10, 16).Gap(10).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, lucide.CircleCheck()).FontSize(16).TextColor(tk.TextTertiary).Shrink(0)
+			ui.Text(c, f.AppName+"："+f.Title).FontSize(14).TextColor(tk.TextSecondary).SingleLine().Shrink(1).MinWidth(0)
+			ui.Text(c, "你已确认没问题").FontSize(12).TextColor(tk.TextTertiary).Shrink(0)
+			ui.Box(c).Grow(1)
+			if action.Button(c, "撤销", action.ButtonProps{Variant: action.Text, Size: theme.Small}).Clicked() {
+				st.ackRisk(f.ID, false)
+			}
+		})
+		return
+	}
+	open := st.privOpen[f.ID]
+	layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Column().Padding(16, 20).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			riskDot(c, tk, f.Level)
+			ui.Text(c, f.Title).FontSize(16).FontWeight(600).Shrink(1).MinWidth(0)
+			ui.Row(c).Height(20).PaddingX(6).Radius(5).Background(tk.FillTertiary).Center().Shrink(0).Children(func() {
+				ui.Text(c, f.AppName).FontSize(12).TextColor(tk.TextSecondary)
+			})
+			ui.Box(c).Grow(1)
+			riskChart(c, tk, f, 96, 24)
+		})
+		ui.Column(c).Margin(10, 0, 0, 16).Gap(6).Children(func() {
+			if f.Detail != "" {
+				ui.Text(c, f.Detail).FontSize(14).LineHeight(1.6)
+			}
+			if f.Advice != "" {
+				ui.Text(c, f.Advice).FontSize(13).LineHeight(1.6).TextColor(tk.TextSecondary)
+			}
+			if open && (len(f.Evidence) > 0 || f.Path != "") {
+				ui.Column(c).Margin(4, 0, 0, 0).Padding(10, 12).Radius(tk.BorderRadius).Background(tk.FillQuaternary).Gap(2).Children(func() {
+					for _, e := range f.Evidence {
+						ui.Text(c, e).FontSize(12).LineHeight(1.6).TextColor(tk.TextSecondary).Selectable()
+					}
+					if f.Path != "" {
+						ui.Text(c, f.Path).FontSize(12).LineHeight(1.6).TextColor(tk.TextTertiary).Selectable()
+					}
+					if !f.Since.IsZero() {
+						ui.Text(c, "最早发现于 "+ago(f.Since)).FontSize(12).LineHeight(1.6).TextColor(tk.TextTertiary)
+					}
+				})
+			}
+			ui.Row(c).Margin(8, 0, 0, 0).Gap(8).AlignItems(ui.Center).Children(func() {
+				v := action.Primary
+				if f.Level != "notice" {
+					v = action.Default
+				}
+				if action.Button(c, "我认识它，没问题", action.ButtonProps{Variant: v, Size: theme.Small}).Clicked() {
+					st.ackRisk(f.ID, true)
+				}
+				if f.AppID != "" {
+					if action.Button(c, "管理它的联网", action.ButtonProps{Size: theme.Small}).Clicked() {
+						st.openApp(f.AppID)
+					}
+					if action.Button(c, "看它的连接", action.ButtonProps{Size: theme.Small}).Clicked() {
+						q := allLogs()
+						q.appID, q.kind = f.AppID, 3
+						st.openLog(q)
+					}
+				}
+				ui.Box(c).Grow(1)
+				if n := len(f.Evidence); n > 0 {
+					label := fmt.Sprintf("证据（%d）", n)
+					if open {
+						label = "收起证据"
+					}
+					if action.Button(c, label, action.ButtonProps{Variant: action.Text, Size: theme.Small}).Margin(0, -8, 0, 0).Clicked() {
+						if st.privOpen == nil {
+							st.privOpen = map[string]bool{}
+						}
+						st.privOpen[f.ID] = !open
+					}
+				}
+			})
+		})
+	})
+}
+
+// behaviorSection is the app page's 它平时什么样: what it sends up each
+// day, where it goes, and what stands out today.
+func (st *state) behaviorSection(c *ui.Context, tk *theme.Tokens) {
+	b := st.r.behavior
+	if b.AppID != st.route.appID || b.Days == 0 && len(b.Findings) == 0 {
+		return
+	}
+	ui.Column(c).Gap(10).Children(func() {
+		count := ""
+		if n := len(b.Findings); n > 0 {
+			count = fmt.Sprint(n)
+		}
+		section(c, tk, "它平时什么样", count, nil)
+		layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Column().Padding(14, 16).Gap(12).Children(func() {
+			ui.Row(c).Gap(24).AlignItems(ui.End).Children(func() {
+				// the last days' uploads, today darkest
+				ui.Column(c).Gap(6).Grow(1).Basis(0).MinWidth(0).Children(func() {
+					ui.Text(c, "每天上传").FontSize(12).TextColor(tk.TextTertiary)
+					series := make([]float64, len(b.DailyOut))
+					for i, v := range b.DailyOut {
+						series[i] = float64(v)
+					}
+					riskChart(c, tk, apitypes.RiskFinding{Chart: "series", Series: series}, 160, 36)
+					today := int64(0)
+					if n := len(b.DailyOut); n > 0 {
+						today = b.DailyOut[n-1]
+					}
+					line := "今天 " + humanBytes(today)
+					if b.TypicalOut > 0 {
+						line += " · 平时约 " + humanBytes(b.TypicalOut)
+					}
+					ui.Text(c, line).FontSize(13).TextColor(tk.TextSecondary)
+				})
+				fact := func(label, value string) {
+					ui.Column(c).Gap(4).Shrink(0).Children(func() {
+						ui.Text(c, label).FontSize(12).TextColor(tk.TextTertiary)
+						ui.Text(c, value).FontSize(15).FontWeight(500).FontFeatures("tnum")
+					})
+				}
+				if b.Places > 0 || b.PlacesToday > 0 {
+					fact("今天去了", fmt.Sprintf("%d 个地方", b.PlacesToday))
+					if b.Places > 0 {
+						fact("平时一天", fmt.Sprintf("%d 个", b.Places))
+					}
+				}
+			})
+			var notes []string
+			if b.BeatGap > 0 {
+				notes = append(notes, fmt.Sprintf("每 %s往 %s 发一次数据", every(b.BeatGap), b.BeatDest))
+			}
+			if n := len(b.NewPlaces); n > 0 {
+				notes = append(notes, fmt.Sprintf("今天新去了 %d 个地方：%s", n, joinShort(b.NewPlaces, 3)))
+			}
+			if b.NoDNS > 0 {
+				notes = append(notes, fmt.Sprintf("今天有 %d 次没经过系统 DNS 直接联网", b.NoDNS))
+			}
+			if b.BrowserLike {
+				notes = append(notes, "联网时的握手和浏览器一模一样")
+			}
+			if b.Days < 3 {
+				notes = append(notes, fmt.Sprintf("才看了 %d 天，还摸不清它平时的样子", b.Days))
+			}
+			for _, n := range notes {
+				ui.Text(c, "· "+n).FontSize(13).LineHeight(1.6).TextColor(tk.TextSecondary)
+			}
+		})
+		for _, f := range b.Findings {
+			st.riskFinding(c.Key("b"+f.ID), tk, f)
+		}
+	})
+}
+
+// every is a beat's gap in words: 5 分钟, 1 小时 30 分钟.
+func every(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return fmt.Sprintf("%d 秒", int(d.Seconds()))
+	case d < time.Hour:
+		return fmt.Sprintf("%d 分钟", int(d.Minutes()))
+	case d%time.Hour == 0:
+		return fmt.Sprintf("%d 小时", int(d.Hours()))
+	}
+	return fmt.Sprintf("%d 小时 %d 分钟", int(d.Hours()), int(d.Minutes())%60)
+}
+
+func joinShort(s []string, n int) string {
+	out := ""
+	for i, x := range s[:min(n, len(s))] {
+		if i > 0 {
+			out += "、"
+		}
+		out += x
+	}
+	if len(s) > n {
+		out += " 等"
+	}
+	return out
+}
+
+// flagLabels are the log's tags for what the analysis noticed.
+var flagLabels = map[string]string{
+	apitypes.FlagNew:         "新地方",
+	apitypes.FlagBeat:        "像心跳",
+	apitypes.FlagUpload:      "上传很多",
+	apitypes.FlagNoDNS:       "绕过 DNS",
+	apitypes.FlagBrowserLike: "像浏览器",
+}
+
+// notifyRisk tells the user once about each new finding worth a look,
+// at most one notification in ten minutes, and not during quiet time.
+func (st *state) notifyRisk(r apitypes.RiskReport) {
+	known := map[string]bool{}
+	for _, k := range st.prefs.RiskKnown {
+		known[k] = true
+	}
+	var cur []string
+	var fresh []apitypes.RiskFinding
+	for _, f := range r.Findings {
+		if f.Acked || f.Level != "notice" {
+			continue
+		}
+		cur = append(cur, f.ID)
+		if !known[f.ID] {
+			fresh = append(fresh, f)
+		}
+	}
+	if len(fresh) == 0 || st.win == nil || st.quiet() != "" || time.Since(st.riskToldAt) < 10*time.Minute {
+		return // told later, when it is still there
+	}
+	if !slices.Equal(cur, st.prefs.RiskKnown) {
+		st.prefs.RiskKnown = cur
+		st.savePrefs()
+	}
+	if st.win.IsVisible() && (st.route.page == "home" || st.route.page == "privacy") {
+		return // on screen already
+	}
+	st.riskToldAt = time.Now()
+	body := fresh[0].AppName + "：" + fresh[0].Title
+	if len(fresh) > 1 {
+		body += fmt.Sprintf("。另有 %d 件", len(fresh)-1)
+	}
+	body += "。认识它就不用管，点这里查看。"
+	mygo.NewNotification(mygo.NotificationOptions{ID: "risk", Title: "有个应用的联网行为值得留意", Body: body}).Show()
+}
+
+// flagTags are a log row's tags: 新地方, 像心跳…
+func flagTags(c *ui.Context, tk *theme.Tokens, flags []string) {
+	for _, f := range flags {
+		label, ok := flagLabels[f]
+		if !ok {
+			continue
+		}
+		ui.Row(c.Key("flag"+f)).Height(18).PaddingX(5).Radius(4).Border(1, tk.Border).Center().Shrink(0).Children(func() {
+			ui.Text(c, label).FontSize(11).TextColor(tk.TextSecondary)
+		})
+	}
+}
+
+// riskGroup is the privacy page's 按行为发现: the behaviour analysis's
+// findings, open ones first.
+func (st *state) riskGroup(c *ui.Context, tk *theme.Tokens, title, desc, checked string) {
+	fs := slices.Clone(st.r.risk.Findings)
+	slices.SortStableFunc(fs, func(a, b apitypes.RiskFinding) int {
+		if x := cmpBool(a.Acked, b.Acked); x != 0 {
+			return x
+		}
+		return cmpBool(a.Level != "notice", b.Level != "notice")
+	})
+	open := 0
+	for _, f := range fs {
+		if !f.Acked {
+			open++
+		}
+	}
+	ui.Column(c).Margin(28, 0, 0, 0).Gap(10).Children(func() {
+		count := ""
+		if open > 0 {
+			count = fmt.Sprint(open)
+		}
+		section(c, tk, title, count, nil)
+		if len(fs) == 0 {
+			layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Gap(10).Padding(14, 16).AlignItems(ui.Start).Children(func() {
+				text, icon, color := "没有发现", lucide.CircleCheck(), tk.Success
+				if st.r.risk.Updated.IsZero() {
+					text, icon, color = "还在观察", lucide.Clock(), tk.TextTertiary
+				}
+				ui.Icon(c, icon).FontSize(16).TextColor(color).Shrink(0).Margin(1, 0, 0, 0)
+				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
+					ui.Text(c, text).FontSize(14)
+					if checked != "" {
+						desc = checked
+					}
+					ui.Text(c, desc).FontSize(12).LineHeight(1.6).TextColor(tk.TextTertiary)
+				})
+			})
+			return
+		}
+		for _, f := range fs {
+			st.riskFinding(c.Key(f.ID), tk, f)
+		}
+		if checked != "" {
+			ui.Text(c, checked).FontSize(12).TextColor(tk.TextQuaternary)
+		}
+	})
+}

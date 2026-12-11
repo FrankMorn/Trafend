@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"trafend.local/core/internal/known"
 	"trafend.local/core/internal/netlog"
 	"trafend.local/core/pkg/apitypes"
 )
@@ -184,44 +185,14 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 			Advice: "不认识的可以搜一下名字。上面「HTTPS 正在被解密」没有出现，说明目前没有被用来解密你的连接。"})
 	}
 
-	// ③ behaviour: reporting in
-	var odds []apitypes.PrivacyFinding
-	for _, h := range in.Habits {
-		a := h.App
-		if matched[a.ID] || a.System || a.Kind == "vpn" || ordinary(a) {
-			continue
-		}
-		var ev []string
-		heavy := h.Out >= 50<<20 && h.Out >= 3*h.In
-		if heavy {
-			ev = append(ev, fmt.Sprintf("过去 24 小时上传 %s，只下载了 %s", size(h.Out), size(h.In)))
-		}
-		if h.NightOut >= 20<<20 {
-			ev = append(ev, fmt.Sprintf("深夜 0–6 点还上传了 %s", size(h.NightOut)))
-		}
-		beacon := h.BeaconN >= 24 && h.Out > h.In && h.Out >= 1<<20
-		if beacon {
-			ev = append(ev, fmt.Sprintf("每隔约 %s 准时连一次 %s，共 %d 次", every(h.BeaconGap), h.Beacon, h.BeaconN))
-		}
-		if !(heavy || (beacon && (h.NightOut >= 20<<20 || a.TeamID == ""))) {
-			continue
-		}
-		if a.TeamID == "" {
-			ev = append(ev, "没有数字签名")
-		}
-		odds = append(odds, apitypes.PrivacyFinding{ID: "app:" + a.ID, Group: "behavior", Level: "warn", Kind: "行为可疑",
-			Title: a.Name, AppID: a.ID, Path: a.Path, Evidence: ev, Sees: "说不准：它往外传的数据比收到的多得多，像是在上报什么",
-			Advice: "不一定有问题：备份、同步、上传视频也会这样。认识它就不用管；不认识，可以在它的页面关掉联网，看看有没有东西坏掉。"})
-	}
-	slices.SortFunc(odds, func(x, y apitypes.PrivacyFinding) int { return strings.Compare(x.Title, y.Title) })
-	for _, f := range odds[:min(len(odds), 5)] {
-		add(f)
-	}
+	// ③ behaviour (reporting in, uploads, new places) is the behaviour
+	// analysis's (internal/risk): it runs all the time, against each app's
+	// usual, and the privacy page shows its findings in this group.
 
 	r.Checks = []apitypes.PrivacyCheck{
 		{Group: "monitor", Text: fmt.Sprintf("核对了 %d 个程序和系统服务、%d 个内核组件，对照 %d 款监控、管控和远程控制软件", len(in.System.Items)+len(in.Apps), len(in.System.Kernel), len(vendors))},
 		{Group: "https", Text: httpsCheck(reached, len(in.System.Roots))},
-		{Group: "behavior", Text: fmt.Sprintf("看了 %d 个应用过去 24 小时的网络行为：上传量、深夜活动、定时上报", len(in.Habits))},
+		{Group: "behavior", Text: "持续留意各个应用的联网行为：定时上报、上传突增、陌生去处、可疑的 DNS 查询（每 15 分钟看一次）"},
 		{Group: "remote", Text: "检查了远程控制软件、公司域和设备管理（MDM）"},
 	}
 	order2 := map[string]int{"alert": 0, "warn": 1, "info": 2}
@@ -253,36 +224,7 @@ func advice(v vendor) string {
 		"在 Trafend 里关掉它的联网能拦住上报，但它可能会把「连不上」报告给管理员。"
 }
 
-// ordinary apps upload a lot for plain reasons: browsers, sync, meetings,
-// chat, developer tools, games and streaming (by executable name).
-var ordinaryExes = map[string]bool{}
-
-func init() {
-	for _, n := range strings.Fields(`chrome msedge firefox brave opera vivaldi arc safari 360se 360chrome qqbrowser sogouexplorer
-		onedrive dropbox googledrivefs icloud icloudservices icloudphotos baidunetdisk nutstore aliyundrive synologydrive boxsync
-		zoom ms-teams teams slack wemeetapp dingtalk lark feishu wechat weixin wechatappex qq tim telegram discord whatsapp line
-		git git-remote-https ssh scp sftp rsync docker com.docker.backend vmmem code cursor node python pythonw go claude
-		obs64 obs steam steamwebhelper spotify backblaze bztransmit veeam acronis macrium`) {
-		ordinaryExes[n] = true
-	}
-}
-
-func ordinary(a apitypes.App) bool {
-	base := strings.ToLower(a.Path)
-	if i := strings.LastIndexAny(base, `\/`); i >= 0 {
-		base = base[i+1:]
-	}
-	base = strings.TrimSuffix(base, ".exe")
-	if ordinaryExes[base] || ordinaryExes[strings.ToLower(a.Name)] {
-		return true
-	}
-	for _, w := range []string{"百度网盘", "坚果云", "阿里云盘", "腾讯会议", "钉钉", "飞书", "微信"} {
-		if strings.Contains(a.Name, w) {
-			return true
-		}
-	}
-	return false
-}
+func ordinary(a apitypes.App) bool { return known.Ordinary(a.Name, a.Path) }
 
 func inWindows(p string) bool {
 	l := strings.ToLower(strings.ReplaceAll(p, "/", "\\"))

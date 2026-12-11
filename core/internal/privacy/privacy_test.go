@@ -53,11 +53,8 @@ func TestCheck(t *testing.T) {
 	if _, ok := got["mdm"]; !ok {
 		t.Error("no MDM")
 	}
-	if f, ok := got["app:x"]; !ok || len(f.Evidence) < 3 {
-		t.Errorf("reporting helper: %+v", f)
-	}
-	if _, ok := got["app:c"]; ok {
-		t.Error("Chrome uploading is ordinary")
+	if _, ok := got["app:x"]; ok {
+		t.Error("behaviour is the behaviour analysis's now (internal/risk)")
 	}
 	if r.Findings[0].Level != "alert" {
 		t.Error("alerts first")

@@ -22,7 +22,7 @@ import (
 var privacyGroups = []struct{ key, title, desc string }{
 	{"monitor", "监控和管控软件", "员工监控、终端管控、数据防泄漏、家长控制和间谍软件"},
 	{"https", "HTTPS 有没有被解密", "加密网页的内容会不会被中途看到"},
-	{"behavior", "行为可疑的应用", "上传远多于下载、深夜上传、定时上报"},
+	{"behavior", "按行为发现", "定时上报、上传突增、陌生去处、藏数据的 DNS 查询"},
 	{"remote", "远程控制和设备管理", "别人能不能连进这台电脑，或由组织统一管理"},
 }
 
@@ -91,6 +91,10 @@ func (st *state) privacyPage(c *ui.Context, tk *theme.Tokens) {
 				if ch.Group == g.key {
 					checked = ch.Text
 				}
+			}
+			if g.key == "behavior" {
+				st.riskGroup(c, tk, g.title, g.desc, checked)
+				continue
 			}
 			ui.Column(c).Margin(28, 0, 0, 0).Gap(10).Children(func() {
 				// open ones first; acknowledged ones are not counted

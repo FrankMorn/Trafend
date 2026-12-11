@@ -27,6 +27,8 @@ type remote struct {
 	flowIdle     bool // nothing online now: flow shows today
 	privacy      apitypes.PrivacyReport
 	privacyAsked bool // asked for a first check
+	risk         apitypes.RiskReport
+	behavior     apitypes.AppBehavior // of the open app
 	apps         []apitypes.AppStats
 	appsByID     map[string]apitypes.AppStats
 	detail       apitypes.AppDetail
@@ -152,6 +154,7 @@ func (st *state) attach(c *client.Client) {
 		}
 	}
 	sub(apitypes.TSettings, func(string, json.RawMessage) { st.loadSettings() })
+	sub(apitypes.TRisk, func(_ string, data json.RawMessage) { st.riskEvent(data) })
 	sub(apitypes.TPrivacy, func(ev string, data json.RawMessage) { st.privacyEvent(ev, data); st.trayChanged() })
 	sub(apitypes.TLog, func(_ string, data json.RawMessage) {
 		st.r.dirty = true
@@ -184,6 +187,7 @@ func (st *state) refreshAll() {
 	st.loadSettings()
 	st.loadPrompts()
 	st.loadPrivacy()
+	st.loadRisk()
 	call(st, apitypes.MSimScenarios, nil, func(s []apitypes.SimScenario) { st.r.scenarios = s; st.trayChanged() })
 	st.refreshPage()
 }
@@ -205,12 +209,14 @@ func (st *state) refreshPage() {
 		st.loadApps()
 	case "app":
 		st.loadDetail(st.route.appID)
+		st.loadBehavior(st.route.appID)
 	case "log":
 		st.loadLog(false)
 	case "settings":
 		st.loadUsage()
 	case "privacy":
 		st.loadPrivacy()
+		st.loadRisk()
 	}
 	if st.r.apps == nil {
 		st.loadApps()
@@ -271,6 +277,8 @@ func (st *state) logQuery() apitypes.LogQuery {
 		q.Filter = "blocked"
 	case 2:
 		q.Filter = "allowed"
+	case 3:
+		q.Notable = true
 	}
 	if st.lq.hour >= 0 {
 		h := st.lq.hour

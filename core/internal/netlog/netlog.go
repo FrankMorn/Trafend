@@ -56,6 +56,10 @@ var Migrations = []string{
 		blocked INTEGER NOT NULL DEFAULT 0,
 		PRIMARY KEY (hour, app_id)
 	);`,
+	// TLS details and the behaviour analysis's flags (",new,beat,").
+	`ALTER TABLE connections ADD COLUMN sni TEXT NOT NULL DEFAULT '';
+	ALTER TABLE connections ADD COLUMN ja4 TEXT NOT NULL DEFAULT '';
+	ALTER TABLE connections ADD COLUMN flags TEXT NOT NULL DEFAULT '';`,
 }
 
 // AppLookup resolves an app ID to its profile (names for the summary).
@@ -440,11 +444,12 @@ func (l *Log) write() error {
 		return err
 	}
 	st, err := tx.Prepare(`INSERT INTO connections (id, kind, app_id, app_name, domain, remote_ip, remote_port, protocol, direction,
-		verdict, decider, reason, list, matched, start, end, bytes_in, bytes_out)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		verdict, decider, reason, list, matched, start, end, bytes_in, bytes_out, sni, ja4, flags)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET verdict = excluded.verdict, decider = excluded.decider, reason = excluded.reason,
 		list = excluded.list, matched = excluded.matched, end = excluded.end,
-		bytes_in = excluded.bytes_in, bytes_out = excluded.bytes_out, domain = excluded.domain`)
+		bytes_in = excluded.bytes_in, bytes_out = excluded.bytes_out, domain = excluded.domain,
+		sni = excluded.sni, ja4 = excluded.ja4, flags = ` + mergeFlags("flags", "excluded.flags"))
 	if err != nil {
 		tx.Rollback()
 		return err
@@ -452,7 +457,7 @@ func (l *Log) write() error {
 	for _, c := range rows {
 		if _, err := st.Exec(c.ID, c.Kind, c.AppID, c.AppName, c.Domain, c.RemoteIP, c.RemotePort, c.Protocol, c.Direction,
 			string(c.Verdict), c.Reason.Decider, c.Reason.Text, c.Reason.List, c.Reason.Domain,
-			c.Start.UnixMilli(), ms(c.End), c.BytesIn, c.BytesOut); err != nil {
+			c.Start.UnixMilli(), ms(c.End), c.BytesIn, c.BytesOut, c.SNI, c.JA4, joinFlags(c.Flags)); err != nil {
 			st.Close()
 			tx.Rollback()
 			return err
@@ -851,8 +856,11 @@ func (l *Log) Query(q apitypes.LogQuery) (apitypes.LogPage, error) {
 	}
 	if s := strings.TrimSpace(q.Search); s != "" {
 		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s) + "%"
-		where = append(where, `(app_name LIKE ? ESCAPE '\' OR domain LIKE ? ESCAPE '\' OR remote_ip LIKE ? ESCAPE '\')`)
-		args = append(args, like, like, like)
+		where = append(where, `(app_name LIKE ? ESCAPE '\' OR domain LIKE ? ESCAPE '\' OR remote_ip LIKE ? ESCAPE '\' OR sni LIKE ? ESCAPE '\')`)
+		args = append(args, like, like, like, like)
+	}
+	if q.Notable {
+		where = append(where, "flags != ''")
 	}
 	var page apitypes.LogPage
 	cond := strings.Join(where, " AND ")
@@ -884,7 +892,7 @@ func (l *Log) Query(q apitypes.LogQuery) (apitypes.LogPage, error) {
 	}
 	limit = min(limit, 1000)
 	rows, err := l.db.Query(`SELECT id, kind, app_id, app_name, domain, remote_ip, remote_port, protocol, direction,
-		verdict, decider, reason, list, matched, start, end, bytes_in, bytes_out FROM connections WHERE `+cond+
+		verdict, decider, reason, list, matched, start, end, bytes_in, bytes_out, sni, ja4, flags FROM connections WHERE `+cond+
 		` ORDER BY start `+order+`, id `+order+` LIMIT ?`, append(args, limit+1)...)
 	if err != nil {
 		return page, err
@@ -892,12 +900,14 @@ func (l *Log) Query(q apitypes.LogQuery) (apitypes.LogPage, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var c apitypes.Connection
-		var v string
+		var v, flags string
 		var start, end int64
 		if err := rows.Scan(&c.ID, &c.Kind, &c.AppID, &c.AppName, &c.Domain, &c.RemoteIP, &c.RemotePort, &c.Protocol, &c.Direction,
-			&v, &c.Reason.Decider, &c.Reason.Text, &c.Reason.List, &c.Reason.Domain, &start, &end, &c.BytesIn, &c.BytesOut); err != nil {
+			&v, &c.Reason.Decider, &c.Reason.Text, &c.Reason.List, &c.Reason.Domain, &start, &end, &c.BytesIn, &c.BytesOut,
+			&c.SNI, &c.JA4, &flags); err != nil {
 			return page, err
 		}
+		c.Flags = splitFlags(flags)
 		c.Verdict = apitypes.Verdict(v)
 		c.Start = time.UnixMilli(start)
 		if end != 0 {
@@ -939,8 +949,8 @@ func parseCursor(s string) (int64, int64, bool) {
 func (l *Log) stats(cond string, args []any) (*apitypes.LogStats, error) {
 	s := &apitypes.LogStats{}
 	err := l.db.QueryRow(`SELECT COALESCE(SUM(verdict = 'block'), 0), COALESCE(SUM(verdict != 'block'), 0),
-		COALESCE(SUM(bytes_in + bytes_out), 0), COUNT(DISTINCT app_id) FROM connections WHERE `+cond, args...).
-		Scan(&s.Blocked, &s.Allowed, &s.Bytes, &s.Apps)
+		COALESCE(SUM(bytes_in + bytes_out), 0), COUNT(DISTINCT app_id), COALESCE(SUM(flags != ''), 0) FROM connections WHERE `+cond, args...).
+		Scan(&s.Blocked, &s.Allowed, &s.Bytes, &s.Apps, &s.Notable)
 	if err != nil {
 		return nil, err
 	}

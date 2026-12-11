@@ -225,6 +225,7 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 					st.openLog(q)
 				})
 			})
+			st.behaviorSection(c, tk)
 			ui.Column(c).Gap(8).Children(func() {
 				shown := d.Domains
 				if !st.allDomains && len(shown) > 6 {

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"trafend.local/core/internal/known"
 	"trafend.local/core/internal/runtime"
 	"trafend.local/core/pkg/apitypes"
 )
@@ -47,6 +48,16 @@ func New(bus *runtime.Bus) *Manager {
 	return &Manager{byApp: map[string]*entry{}, bus: bus, now: time.Now}
 }
 
+// caution is what to read before allowing app: unsigned and run from a
+// download or temporary folder, where installed software does not live.
+// (A VPN client there has its own line in the panel.)
+func caution(app apitypes.App) string {
+	if app.Path == "" || app.TeamID != "" || app.System || app.Kind == "vpn" || app.Kind == "dev" || known.Trusted(app.Path) {
+		return ""
+	}
+	return "没有数字签名，又是从下载或临时文件夹里运行的，不像正常安装的软件。不认识它就拒绝。"
+}
+
 // Ask holds a connection of app until the user answers or timeout passes.
 // A second connection of the same app joins the open prompt.
 func (m *Manager) Ask(app apitypes.App, domain string, timeout time.Duration, w Waiter) apitypes.Prompt {
@@ -71,7 +82,7 @@ func (m *Manager) Ask(app apitypes.App, domain string, timeout time.Duration, w 
 	}
 	now := m.now()
 	e = &entry{p: apitypes.Prompt{ID: newID(), AppID: appID, AppName: appName, AppPath: app.Path, Domain: domain,
-		Created: now, Expires: now.Add(timeout), Waiting: 1}, waiters: []Waiter{w}}
+		Caution: caution(app), Created: now, Expires: now.Add(timeout), Waiting: 1}, waiters: []Waiter{w}}
 	m.byApp[appID] = e
 	noUI := m.HasUI != nil && !m.HasUI()
 	if !noUI {

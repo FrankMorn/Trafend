@@ -39,6 +39,8 @@ const (
 	BlockInternet   = "filter.blockInternet" // 连互联网
 	BlockDirectIP   = "filter.blockDirectIP" // 不查网址直接连 IP（P2P 等）
 	DevMode         = "dev.mode"             // toolchains reach package registries without asking
+	RiskEnabled     = "risk.enabled"         // the behaviour analysis (连接风险)
+	RiskAlerts      = "risk.alerts"          // how much it says: few, normal, many
 )
 
 // Presets.
@@ -75,6 +77,13 @@ var Registry = []Option{
 	{Key: NewApps, Type: "enum", Category: "保护", Label: "新应用第一次联网时", Default: "ask",
 		Presets: map[string]any{Relaxed: "allow", Standard: "ask", Strict: "ask"},
 		Options: []apitypes.Option{{Value: "ask", Label: "先问我"}, {Value: "allow", Label: "直接允许"}}},
+	{Key: RiskEnabled, Type: "bool", Category: "保护", Label: "留意可疑的联网行为", Default: true,
+		Help: "定时上报、上传突增、陌生去处、可疑的 DNS 查询。只在这台电脑上分析，只提醒，不拦截"},
+	{Key: RiskAlerts, Type: "enum", Category: "保护", Label: "提醒多少", Default: "normal",
+		Options: []apitypes.Option{
+			{Value: "few", Label: "少一点", Help: "只说最值得看的：定时上报、大量往外传"},
+			{Value: "normal", Label: "正常"},
+			{Value: "many", Label: "多一点", Help: "门槛减半，新去处这类小变化也说"}}},
 	{Key: ListMalware, Type: "bool", Category: "拦截", Label: "拦截恶意网站", Help: "钓鱼、诈骗和带病毒的网站", Default: true, PerApp: true},
 	{Key: ListAds, Type: "bool", Category: "拦截", Label: "拦截广告与追踪", Help: "广告、统计和追踪你的网站，国内外的都包括", Default: true, PerApp: true,
 		Presets: map[string]any{Relaxed: false}},

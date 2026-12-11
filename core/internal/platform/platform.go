@@ -81,6 +81,12 @@ type Handler interface {
 	DNSQuery(raw []byte, proc *Process) []byte
 }
 
+// TLSObserver is a Handler that also wants what a flow's TLS handshake
+// says in the clear (platforms that see the packets call it once per flow).
+type TLSObserver interface {
+	FlowTLS(id uint64, sni, ja4 string)
+}
+
 // Interceptor is the platform side.
 type Interceptor interface {
 	Capabilities() Capabilities

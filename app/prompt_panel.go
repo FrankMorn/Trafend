@@ -132,6 +132,9 @@ func (st *state) panelHeight(p apitypes.Prompt) int {
 	if strings.HasPrefix(p.AppID, "dev:") && !st.settingBool("dev.mode") {
 		h += 26
 	}
+	if p.Caution != "" {
+		h += 36
+	}
 	return h
 }
 
@@ -194,6 +197,9 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 				// recognized, but not where installed software lives
 				ui.Text(c, "它的名字像 VPN 或代理软件，但放在下载或临时文件夹里。确认是你自己装的再允许。").
 					FontSize(12).TextColor(tk.Warning)
+			}
+			if p.Caution != "" {
+				ui.Text(c, p.Caution).FontSize(12).LineHeight(1.5).TextColor(tk.Warning)
 			}
 			if strings.HasPrefix(p.AppID, "dev:") && !st.settingBool("dev.mode") {
 				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {

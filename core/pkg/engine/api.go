@@ -129,6 +129,13 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 		if p.Key == config.DevMode && e.cfg.Bool(config.DevMode, nil) {
 			e.devModeOn()
 		}
+		if p.Key == config.RiskEnabled || p.Key == config.RiskAlerts {
+			e.tasks.Go("risk.now", func(ctx context.Context) error {
+				e.runRisk(ctx)
+				e.bus.Publish(apitypes.TRisk, "report", e.riskReport()) // also when switched off
+				return nil
+			})
+		}
 		return e.cfg.List(nil, false), nil
 	case apitypes.MSettingReset:
 		p, err := decode[struct {
@@ -246,6 +253,25 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 		}
 		return true, nil
 
+	case apitypes.MRiskGet:
+		return e.riskReport(), nil
+	case apitypes.MRiskAck:
+		p, err := decode[struct {
+			ID string `json:"id"`
+			OK bool   `json:"ok"`
+		}](params)
+		if err != nil {
+			return nil, err
+		}
+		return e.ackRisk(p.ID, p.OK), nil
+	case apitypes.MAppBehavior:
+		p, err := decode[struct {
+			AppID string `json:"appId"`
+		}](params)
+		if err != nil {
+			return nil, err
+		}
+		return e.appBehavior(p.AppID), nil
 	case apitypes.MPrivacyGet:
 		return e.privacyReport(), nil
 	case apitypes.MPrivacyScan:

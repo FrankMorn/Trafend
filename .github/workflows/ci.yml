@@ -44,6 +44,7 @@ jobs:
           go test -run '^$' -fuzz '^FuzzParse$' -fuzztime 20s ./internal/lists
           go test -run '^$' -fuzz '^FuzzResolveRaw$' -fuzztime 20s ./internal/dns
           go test -run '^$' -fuzz '^FuzzParse$' -fuzztime 20s ./internal/platform/windivert
+          go test -run '^$' -fuzz '^FuzzParse$' -fuzztime 20s ./internal/tlsmeta
 
   windows:
     if: github.event_name != 'schedule'

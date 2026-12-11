@@ -67,6 +67,14 @@ func newHarness(t *testing.T, onboarded bool) *harness {
 	return h
 }
 
+// until refreshes from the core until ok holds or the time is up.
+func (h *harness) until(limit time.Duration, ok func() bool) {
+	for end := time.Now().Add(limit); !ok() && time.Now().Before(end); {
+		h.st.refreshAll()
+		h.settle()
+	}
+}
+
 // settle runs queued UI updates until things are quiet, with frames between.
 func (h *harness) settle() {
 	quiet := time.Now()
@@ -113,6 +121,8 @@ func TestPagesAgainstCore(t *testing.T) {
 	h := newHarness(t, true)
 	st := h.st
 	h.must("今日拦截")
+	// a slow machine (CI) may not have the simulator's traffic yet
+	h.until(15*time.Second, func() bool { return st.r.summary.ConnsToday > 0 && len(st.r.prompts) > 0 })
 	if st.r.summary.ConnsToday == 0 {
 		t.Fatal("no traffic from the simulator")
 	}
@@ -504,7 +514,13 @@ func TestSnapshots(t *testing.T) {
 		time.Sleep(time.Second) // the real report arrives, then the sample replaces it
 		h.settle()
 		st.r.privacy = samplePrivacy()
+		st.r.risk = sampleRisk()
 		shot(mode + "-privacy")
+		st.privOpen = map[string]bool{"beacon:x": true}
+		h.tt.SetSize(1120, 2400)
+		shot(mode + "-privacy-risk")
+		h.tt.SetSize(1120, 760)
+		st.privOpen = nil
 		scanning := samplePrivacy()
 		scanning.Running = true
 		st.r.privacy, st.privScanAt = scanning, time.Now().Add(-2*time.Second)
@@ -521,7 +537,39 @@ func TestSnapshots(t *testing.T) {
 		shot(mode + "-privacy-clean")
 		st.r.privacy = samplePrivacy()
 		st.goTo(route{page: "home"})
+		h.settle()
+		st.r.risk = sampleRisk()
 		shot(mode + "-home-privacy")
+		h.tt.SetSize(1120, 1400)
+		shot(mode + "-home-risk")
+		h.tt.SetSize(1120, 760)
+		if len(st.r.apps) > 0 {
+			id := st.r.apps[0].ID
+			st.goTo(route{page: "app", appID: id})
+			h.settle()
+			st.r.behavior = sampleBehavior(id)
+			h.tt.SetSize(1120, 1600)
+			shot(mode + "-app-behavior")
+			h.tt.SetSize(1120, 760)
+		}
+		st.openLog(allLogs())
+		h.settle()
+		for i := range st.r.logPage.Items {
+			switch i {
+			case 0:
+				st.r.logPage.Items[i].Flags = []string{apitypes.FlagBeat, apitypes.FlagNew}
+			case 2:
+				st.r.logPage.Items[i].Flags = []string{apitypes.FlagUpload}
+			case 3:
+				st.r.logPage.Items[i].Flags = []string{apitypes.FlagNoDNS}
+			}
+		}
+		if s := st.r.logPage.Stats; s != nil {
+			s.Notable = 3
+		}
+		shot(mode + "-log-flags")
+		st.r.risk = apitypes.RiskReport{}
+		st.goTo(route{page: "home"})
 		st.r.privacy = savedPriv
 		st.r.prompts = savedPrompts
 		st.r.apps = saved
@@ -555,6 +603,16 @@ func TestSnapshots(t *testing.T) {
 		df, _ := os.Create(filepath.Join(dir, "app-"+mode+"-panel-dev.png"))
 		png.Encode(df, dt.Image())
 		df.Close()
+		// an unsigned program in Downloads: a line of caution
+		st.r.prompts = append([]apitypes.Prompt{{ID: "odd-snap", AppID: "odd", AppName: "setup", AppPath: `C:\Users\a\Downloads\setup.exe`,
+			Caution: "没有数字签名，又是从下载或临时文件夹里运行的，不像正常安装的软件。不认识它就拒绝。",
+			Created: now, Expires: now.Add(15 * time.Second)}}, prompts...)
+		ct := ui.NewTester(st.panelView, panelW, st.panelHeight(st.r.prompts[0]))
+		ct.SetDark(dark)
+		ct.Advance(400 * time.Millisecond)
+		cf, _ := os.Create(filepath.Join(dir, "app-"+mode+"-panel-caution.png"))
+		png.Encode(cf, ct.Image())
+		cf.Close()
 		st.r.prompts = prompts
 		st.goTo(route{page: "apps"})
 		shot(mode + "-apps")
@@ -683,6 +741,32 @@ func firstFlowApp(st *state) string {
 		return ""
 	}
 	return st.r.flow.Apps[0].Key
+}
+
+func sampleRisk() apitypes.RiskReport {
+	mb := float64(1 << 20)
+	return apitypes.RiskReport{Updated: time.Now(), Days: 9, Findings: []apitypes.RiskFinding{
+		{ID: "beacon:x", Kind: "beacon", Level: "notice", AppID: "x", AppName: "helper.exe", Path: `C:\Users\a\AppData\Roaming\x\helper.exe`,
+			Title: "每 5 分钟往同一个地址发一次数据", Detail: "report.example-cdn.net · 过去 24 小时 288 次",
+			Evidence: []string{"没有数字签名", "深夜也在上传：92 MB", "上传 310 MB，下载 2 MB"}, Chart: "beats",
+			Advice: "很多软件会定时检查更新、同步状态，这本身正常。认识它就点「没问题」；不认识，可以关掉它的联网，看看有没有东西坏掉。",
+			Since:  time.Now().Add(-3 * time.Hour)},
+		{ID: "upload:s", Kind: "upload", Level: "notice", AppID: "s", AppName: "Snipaste", Title: "今天上传了 1.2 GB", Detail: "平时一天约 20 MB",
+			Chart: "series", Series: []float64{18 * mb, 22 * mb, 0, 25 * mb, 19 * mb, 21 * mb, 1200 * mb},
+			Advice: "如果你今天用它备份、同步或者传了大文件，这很正常。没有的话，看看它最近连了哪里。"},
+		{ID: "newplaces:w", Kind: "newplaces", Level: "info", AppID: "w", AppName: "WeChat", Title: "今天连了 14 个以前没去过的地方",
+			Detail: "平时一天连 6 个地方", Evidence: []string{"a.example.net", "b.example.org"}},
+		{ID: "nodns:w", Kind: "nodns", Level: "info", AppID: "w", AppName: "WeChat", Title: "今天有 9 次绕过系统 DNS 直接联网", Acked: true},
+	}}
+}
+
+func sampleBehavior(id string) apitypes.AppBehavior {
+	r := sampleRisk()
+	f := r.Findings[1]
+	f.AppID = id
+	return apitypes.AppBehavior{AppID: id, Days: 9, DailyOut: []int64{18 << 20, 22 << 20, 0, 25 << 20, 19 << 20, 21 << 20, 1200 << 20},
+		TypicalOut: 20 << 20, Places: 6, PlacesToday: 9, NewPlaces: []string{"a.example.net", "b.example.org", "c.example.com", "d.example.io"},
+		BeatGap: 5 * time.Minute, BeatDest: "report.example-cdn.net", Findings: []apitypes.RiskFinding{f}}
 }
 
 func samplePrivacy() apitypes.PrivacyReport {

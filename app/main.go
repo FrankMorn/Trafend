@@ -42,6 +42,8 @@ type prefs struct {
 	LearnReviewed bool `json:"learnReviewed"`
 	// PrivacyKnown: 已经通知过的隐私体检发现，有新的才再通知
 	PrivacyKnown []string `json:"privacyKnown,omitempty"`
+	// RiskKnown: 已经通知过的连接风险发现
+	RiskKnown []string `json:"riskKnown,omitempty"`
 	// NoWeekly: 关掉了每周小结；WeeklyAt: 上次发小结（或开始计时）的时间
 	NoWeekly bool `json:"noWeekly,omitempty"`
 	// LogStatsFolded: the log page's summary shows only its first line
@@ -64,7 +66,7 @@ type appQuery struct {
 
 // logQuery 是记录页的筛选。从别的页面点进来时会带上 app、domain、hour、reason。
 type logQuery struct {
-	kind   int // 0 全部 1 仅拦截 2 已放行
+	kind   int // 0 全部 1 仅拦截 2 已放行 3 值得留意
 	appID  string
 	domain string
 	hour   int    // -1 表示不限
@@ -111,6 +113,7 @@ type state struct {
 	quitting    atomic.Bool       // a quit is under way: windows may close
 	onceFor     string            // the prompt whose 记住我的选择 is unticked
 	quietTest   string            // tests: stands in for quietReason
+	riskToldAt  time.Time         // the last risk notification
 	edits       map[string]string // advanced text settings being edited
 	promptLater map[string]bool   // prompts put off in the panel ("稍后决定")
 	panel       *mygo.Window      // the floating prompt window

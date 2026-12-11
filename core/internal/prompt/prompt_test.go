@@ -46,3 +46,20 @@ func TestAskAnswerTimeout(t *testing.T) {
 		t.Fatal("unknown prompt")
 	}
 }
+
+func TestCaution(t *testing.T) {
+	for _, c := range []struct {
+		app  apitypes.App
+		want bool
+	}{
+		{apitypes.App{Path: `C:\Users\a\Downloads\setup.exe`}, true},
+		{apitypes.App{Path: `C:\Users\a\AppData\Local\Temp\x\run.exe`}, true},
+		{apitypes.App{Path: `C:\Users\a\Downloads\setup.exe`, TeamID: "Vendor Inc"}, false},
+		{apitypes.App{Path: `C:\Program Files\X\x.exe`}, false},
+		{apitypes.App{Path: `C:\Users\a\Downloads\clash.exe`, Kind: "vpn"}, false},
+	} {
+		if got := caution(c.app) != ""; got != c.want {
+			t.Errorf("%+v: %v", c.app, got)
+		}
+	}
+}

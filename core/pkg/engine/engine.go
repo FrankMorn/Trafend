@@ -30,6 +30,7 @@ import (
 	"trafend.local/core/internal/netlog"
 	"trafend.local/core/internal/platform"
 	"trafend.local/core/internal/prompt"
+	"trafend.local/core/internal/risk"
 	"trafend.local/core/internal/runtime"
 	"trafend.local/core/internal/status"
 	"trafend.local/core/internal/store"
@@ -81,6 +82,7 @@ type Engine struct {
 	lists    *lists.Lists
 	geo      *geo.DB
 	priv     privacyState
+	risk     riskState
 	pipe     *verdict.Pipeline
 	prompts  *prompt.Manager
 	netlog   *netlog.Log
@@ -294,6 +296,7 @@ func (e *Engine) startNetlog(context.Context) error {
 	}
 	e.netlog.Keep = func() int { return e.cfg.Int(config.HistoryKeepDays) }
 	e.startPrivacy()
+	e.startRisk()
 	// countries of destinations, for the flow picture (downloaded monthly)
 	e.geo = geo.New(e.path("geo"), nil, e.log)
 	if e.opts.DataDir != "" {
@@ -356,6 +359,12 @@ func (e *Engine) startDNS(context.Context) error {
 	r.MaxTTL = func() uint32 { return uint32(max(1, e.cfg.Int(config.DNSTTL))) }
 	r.Rebind = func() bool { return e.cfg.Bool(config.DNSRebind, nil) }
 	r.OnSelfCheck = e.checker.Seen
+	e.risk.watch = risk.NewDNSWatch()
+	r.OnQuery = func(a apitypes.App, domain string) {
+		if e.riskOn() {
+			e.risk.watch.Observe(a, domain)
+		}
+	}
 	if e.opts.SelfCheckByClients {
 		e.checker.Lookup = func(_ context.Context, name string) { e.bus.Publish(apitypes.TSelfCheck, "probe", name) }
 	}
@@ -931,6 +940,10 @@ func (h handler) FlowClosed(id uint64) {
 	delete(h.e.flows, id)
 	h.e.mu.Unlock()
 }
+
+// FlowTLS records what a flow's TLS handshake said (platform.TLSObserver).
+func (h handler) FlowTLS(id uint64, sni, ja4 string) { h.e.netlog.SetTLS(id, sni, ja4) }
+
 func (h handler) DNSQuery(raw []byte, proc *platform.Process) []byte {
 	app, _ := h.e.apps.Resolve(proc)
 	ctx, cancel := context.WithTimeout(h.e.tasks.Context(), 8*time.Second)
