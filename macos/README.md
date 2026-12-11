@@ -2,6 +2,8 @@
 
 > Built, signed (Apple Development) and running on macOS 27 (2026-12-10): the extension activates, both providers run in one process with the Go core, DNS is filtered and flows are judged per app. Not yet: Developer ID signing and notarization, and M0 V3, V4, V5, V6, V10.
 
+Handoff for the next Mac session (what changed since, what to verify): [HANDOFF.md](HANDOFF.md).
+
 | Path | What it is |
 |---|---|
 | `TrafendExtension/` | The system extension `<bundle>.extension.systemextension`: an `NEFilterDataProvider` and an `NEDNSProxyProvider` in one process, with the Go core (`core/bridge`, built as `build/libtrafend.a`) linked in. The Swift layer is kept thin |
