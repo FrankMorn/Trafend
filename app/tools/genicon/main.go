@@ -35,7 +35,7 @@ type style struct {
 
 var (
 	windows = style{box: 0.96, radius: 0.20, logo: 0.70, stroke: "22"}
-	macOS   = style{box: 824.0 / 1024, radius: 185.0 / 1024, logo: 0.62 * 824 / 1024, stroke: "16"}
+	macOS   = style{box: 824.0 / 1024, radius: 185.0 / 1024, logo: 0.80 * 824 / 1024, stroke: "18"}
 )
 
 func main() {
