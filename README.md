@@ -1,6 +1,6 @@
 # Trafend
 
-An app-level firewall for everyday users (macOS first, Windows later). The design is in [docs/design/00-trafend-design.md](docs/design/00-trafend-design.md). Clean-room rules: [docs/design/README.md](docs/design/README.md).
+An app-level firewall for everyday users, for Windows and macOS. The design is in [docs/design/00-trafend-design.md](docs/design/00-trafend-design.md). Clean-room rules: [docs/design/README.md](docs/design/README.md). The Windows service, the data folder and the catalog: [docs/dev.md](docs/dev.md).
 
 | Folder | Contents | Status |
 |---|---|---|
