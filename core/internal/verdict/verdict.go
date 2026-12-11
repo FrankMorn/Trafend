@@ -310,11 +310,27 @@ func decideLists(p *Pipeline, s *Subject) (Result, bool) {
 		return false
 	}
 	for _, d := range append([]string{s.Domain}, s.CNAMEs...) {
-		if cat, m, ok := p.Lists.Match(d, enabled); ok {
-			return Result{apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderList, Text: ListText[cat], List: cat, Domain: m}}, true
+		if cat, m, srcs, ok := p.Lists.MatchSources(d, enabled); ok {
+			return Result{apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderList, Text: listReason(cat, m, srcs), List: cat, Domain: m}}, true
 		}
 	}
 	return Result{}, false
+}
+
+// listReason says which list blocked a domain and on which entry:
+// "恶意网站列表 URLhaus 里有 bad.example". A whole popular site on a
+// list is most likely a mistake (malware once hosted there), so it says
+// so.
+func listReason(cat, matched string, sources []string) string {
+	text := ListText[cat]
+	if len(sources) > 0 {
+		text += " " + strings.Join(sources, "、")
+	}
+	text += " 里有 " + matched
+	if lists.Popular(matched) {
+		text += "。这是常用网站，整个被列进去多半是误拦"
+	}
+	return text
 }
 
 // 7a. Unrecognised processes in the strict preset.

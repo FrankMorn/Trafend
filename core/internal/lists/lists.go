@@ -13,6 +13,7 @@ import (
 	"hash/maphash"
 	"io"
 	"log/slog"
+	"math/bits"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -76,6 +77,9 @@ func LoadCatalog(data []byte) error {
 	if len(c.Sources) == 0 {
 		return errors.New("no list sources")
 	}
+	if len(c.Sources) > 32 {
+		return errors.New("more than 32 list sources") // a bit each in set.domains
+	}
 	names := map[string]bool{}
 	for _, s := range c.Sources {
 		if bitOf(s.Category) == 0 || s.Name == "" || names[s.Name] || s.License == "" {
@@ -114,24 +118,52 @@ func Fixes() []string {
 // collision (about 1 in 10^8 for this many) at worst blocks an unlisted
 // domain, which the user can let through.
 type set struct {
-	domains map[uint64]uint8 // bit per category
+	domains map[uint64]uint32 // bit per source; a map slot holds a uint32 as cheaply as a uint8
+	cats    []uint8           // source → its category bit
+	names   []string          // source → its name
 	samples map[uint8][]string
 }
 
 var seed = maphash.MakeSeed()
 
 func newSet(n int) *set {
-	return &set{domains: make(map[uint64]uint8, n), samples: map[uint8][]string{}}
+	return &set{domains: make(map[uint64]uint32, n), samples: map[uint8][]string{}}
 }
 
-func (s *set) add(d string, bit uint8) {
-	s.domains[maphash.String(seed, d)] |= bit
-	if len(s.samples[bit]) < 8 {
+// source adds a source and returns its index for add.
+func (s *set) source(name, cat string) int {
+	s.cats = append(s.cats, bitOf(cat))
+	s.names = append(s.names, name)
+	return len(s.cats) - 1
+}
+
+func (s *set) add(d string, src int) {
+	s.domains[maphash.String(seed, d)] |= 1 << src
+	if bit := s.cats[src]; len(s.samples[bit]) < 8 {
 		s.samples[bit] = append(s.samples[bit], d)
 	}
 }
 
-func (s *set) get(d string) uint8 { return s.domains[maphash.String(seed, d)] }
+// get is the category bits of the lists d is on.
+func (s *set) get(d string) uint8 {
+	var cats uint8
+	for src := s.domains[maphash.String(seed, d)]; src != 0; src &= src - 1 {
+		cats |= s.cats[bits.TrailingZeros32(src)]
+	}
+	return cats
+}
+
+// sources names the lists of category bit cat that d is on.
+func (s *set) sources(d string, cat uint8) []string {
+	var out []string
+	src := s.domains[maphash.String(seed, d)]
+	for i := range s.cats {
+		if src&(1<<i) != 0 && s.cats[i] == cat {
+			out = append(out, s.names[i])
+		}
+	}
+	return out
+}
 
 const (
 	bitMalware = 1 << iota
@@ -195,10 +227,17 @@ func (l *Lists) Ready() bool { return l.ready.Load() }
 // itself or a parent, up to the registrable domain. Fixes and user-allowed
 // domains are never matched.
 func (l *Lists) Match(domain string, enabled func(cat string) bool) (cat, matched string, ok bool) {
+	cat, matched, _, ok = l.MatchSources(domain, enabled)
+	return
+}
+
+// MatchSources is Match that also names the lists the match is on
+// (URLhaus, anti-AD…).
+func (l *Lists) MatchSources(domain string, enabled func(cat string) bool) (cat, matched string, sources []string, ok bool) {
 	s := l.cur.Load()
 	for _, d := range parents(domain) {
 		if l.fixes[d] || l.isUserAllowed(d) {
-			return "", "", false
+			return "", "", nil, false
 		}
 	}
 	for _, d := range parents(domain) {
@@ -208,11 +247,11 @@ func (l *Lists) Match(domain string, enabled func(cat string) bool) (cat, matche
 		}
 		for _, c := range catOrder {
 			if bits&bitOf(c) != 0 && enabled(c) {
-				return c, d, true
+				return c, d, s.sources(d, bitOf(c)), true
 			}
 		}
 	}
-	return "", "", false
+	return "", "", nil, false
 }
 
 func (l *Lists) isUserAllowed(d string) bool {
@@ -405,9 +444,10 @@ func (l *Lists) compile(download bool, ctx context.Context) error {
 			l.setInfo(src.Name, info)
 			continue
 		}
+		idx := next.source(src.Name, src.Category)
 		n, err := Parse(f, func(d string) {
 			if !src.Guard || !popular(d) {
-				next.add(d, bitOf(src.Category))
+				next.add(d, idx)
 			}
 		})
 		f.Close()
@@ -438,7 +478,8 @@ func (l *Lists) setInfo(name string, info apitypes.ListInfo) {
 func (l *Lists) Load(lists map[string]io.Reader) error {
 	next := newSet(0)
 	for cat, r := range lists {
-		if _, err := Parse(r, func(d string) { next.add(d, bitOf(cat)) }); err != nil {
+		idx := next.source(cat, cat)
+		if _, err := Parse(r, func(d string) { next.add(d, idx) }); err != nil {
 			return err
 		}
 	}

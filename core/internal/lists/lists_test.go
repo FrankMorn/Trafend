@@ -209,3 +209,33 @@ func TestLoadCatalog(t *testing.T) {
 		t.Fatalf("built-in lists replaced: %d sources", len(DefaultSources()))
 	}
 }
+
+// TestMatchSources: a match names every list of its category it is on.
+func TestMatchSources(t *testing.T) {
+	dir := t.TempDir()
+	srcs := []Source{
+		{Category: apitypes.ListMalware, Name: "URLhaus", URL: "https://example.com/u"},
+		{Category: apitypes.ListMalware, Name: "Phishing", URL: "https://example.com/p"},
+		{Category: apitypes.ListAds, Name: "anti-AD", URL: "https://example.com/a"},
+	}
+	files := []string{"bad.example\nboth.example\n", "both.example\n", "ad.example\nbad.example\n"}
+	for i, s := range srcs {
+		os.WriteFile(filepath.Join(dir, fileName(s)), []byte(files[i]), 0o644)
+	}
+	l := New(dir, srcs, nil, nil)
+	if err := l.compile(false, context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	all := func(string) bool { return true }
+	for d, want := range map[string]string{
+		"x.bad.example": "malware URLhaus", "both.example": "malware URLhaus,Phishing", "ad.example": "ads anti-AD",
+	} {
+		cat, _, srcs, ok := l.MatchSources(d, all)
+		if got := cat + " " + strings.Join(srcs, ","); !ok || got != want {
+			t.Errorf("%s: %q, want %q", d, got, want)
+		}
+	}
+	if cat, _, srcs, _ := l.MatchSources("bad.example", func(c string) bool { return c == apitypes.ListAds }); cat != apitypes.ListAds || len(srcs) != 1 || srcs[0] != "anti-AD" {
+		t.Errorf("ads only: %s %v", cat, srcs)
+	}
+}
