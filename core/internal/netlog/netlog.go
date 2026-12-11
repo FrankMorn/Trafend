@@ -875,6 +875,10 @@ func (l *Log) Query(q apitypes.LogQuery) (apitypes.LogPage, error) {
 		where = append(where, "session = ?")
 		args = append(args, q.Session)
 	}
+	if q.AgentDir != "" {
+		where = append(where, "agent_dir = ? AND session != ''")
+		args = append(args, q.AgentDir)
+	}
 	var page apitypes.LogPage
 	cond := strings.Join(where, " AND ")
 	if q.Cursor == "" {

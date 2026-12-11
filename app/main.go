@@ -44,6 +44,9 @@ type prefs struct {
 	PrivacyKnown []string `json:"privacyKnown,omitempty"`
 	// RiskKnown: 已经通知过的连接风险发现
 	RiskKnown []string `json:"riskKnown,omitempty"`
+	// AgentOK: places on the 智能体网控 page the user said are fine
+	// ("kind|host"): a relay they chose, a site they meant to send to
+	AgentOK []string `json:"agentOK,omitempty"`
 	// NoWeekly: 关掉了每周小结；WeeklyAt: 上次发小结（或开始计时）的时间
 	NoWeekly bool `json:"noWeekly,omitempty"`
 	// LogStatsFolded: the log page's summary shows only its first line
@@ -74,8 +77,10 @@ type logQuery struct {
 	text   string
 	order  string // new / old
 	rng    string // today / 7d
-	// session: one AI agent session (from the AI 工具 page)
+	// session: one agent session; agentDir: what agents did in one
+	// project folder (both from the 智能体网控 page)
 	session, sessionName string
+	agentDir             string
 }
 
 func allLogs() logQuery { return logQuery{hour: -1, order: "new", rng: "today"} }
@@ -116,8 +121,7 @@ type state struct {
 	onceFor     string            // the prompt whose 记住我的选择 is unticked
 	quietTest   string            // tests: stands in for quietReason
 	riskToldAt  time.Time         // the last risk notification
-	agRange     int               // AI 工具: 0 today, 1 last 7 days
-	agOpen      map[string]bool   // AI 工具: sessions opened
+	agRange     int               // 智能体网控: 0 today, 1 last 7 days
 	edits       map[string]string // advanced text settings being edited
 	promptLater map[string]bool   // prompts put off in the panel ("稍后决定")
 	panel       *mygo.Window      // the floating prompt window

@@ -359,6 +359,17 @@ func (st *state) blockSite(appID, domain string, block bool) {
 		if st.r.detail.ID == a.ID {
 			st.r.detail.App = a
 		}
+		if st.r.appsByID == nil {
+			st.r.appsByID = map[string]apitypes.AppStats{}
+		}
+		x := st.r.appsByID[a.ID]
+		x.App = a
+		st.r.appsByID[a.ID] = x
+		for i := range st.r.apps {
+			if st.r.apps[i].ID == a.ID {
+				st.r.apps[i].App = a
+			}
+		}
 		if block {
 			st.toast("已拦截 "+domain, "只对 "+a.Name+" 生效，子域名也一起拦")
 		} else {

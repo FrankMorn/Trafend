@@ -42,10 +42,13 @@ func TestAgentSessions(t *testing.T) {
 	if s.Name != "Claude Code" || s.Conns != 5 || s.Other != 1 || len(s.Programs) != 3 || time.Since(s.Started) > time.Minute {
 		t.Errorf("session: %+v", s)
 	}
-	want := map[string]string{"paste.example.net": "other", "api.anthropic.com": "model", "statsig.anthropic.com": "own", "registry.npmjs.org": "registry"}
+	want := map[string]string{"paste.example.net": "other", "api.anthropic.com": "model", "statsig.anthropic.com": "report", "registry.npmjs.org": "registry"}
 	for _, p := range s.Places {
 		if want[p.Dest] != p.Place {
 			t.Errorf("%s: %s", p.Dest, p.Place)
+		}
+		if p.Dest == "api.anthropic.com" && (p.Vendor != "official" || p.AppID == "") {
+			t.Errorf("model place: %+v", p)
 		}
 	}
 	if s.Places[0].Dest != "paste.example.net" {

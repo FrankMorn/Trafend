@@ -572,13 +572,9 @@ func TestSnapshots(t *testing.T) {
 		h.until(15*time.Second, func() bool { st.checkAgents(); h.settle(); return st.r.agentsSeen })
 		st.goTo(route{page: "agents"})
 		h.until(10*time.Second, func() bool { return len(st.r.agents) > 0 && len(st.r.agents[0].Places) >= 5 })
-		if len(st.r.agents) > 0 {
-			st.agOpen = map[string]bool{st.r.agents[0].ID: true}
-		}
 		h.tt.SetSize(1120, 1000)
 		shot(mode + "-agents")
 		h.tt.SetSize(1120, 760)
-		st.agOpen = nil
 		st.r.risk = apitypes.RiskReport{}
 		st.goTo(route{page: "home"})
 		st.r.privacy = savedPriv
@@ -827,8 +823,9 @@ func TestWeeklyText(t *testing.T) {
 	}
 }
 
-// TestAgentsPage: an agent's run shows up as one session, its odd place
-// first, and opens the log of that session.
+// TestAgentsPage: an agent's odd place is an alert until the user says
+// it is fine; its model API, its own reports (one click from stopped) and
+// its project show; the project opens the log on what happened there.
 func TestAgentsPage(t *testing.T) {
 	h := newHarness(t, true)
 	st := h.st
@@ -837,26 +834,31 @@ func TestAgentsPage(t *testing.T) {
 	if !st.r.agentsSeen {
 		t.Fatal("no agent session")
 	}
-	h.must("AI 工具")
+	h.must("智能体网控")
 	st.goTo(route{page: "agents"})
 	h.until(10*time.Second, func() bool { return len(st.r.agents) > 0 && len(st.r.agents[0].Places) >= 5 })
+	h.tt.SetSize(1120, 1400)
 	h.settle()
-	h.must("Claude Code")
-	h.must("1 个其他地方")
-	h.must("值得看一眼")
-	h.must("模型流量去了哪")
-	h.tt.SetSize(1120, 1600)
-	h.click("1 个其他地方")
+	for _, s := range []string{"有 1 件事值得看一眼", "paste.example.net", "代码和对话发去了哪", "api.anthropic.com", "官方",
+		"智能体自己的上报", "statsig.anthropic.com", "在哪里用过", "shop"} {
+		h.must(s)
+	}
+	h.click("这是正常的")
 	h.settle()
-	h.must("paste.example.net")
-	h.must("其他地方")
-	h.click("看这次的全部记录")
+	if !slices.Contains(st.prefs.AgentOK, "other|claude|paste.example.net") {
+		t.Fatalf("not remembered: %v", st.prefs.AgentOK)
+	}
+	h.must("都正常")
+	h.click("不让它发")
+	h.until(5*time.Second, func() bool { h.settle(); return h.has("恢复") })
+	h.must("恢复")
+	h.click("shop")
 	h.settle()
-	if st.route.page != "log" || st.lq.session == "" {
-		t.Fatalf("log not opened for the session: %+v", st.lq)
+	if st.route.page != "log" || st.lq.agentDir == "" {
+		t.Fatalf("log not opened for the project: %+v", st.lq)
 	}
 	h.until(5*time.Second, func() bool { return st.r.logPage.Total >= 7 })
 	if st.r.logPage.Total != 7 {
-		t.Errorf("session log: %d records", st.r.logPage.Total)
+		t.Errorf("project log: %d records", st.r.logPage.Total)
 	}
 }

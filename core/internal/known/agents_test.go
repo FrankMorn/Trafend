@@ -28,7 +28,7 @@ func TestAgentOf(t *testing.T) {
 
 func TestPlaceOf(t *testing.T) {
 	for d, want := range map[string]string{
-		"api.anthropic.com": PlaceModel, "open.bigmodel.cn": PlaceModel, "statsig.anthropic.com": PlaceOwn,
+		"api.anthropic.com": PlaceModel, "open.bigmodel.cn": PlaceModel, "statsig.anthropic.com": PlaceReport, "claude.ai": PlaceOwn, "http-intake.logs.us5.datadoghq.com": PlaceReport,
 		"registry.npmjs.org": PlaceRegistry, "api.github.com": PlaceCode, "paste.example.net": PlaceOther, "": PlaceOther,
 	} {
 		if got := PlaceOf("claude", d); got != want {
@@ -49,5 +49,19 @@ func TestConfiguredModelHosts(t *testing.T) {
 	got := ConfiguredModelHosts(home)
 	if len(got) != 2 || got[0] != "relay.example.cn" || got[1] != "codex.relay.example" {
 		t.Errorf("%v", got)
+	}
+}
+
+func TestVendor(t *testing.T) {
+	for _, c := range []struct{ kind, host, want string }{
+		{"claude", "api.anthropic.com", "official"}, {"claude", "api.relay-hub.cc", "third"},
+		{"codex", "chatgpt.com", "official"}, {"aider", "api.openai.com", ""},
+	} {
+		if got := Vendor(c.kind, c.host); got != c.want {
+			t.Errorf("Vendor(%s, %s) = %q, want %q", c.kind, c.host, got, c.want)
+		}
+	}
+	if PlaceOf("codex", "chatgpt.com") != PlaceModel || PlaceOf("codex", "ab.chatgpt.com") != PlaceOwn {
+		t.Error("codex: chatgpt.com is its model API, ab.chatgpt.com its own service")
 	}
 }

@@ -52,8 +52,14 @@ func (st *state) logPage(c *ui.Context, tk *theme.Tokens) {
 		}
 		if s := st.lq.session; s != "" {
 			chips = append(chips, func() {
-				display.Tag(c.Key("session"), "AI 工具："+st.lq.sessionName, display.TagProps{Closable: true,
+				display.Tag(c.Key("session"), "智能体："+st.lq.sessionName, display.TagProps{Closable: true,
 					OnClose: func() { st.lq.session, st.lq.sessionName = "", "" }})
+			})
+		}
+		if d := st.lq.agentDir; d != "" {
+			chips = append(chips, func() {
+				display.Tag(c.Key("agentDir"), "项目："+projectName(d), display.TagProps{Closable: true,
+					OnClose: func() { st.lq.agentDir = "" }})
 			})
 		}
 		if d := st.lq.domain; d != "" {

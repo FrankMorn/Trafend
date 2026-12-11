@@ -135,8 +135,8 @@ type Connection struct {
 // started connected to.
 type AgentSession struct {
 	ID       string       `json:"id"`
-	Agent    string       `json:"agent"` // kind: claude, codex…
-	Name     string       `json:"name"`  // Claude Code
+	Agent    string       `json:"agent"`         // kind: claude, codex…
+	Name     string       `json:"name"`          // Claude Code
 	Dir      string       `json:"dir,omitempty"` // its working folder: the project
 	Via      string       `json:"via,omitempty"` // what started it: WindowsTerminal, Code…
 	Started  time.Time    `json:"started"`
@@ -152,8 +152,13 @@ type AgentSession struct {
 
 // AgentPlace is where an agent session connected to.
 type AgentPlace struct {
-	Dest     string    `json:"dest"`  // domain, else address
-	Place    string    `json:"place"` // model, registry, code, own, other
+	Dest  string `json:"dest"`  // domain, else address
+	Place string `json:"place"` // model, registry, code, own, report, other
+	// Vendor of a model API: official (the agent vendor's), third (a
+	// relay or another provider), or "" when not known
+	Vendor string `json:"vendor,omitempty"`
+	// AppID is the program that went there (the first one, when several)
+	AppID    string    `json:"appId,omitempty"`
 	Conns    int       `json:"conns"`
 	Blocked  int       `json:"blocked"`
 	BytesIn  int64     `json:"bytesIn"`
@@ -438,8 +443,10 @@ type LogQuery struct {
 	// Notable: only connections the behaviour analysis flagged.
 	Notable bool   `json:"notable,omitempty"`
 	Session string `json:"session,omitempty"` // one agent session
-	Cursor  string `json:"cursor,omitempty"`
-	Limit   int    `json:"limit,omitempty"` // default 50
+	// AgentDir: what agents did in this folder (a project)
+	AgentDir string `json:"agentDir,omitempty"`
+	Cursor   string `json:"cursor,omitempty"`
+	Limit    int    `json:"limit,omitempty"` // default 50
 }
 
 // LogPage is one page of the log.

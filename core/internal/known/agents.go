@@ -24,16 +24,27 @@ type Agent struct {
 	// Own are the agent's own services (sign-in, updates, telemetry),
 	// matched as domain suffixes.
 	Own []string
+	// Telemetry are where the agent reports usage and errors (domain
+	// suffixes): the user may stop these without breaking the agent.
+	Telemetry []string
+	// Models are the vendor's own model API hosts (exact): any other
+	// model API is a third party, a relay.
+	Models []string
 }
 
 // Agents by kind.
 var Agents = map[string]Agent{
 	"claude": {Name: "Claude Code", Exes: []string{"claude"}, Packages: []string{"@anthropic-ai/claude-code"},
-		Own: []string{"claude.ai", "claude.com", "anthropic.com", "statsig.anthropic.com", "statsig.com", "featuregates.org", "sentry.io"}},
+		Own:       []string{"claude.ai", "claude.com", "anthropic.com", "statsig.anthropic.com", "statsig.com", "featuregates.org", "sentry.io"},
+		Telemetry: []string{"datadoghq.com", "statsig.anthropic.com", "sentry.io"},
+		Models:    []string{"api.anthropic.com"}},
 	"codex": {Name: "Codex", Exes: []string{"codex"}, Packages: []string{"@openai/codex"},
-		Own: []string{"chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com", "statsig.com", "sentry.io"}},
+		Own:    []string{"chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com", "statsig.com", "sentry.io"},
+		Models: []string{"chatgpt.com", "api.openai.com"}},
 	"gemini": {Name: "Gemini CLI", Exes: []string{"gemini"}, Packages: []string{"@google/gemini-cli"},
-		Own: []string{"accounts.google.com", "oauth2.googleapis.com", "www.googleapis.com", "play.googleapis.com"}},
+		Own:       []string{"accounts.google.com", "oauth2.googleapis.com", "www.googleapis.com", "play.googleapis.com"},
+		Telemetry: []string{"play.googleapis.com"},
+		Models:    []string{"generativelanguage.googleapis.com", "cloudcode-pa.googleapis.com"}},
 	"antigravity": {Name: "Antigravity", Exes: []string{"antigravity", "agy"},
 		Own: []string{"accounts.google.com", "oauth2.googleapis.com", "antigravity.google"}},
 	"qwen": {Name: "Qwen Code", Exes: []string{"qwen"}, Packages: []string{"@qwen-code/qwen-code"},
@@ -47,7 +58,9 @@ var Agents = map[string]Agent{
 	"trae":     {Name: "Trae", Exes: []string{"trae", "trae cn"}, Own: []string{"trae.ai", "trae.com.cn", "marscode.com", "marscode.cn"}},
 	"aider":    {Name: "Aider", Exes: []string{"aider"}, Own: []string{"aider.chat"}},
 	"copilot": {Name: "GitHub Copilot CLI", Exes: []string{"copilot"}, Packages: []string{"@github/copilot"},
-		Own: []string{"githubcopilot.com", "copilot-proxy.githubusercontent.com"}},
+		Own: []string{"githubcopilot.com", "copilot-proxy.githubusercontent.com"},
+		Models: []string{"api.githubcopilot.com", "api.individual.githubcopilot.com", "api.business.githubcopilot.com",
+			"api.enterprise.githubcopilot.com"}},
 	"droid": {Name: "Factory Droid", Exes: []string{"droid"}, Own: []string{"factory.ai"}},
 	"amp":   {Name: "Amp", Exes: []string{"amp"}, Packages: []string{"@sourcegraph/amp"}, Own: []string{"ampcode.com", "sourcegraph.com"}},
 	"kimi":  {Name: "Kimi Code", Exes: []string{"kimi"}, Own: []string{"kimi.com", "moonshot.cn"}},
@@ -123,6 +136,7 @@ const (
 	PlaceRegistry = "registry" // 软件源
 	PlaceCode     = "code"     // 代码托管
 	PlaceOwn      = "own"      // the agent's own services
+	PlaceReport   = "report"   // the agent's usage and error reports
 	PlaceOther    = "other"    // 其他: worth a look
 )
 
@@ -167,7 +181,9 @@ func PlaceOf(kind, domain string) string {
 	switch {
 	case d == "":
 		return PlaceOther
-	case suffix(d, modelAPIs):
+	case suffix(d, Agents[kind].Telemetry):
+		return PlaceReport
+	case slices.Contains(Agents[kind].Models, d), suffix(d, modelAPIs):
 		return PlaceModel
 	case suffix(d, Agents[kind].Own):
 		return PlaceOwn
@@ -177,6 +193,20 @@ func PlaceOf(kind, domain string) string {
 		return PlaceRegistry
 	}
 	return PlaceOther
+}
+
+// Vendor tells a model API host apart: "official" is the agent vendor's
+// own, "third" anyone else's (a relay, another provider), "" when the
+// agent's own hosts are not known.
+func Vendor(kind, domain string) string {
+	ms := Agents[kind].Models
+	if len(ms) == 0 {
+		return ""
+	}
+	if slices.Contains(ms, strings.TrimSuffix(strings.ToLower(domain), ".")) {
+		return "official"
+	}
+	return "third"
 }
 
 // agentConfigs are where agents keep the model endpoint a user set (by

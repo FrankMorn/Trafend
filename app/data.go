@@ -281,7 +281,7 @@ func (st *state) loadUsage() {
 // logQuery turns the page's filters into an API query.
 func (st *state) logQuery() apitypes.LogQuery {
 	q := apitypes.LogQuery{AppID: st.lq.appID, Domain: st.lq.domain, Reason: st.lq.reason, Session: st.lq.session,
-		Search: strings.TrimSpace(st.lq.text), Oldest: st.lq.order == "old", Range: st.lq.rng}
+		AgentDir: st.lq.agentDir, Search: strings.TrimSpace(st.lq.text), Oldest: st.lq.order == "old", Range: st.lq.rng}
 	switch st.lq.kind {
 	case 1:
 		q.Filter = "blocked"

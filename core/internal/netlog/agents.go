@@ -17,11 +17,11 @@ func (l *Log) Sessions(from time.Time, model func(host string) bool) ([]apitypes
 	if err := l.sync(); err != nil {
 		return nil, err
 	}
-	rows, err := l.db.Query(`SELECT session, agent, MAX(agent_dir), MAX(agent_via), app_name,
+	rows, err := l.db.Query(`SELECT session, agent, MAX(agent_dir), MAX(agent_via), app_name, MAX(app_id),
 		CASE WHEN domain != '' THEN domain WHEN sni != '' THEN sni ELSE remote_ip END,
 		COUNT(*), SUM(verdict = 'block'), SUM(bytes_in), SUM(bytes_out), MIN(start), MAX(MAX(start, end))
 		FROM connections WHERE start >= ? AND session != '' AND kind = 'flow'
-		GROUP BY 1, 2, 5, 6`, from.UnixMilli())
+		GROUP BY 1, 2, 5, 7`, from.UnixMilli())
 	if err != nil {
 		return nil, err
 	}
@@ -29,10 +29,10 @@ func (l *Log) Sessions(from time.Time, model func(host string) bool) ([]apitypes
 	byID := map[string]*apitypes.AgentSession{}
 	places := map[string]map[string]*apitypes.AgentPlace{}
 	for rows.Next() {
-		var id, kind, dir, via, prog, dest string
+		var id, kind, dir, via, prog, appID, dest string
 		var n, blocked int
 		var in, out, first, last int64
-		if err := rows.Scan(&id, &kind, &dir, &via, &prog, &dest, &n, &blocked, &in, &out, &first, &last); err != nil {
+		if err := rows.Scan(&id, &kind, &dir, &via, &prog, &appID, &dest, &n, &blocked, &in, &out, &first, &last); err != nil {
 			return nil, err
 		}
 		s := byID[id]
@@ -60,7 +60,10 @@ func (l *Log) Sessions(from time.Time, model func(host string) bool) ([]apitypes
 		}
 		p := places[id][dest]
 		if p == nil {
-			p = &apitypes.AgentPlace{Dest: dest, Place: known.PlaceIn(kind, dest, model), First: time.UnixMilli(first)}
+			p = &apitypes.AgentPlace{Dest: dest, Place: known.PlaceIn(kind, dest, model), First: time.UnixMilli(first), AppID: appID}
+			if p.Place == known.PlaceModel {
+				p.Vendor = known.Vendor(kind, dest)
+			}
 			places[id][dest] = p
 		}
 		p.Conns += n
