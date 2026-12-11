@@ -81,6 +81,9 @@ type logQuery struct {
 func allLogs() logQuery { return logQuery{hour: -1, order: "new", rng: "today"} }
 
 type state struct {
+	// login caches whether the app starts at login (see openAtLogin)
+	login   bool
+	loginAt time.Time
 	r       remote
 	route   route
 	history []route

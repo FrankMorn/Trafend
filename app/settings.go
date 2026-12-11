@@ -5,6 +5,7 @@ import (
 	goruntime "runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -135,7 +136,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 						st.savePrefs()
 					}
 				})
-				login := st.win != nil && mygo.App.OpenAtLogin()
+				login := st.openAtLogin()
 				where := "登录后在菜单栏运行"
 				if goruntime.GOOS == "windows" {
 					where = "登录后在任务栏通知区域运行"
@@ -145,6 +146,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 						if err := mygo.App.SetOpenAtLogin(login); err != nil {
 							st.toast("没能设置开机启动", err.Error())
 						}
+						st.loginAt = time.Time{} // ask again
 					}
 				})
 			})
@@ -380,3 +382,16 @@ func (st *state) listsSummary() string {
 }
 
 var _ = lucide.Settings
+
+// openAtLogin is whether the app starts at login, asked at most every five
+// seconds: on macOS each question is a call to the system's login item
+// service (SMAppService), far too slow for every frame of a scroll.
+func (st *state) openAtLogin() bool {
+	if st.win == nil {
+		return false
+	}
+	if time.Since(st.loginAt) > 5*time.Second {
+		st.login, st.loginAt = mygo.App.OpenAtLogin(), time.Now()
+	}
+	return st.login
+}
