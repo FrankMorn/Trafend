@@ -130,7 +130,7 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 	}
 	total := s.Blocked + s.Allowed
 	shades := []ui.Color{tk.Text, tk.Text.Alpha(0.55), tk.Text.Alpha(0.32), tk.Text.Alpha(0.18)}
-	folded := st.prefs.LogStatsFolded
+	folded := !st.prefs.LogStatsOpen
 	layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Column().Padding(10, 16).Gap(8).Children(func() {
 		// 1. the split: how much was blocked, and why
 		ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
@@ -154,7 +154,7 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 				ui.Text(c, label).FontSize(12).TextColor(tk.TextTertiary)
 			})
 			if t.Clicked() {
-				st.prefs.LogStatsFolded = !folded
+				st.prefs.LogStatsOpen = folded
 				st.savePrefs()
 			}
 		})

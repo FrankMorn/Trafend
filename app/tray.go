@@ -50,6 +50,16 @@ func (st *state) trayChanged() {
 	if n := len(st.r.prompts); n > 0 {
 		items = append(items, &mygo.MenuItem{Label: fmt.Sprintf("%d 个应用等你决定", n), Disabled: true})
 		items = append(items, st.trayPrompts()...)
+		if n >= 2 {
+			for _, g := range st.signedGroups() {
+				items = append(items, &mygo.MenuItem{Label: g.allowLabel(), Click: func(*mygo.MenuItem, *mygo.Window) {
+					st.postUI(func() { st.answerAll(g.prompts, apitypes.DecideAllow) })
+				}})
+			}
+			items = append(items, &mygo.MenuItem{Label: fmt.Sprintf("全部拒绝（%d 个）", n), Click: func(*mygo.MenuItem, *mygo.Window) {
+				st.postUI(func() { st.answerAll(st.r.prompts, apitypes.DecideDeny) })
+			}})
+		}
 		items = append(items, mygo.Separator())
 	}
 	if denied := st.trayDenied(); len(denied) > 0 {

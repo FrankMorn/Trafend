@@ -220,6 +220,21 @@ func (st *state) pendingSection(c *ui.Context, tk *theme.Tokens) {
 	ui.Column(c).Gap(8).Margin(0, 0, 28, 0).Children(func() {
 		feedback.Alert(c, fmt.Sprintf("%d 个应用等你决定能不能联网", len(st.r.prompts)), feedback.AlertProps{
 			Type: feedback.Warning, Description: "没回答之前，它们的连接会先被拦下。"})
+		if len(st.r.prompts) >= 2 {
+			ui.Row(c).Gap(8).Children(func() {
+				ui.Box(c).Grow(1)
+				for _, g := range st.signedGroups() {
+					if action.Button(c.Key("group:"+g.vendor), g.allowLabel(), action.ButtonProps{Size: theme.Small}).
+						Tooltip("这几个程序都有 " + g.vendor + " 经过验证的签名").Clicked() {
+						st.answerAll(g.prompts, apitypes.DecideAllow)
+					}
+				}
+				if action.Button(c.Key("deny-all"), fmt.Sprintf("全部拒绝（%d 个）", len(st.r.prompts)), action.ButtonProps{Size: theme.Small}).
+					Tooltip(denyAllNote).Clicked() {
+					st.answerAll(st.r.prompts, apitypes.DecideDeny)
+				}
+			})
+		}
 		ui.Column(c).Gap(2).Children(func() {
 			for _, p := range st.r.prompts {
 				desc := "想要联网"

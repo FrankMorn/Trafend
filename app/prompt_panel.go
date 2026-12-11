@@ -211,6 +211,20 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 				})
 			}
 			ui.Text(c, note).FontSize(12).TextColor(tk.TextTertiary)
+			if len(st.r.prompts) >= 2 {
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+					if g, ok := st.groupOf(p); ok {
+						if action.Button(c.Key("group"), g.allowLabel(), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
+							Tooltip("这几个程序都有 " + g.vendor + " 经过验证的签名").Clicked() {
+							st.answerAll(g.prompts, apitypes.DecideAllow)
+						}
+					}
+					if action.Button(c.Key("deny-all"), fmt.Sprintf("全部拒绝（%d 个）", len(st.r.prompts)), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
+						Tooltip(denyAllNote).Clicked() {
+						st.answerAll(st.r.prompts, apitypes.DecideDeny)
+					}
+				})
+			}
 		})
 		ui.Box(c).Grow(1)
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {

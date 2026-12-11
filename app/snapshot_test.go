@@ -159,7 +159,9 @@ func TestSnapshots(t *testing.T) {
 		shot(mode + "-home-rail")
 		st.navOpen = true
 		st.r.intercept, st.r.interceptWhy = "", ""
-		pt := ui.NewTester(st.panelView, panelW, panelH)
+		// the harness's questions have timed out by now: ask the first again
+		st.r.prompts[0].Expired, st.r.prompts[0].Created, st.r.prompts[0].Expires = false, time.Now(), time.Now().Add(15*time.Second)
+		pt := ui.NewTester(st.panelView, panelW, st.panelHeight(st.r.prompts[0]))
 		pt.SetDark(dark)
 		pt.Advance(400 * time.Millisecond)
 		pf, _ := os.Create(filepath.Join(dir, "app-"+mode+"-panel.png"))

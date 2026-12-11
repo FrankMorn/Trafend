@@ -43,9 +43,10 @@ type prefs struct {
 	AgentOK []string `json:"agentOK,omitempty"`
 	// NoWeekly: 关掉了每周小结；WeeklyAt: 上次发小结（或开始计时）的时间
 	NoWeekly bool `json:"noWeekly,omitempty"`
-	// LogStatsFolded: the log page's summary shows only its first line
-	LogStatsFolded bool      `json:"logStatsFolded,omitempty"`
-	WeeklyAt       time.Time `json:"weeklyAt,omitzero"`
+	// LogStatsOpen: the log page's summary shows everything; by default
+	// only its first line
+	LogStatsOpen bool      `json:"logStatsOpen,omitempty"`
+	WeeklyAt     time.Time `json:"weeklyAt,omitzero"`
 }
 
 // route 是当前看的页面；page 为 "app" 时 appID 是哪个应用。
