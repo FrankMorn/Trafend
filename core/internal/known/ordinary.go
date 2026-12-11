@@ -49,5 +49,25 @@ func Ordinary(name, path string) bool {
 	return false
 }
 
+// desktopExes are apps with a life of their own once started: browsers,
+// cloud drives, chat, media, editors.
+var desktopExes = map[string]bool{}
+
+func init() {
+	for n := range browserExes {
+		desktopExes[n] = true
+	}
+	for _, n := range strings.Fields(`onedrive dropbox googledrivefs icloud baidunetdisk nutstore aliyundrive
+		zoom ms-teams teams slack wemeetapp dingtalk lark feishu wechat weixin qq tim telegram discord whatsapp line
+		code obs64 obs steam spotify explorer`) {
+		desktopExes[n] = true
+	}
+}
+
+// Desktop reports an app with a life of its own once started (a browser,
+// a chat app, an editor): what it does is not the doing of whatever
+// started it.
+func Desktop(path string) bool { return desktopExes[exeBase(path)] }
+
 // Browser reports a web browser, by its executable.
 func Browser(path string) bool { return browserExes[exeBase(path)] }

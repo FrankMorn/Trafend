@@ -157,6 +157,9 @@ type AgentPlace struct {
 	// Vendor of a model API: official (the agent vendor's), third (a
 	// relay or another provider), or "" when not known
 	Vendor string `json:"vendor,omitempty"`
+	// Note: what stopping a report place costs, when it is more than the
+	// reports themselves
+	Note string `json:"note,omitempty"`
 	// AppID is the program that went there (the first one, when several)
 	AppID    string    `json:"appId,omitempty"`
 	Conns    int       `json:"conns"`

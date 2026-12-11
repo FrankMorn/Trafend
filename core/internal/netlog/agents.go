@@ -61,8 +61,11 @@ func (l *Log) Sessions(from time.Time, model func(host string) bool) ([]apitypes
 		p := places[id][dest]
 		if p == nil {
 			p = &apitypes.AgentPlace{Dest: dest, Place: known.PlaceIn(kind, dest, model), First: time.UnixMilli(first), AppID: appID}
-			if p.Place == known.PlaceModel {
+			switch p.Place {
+			case known.PlaceModel:
 				p.Vendor = known.Vendor(kind, dest)
+			case known.PlaceReport:
+				p.Note = known.ReportNote(dest)
 			}
 			places[id][dest] = p
 		}

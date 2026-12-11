@@ -61,7 +61,8 @@ func TestVendor(t *testing.T) {
 			t.Errorf("Vendor(%s, %s) = %q, want %q", c.kind, c.host, got, c.want)
 		}
 	}
-	if PlaceOf("codex", "chatgpt.com") != PlaceModel || PlaceOf("codex", "ab.chatgpt.com") != PlaceOwn {
-		t.Error("codex: chatgpt.com is its model API, ab.chatgpt.com its own service")
+	if PlaceOf("codex", "chatgpt.com") != PlaceModel || PlaceOf("codex", "ab.chatgpt.com") != PlaceReport ||
+		PlaceOf("codex", "auth.openai.com") != PlaceOwn || ReportNote("ab.chatgpt.com") == "" {
+		t.Error("codex: chatgpt.com is its model API, ab.chatgpt.com its reports (and feature gates)")
 	}
 }

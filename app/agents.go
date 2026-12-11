@@ -214,19 +214,33 @@ func buildAgentView(ss []apitypes.AgentSession) agentView {
 	return v
 }
 
-// agentAlerts are the places worth a word: a third-party model API and a
-// place outside the usual, until the user says they are fine.
-func (st *state) agentAlerts(v agentView) []agentDest {
-	var out []agentDest
+// agentAlert is one thing worth a word: a third-party model API, or the
+// places outside the usual one program went to (one card, however many).
+type agentAlertItem struct {
+	place string // model / other
+	dests []agentDest
+}
+
+// agentAlerts are the things worth a word until the user says they are fine.
+func (st *state) agentAlerts(v agentView) []agentAlertItem {
+	var out []agentAlertItem
 	for _, d := range v.models {
 		if d.Vendor == "third" && !slices.Contains(st.prefs.AgentOK, d.key("model")) {
-			out = append(out, d)
+			out = append(out, agentAlertItem{"model", []agentDest{d}})
 		}
 	}
+	byProg := map[string]int{}
 	for _, d := range v.others {
-		if !slices.Contains(st.prefs.AgentOK, d.key("other")) {
-			out = append(out, d)
+		if slices.Contains(st.prefs.AgentOK, d.key("other")) {
+			continue
 		}
+		k := d.kind + "|" + joinShort(d.Programs, 1)
+		if i, ok := byProg[k]; ok {
+			out[i].dests = append(out[i].dests, d)
+			continue
+		}
+		byProg[k] = len(out)
+		out = append(out, agentAlertItem{"other", []agentDest{d}})
 	}
 	return out
 }
@@ -242,7 +256,7 @@ func (st *state) agentsPage(c *ui.Context, tk *theme.Tokens) {
 	ss := st.r.agents
 	v := buildAgentView(ss)
 	alerts := st.agentAlerts(v)
-	page(c, 760, 40, func() {
+	page(c, 760, 32, func() {
 		ui.Text(c, "智能体都连了哪里").FontSize(22).LineHeight(1.4).LetterSpacing(-0.22).FontWeight(600)
 		when := "今天"
 		if st.agRange == 1 {
@@ -259,8 +273,8 @@ func (st *state) agentsPage(c *ui.Context, tk *theme.Tokens) {
 		ui.Column(c).Gap(32).Children(func() {
 			if len(alerts) > 0 {
 				ui.Column(c).Gap(10).Children(func() {
-					for _, d := range alerts {
-						st.agentAlert(c.Key(d.key(d.Place)), tk, d)
+					for _, a := range alerts {
+						st.agentAlertCard(c.Key(a.place+a.dests[0].key(a.place)), tk, a)
 					}
 				})
 			}
@@ -271,7 +285,7 @@ func (st *state) agentsPage(c *ui.Context, tk *theme.Tokens) {
 	})
 }
 
-func (st *state) agentsVerdict(v agentView, alerts []agentDest) string {
+func (st *state) agentsVerdict(v agentView, alerts []agentAlertItem) string {
 	if len(alerts) > 0 {
 		return fmt.Sprintf("有 %d 件事值得看一眼", len(alerts))
 	}
@@ -288,18 +302,32 @@ func (st *state) agentsVerdict(v agentView, alerts []agentDest) string {
 	return "都正常：代码只发给了官方模型接口，没去别的地方"
 }
 
-// agentAlert is one thing worth a word, with the two answers.
-func (st *state) agentAlert(c *ui.Context, tk *theme.Tokens, d agentDest) {
+// agentAlertCard is one thing worth a word, with the two answers.
+func (st *state) agentAlertCard(c *ui.Context, tk *theme.Tokens, a agentAlertItem) {
+	d := a.dests[0]
 	var title, desc, ok string
-	if d.Place == "model" {
+	if a.place == "model" {
 		title = fmt.Sprintf("%s 在用第三方模型接口：%s", d.name, d.Dest)
 		desc = "你的代码和对话正发给它，不是官方接口。是你或 cc-switch 设的中转就不用管；不认识的话，查一下智能体的配置。"
 		ok = "认识，是我设的"
 	} else {
 		prog := joinShort(d.Programs, 1)
-		title = fmt.Sprintf("%s 连了 %s", prog, d.Dest)
-		if d.BytesOut >= 64<<10 {
-			title = fmt.Sprintf("%s 往 %s 上传了 %s", prog, d.Dest, humanBytes(d.BytesOut))
+		var up int64
+		var hosts []string
+		for _, x := range a.dests {
+			up += x.BytesOut
+			hosts = append(hosts, x.Dest)
+		}
+		if len(a.dests) == 1 {
+			title = fmt.Sprintf("%s 连了 %s", prog, d.Dest)
+			if up >= 64<<10 {
+				title = fmt.Sprintf("%s 往 %s 上传了 %s", prog, d.Dest, humanBytes(up))
+			}
+		} else {
+			title = fmt.Sprintf("%s 连了 %d 个不常见的地方", prog, len(a.dests))
+			if up >= 64<<10 {
+				title += "，上传了 " + humanBytes(up)
+			}
 		}
 		where := ""
 		if len(d.projects) > 0 {
@@ -307,12 +335,11 @@ func (st *state) agentAlert(c *ui.Context, tk *theme.Tokens, d agentDest) {
 		} else if len(d.callers) > 0 {
 			where = "被 " + d.callers[0] + " 调用时"
 		}
-		// 在 shop 里 14:31 启动的 / 在 shop 里刚刚启动的
-		when := clock(d.First)
-		if strings.Contains(when, ":") {
-			when = " " + when + " "
+		desc = strings.TrimSpace(d.name+" "+where) + agentWhen(d.First) + "启动的。"
+		if len(a.dests) > 1 {
+			desc += "去了 " + joinShort(hosts, 3) + "。"
 		}
-		desc = strings.TrimSpace(d.name+" "+where) + when + "启动的。不是模型接口、依赖源或代码托管，确认一下是不是你让它连的。"
+		desc += "不是模型接口、依赖源或代码托管，确认一下是不是你让它连的。"
 		ok = "这是正常的"
 	}
 	layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Padding(14, 16).Gap(12).AlignItems(ui.Start).Children(func() {
@@ -322,14 +349,41 @@ func (st *state) agentAlert(c *ui.Context, tk *theme.Tokens, d agentDest) {
 			ui.Text(c, desc).FontSize(13).LineHeight(1.6).TextColor(tk.TextSecondary)
 			ui.Row(c).Gap(8).Margin(6, 0, 0, 0).Children(func() {
 				if action.Button(c, ok, action.ButtonProps{Variant: action.Filled, Size: theme.Small}).Clicked() {
-					st.agentOK(d.key(d.Place))
+					for _, x := range a.dests {
+						st.agentOK(x.key(a.place))
+					}
 				}
 				if action.Button(c, "查看连接", action.ButtonProps{Size: theme.Small}).Clicked() {
-					st.agentLog(d)
+					if len(a.dests) == 1 {
+						st.agentLog(d)
+					} else {
+						q := allLogs()
+						q.appID = d.AppID
+						if st.agRange == 1 {
+							q.rng = "7d"
+						}
+						st.openLog(q)
+					}
 				}
 			})
 		})
 	})
+}
+
+// agentWhen puts a time in a sentence: " 14:31 " or " 35 分钟前" or "刚刚",
+// spaced against the words around it.
+func agentWhen(t time.Time) string {
+	w := clock(t)
+	if w == "" {
+		return ""
+	}
+	if w[0] >= '0' && w[0] <= '9' {
+		w = " " + w
+	}
+	if last := w[len(w)-1]; last >= '0' && last <= '9' {
+		w += " "
+	}
+	return w
 }
 
 // agentLog opens the log on where one agent went.
@@ -386,6 +440,9 @@ func (st *state) agentReports(c *ui.Context, tk *theme.Tokens, v agentView) {
 		for _, d := range v.reports {
 			stopped := st.siteBlocked(d.AppID, d.Dest)
 			desc := num(d.Conns) + " 次"
+			if d.Note != "" {
+				desc = d.Note + " · " + desc
+			}
 			if stopped {
 				desc = "已拦截"
 				if d.Blocked > 0 {

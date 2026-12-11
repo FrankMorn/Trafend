@@ -368,6 +368,10 @@ func (c *procCache) agentOf(pid uint32, start int64, path string, depth int) *pl
 				}
 			}
 		}
+	} else if known.Desktop(path) {
+		// a browser, a cloud drive, a chat app the agent opened is the
+		// user's own program from then on: its traffic is not the agent's
+		ref = nil
 	} else if ppid := parentPID(pid); ppid != 0 && ppid != pid {
 		// a parent started after the child is a reused PID
 		if pstart := startTime(ppid); pstart != 0 && (start == 0 || pstart <= start) {

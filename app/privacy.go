@@ -77,7 +77,7 @@ func (st *state) privacyAlerts() int {
 
 func (st *state) privacyPage(c *ui.Context, tk *theme.Tokens) {
 	r := st.r.privacy
-	page(c, 720, 32, func() {
+	page(c, 760, 32, func() {
 		st.privacyVerdict(c, tk, r)
 		for _, g := range privacyGroups {
 			var fs []apitypes.PrivacyFinding

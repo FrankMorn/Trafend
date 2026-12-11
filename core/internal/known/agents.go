@@ -39,8 +39,9 @@ var Agents = map[string]Agent{
 		Telemetry: []string{"datadoghq.com", "statsig.anthropic.com", "sentry.io"},
 		Models:    []string{"api.anthropic.com"}},
 	"codex": {Name: "Codex", Exes: []string{"codex"}, Packages: []string{"@openai/codex"},
-		Own:    []string{"chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com", "statsig.com", "sentry.io"},
-		Models: []string{"chatgpt.com", "api.openai.com"}},
+		Own:       []string{"chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com", "statsig.com", "sentry.io"},
+		Telemetry: []string{"ab.chatgpt.com"},
+		Models:    []string{"chatgpt.com", "api.openai.com"}},
 	"gemini": {Name: "Gemini CLI", Exes: []string{"gemini"}, Packages: []string{"@google/gemini-cli"},
 		Own:       []string{"accounts.google.com", "oauth2.googleapis.com", "www.googleapis.com", "play.googleapis.com"},
 		Telemetry: []string{"play.googleapis.com"},
@@ -193,6 +194,19 @@ func PlaceOf(kind, domain string) string {
 		return PlaceRegistry
 	}
 	return PlaceOther
+}
+
+// reportNotes say what stopping a report host costs, when it is more than
+// the reports themselves.
+var reportNotes = map[string]string{
+	// codex-rs/statsig: /v1/initialize fetches feature gates (off when
+	// missing), /v1/rgstr logs events; codex-rs/otel: /otlp/v1/metrics
+	"ab.chatgpt.com": "使用统计和功能开关。拦掉后统计不再发，正在灰度的新功能也不会开",
+}
+
+// ReportNote is what stopping a report host costs, "" when nothing.
+func ReportNote(domain string) string {
+	return reportNotes[strings.TrimSuffix(strings.ToLower(domain), ".")]
 }
 
 // Vendor tells a model API host apart: "official" is the agent vendor's

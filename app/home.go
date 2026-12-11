@@ -89,7 +89,7 @@ func chartLegend(c *ui.Context, tk *theme.Tokens) {
 func (st *state) homePage(c *ui.Context, tk *theme.Tokens) {
 	s := st.r.status
 	sum := st.r.summary
-	page(c, 760, 40, func() {
+	page(c, 760, 32, func() {
 		// 大标题：保护状态 + 暂停 + 开关
 		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 			title := "保护已开启"
