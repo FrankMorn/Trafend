@@ -37,6 +37,8 @@
 #   --upload   with --release: put the disk image and the update files in a
 #              draft GitHub release v<version> of updates.github (gh must be
 #              signed in). Publishing the draft makes installed apps update.
+#              The install script and SHA256SUMS that mygo adds are removed
+#              again: the release keeps the disk image and the update.
 #
 # Settings: macos/Signing.local.xcconfig (TRAFEND_TEAM_ID, TRAFEND_BUNDLE_ID);
 # TRAFEND_BUNDLE_ID must equal "identifier" in app/mygo.json.
@@ -167,6 +169,20 @@ rm -rf "$out/dist"
 "$mygo" build -platform darwin/arm64 ${flags[@]+"${flags[@]}"} -sign "$identity" -o "$out/dist"
 cp "$stage/mygo.json" "$config"
 trap - EXIT
+# trim_release keeps only what people and the updater need in the release
+# of the version: mygo -upload also adds install scripts and SHA256SUMS,
+# which Trafend does not use (the installers are signed, the updates are
+# signed with the update key).
+trim_release() {
+	local version repo
+	version="$(plutil -extract version raw "$root/app/mygo.json" 2>/dev/null || sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$root/app/mygo.json" | head -1)"
+	repo="$(sed -n 's/.*"github": *"\([^"]*\)".*/\1/p' "$root/app/mygo.json" | head -1)"
+	for f in install.sh install.ps1 SHA256SUMS; do
+		gh release delete-asset "v$version" "$f" --repo "$repo" -y >/dev/null 2>&1 || true
+	done
+	echo "    release v$version: $(gh release view "v$version" --repo "$repo" --json assets -q '[.assets[].name]|join(", ")')"
+}
+if (( upload )); then trim_release; fi
 app="$(find "$out/dist" -maxdepth 2 -name "*.app" -type d | head -1)"
 codesign --verify --strict --deep "$app"
 echo "    ok: $app"

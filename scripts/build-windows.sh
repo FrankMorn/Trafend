@@ -18,7 +18,8 @@
 #   --upload  put the installer and the update files in the GitHub release
 #             v<version> of updates.github: a new draft, or the existing
 #             release of that version (the macOS build's), whose files stay.
-#             A published release serves the update at once.
+#             A published release serves the update at once. The install
+#             scripts and SHA256SUMS that mygo adds are removed again.
 #
 # Needs Go and NSIS's makensis (macOS: brew install makensis; on Windows
 # mygo downloads NSIS). The update signing key of `mygo keygen` is read
@@ -56,6 +57,20 @@ if [[ -z "${MYGO_UPDATER_PRIVATE_KEY:-}" ]]; then
 	fi
 fi
 
+# trim_release keeps only what people and the updater need in the release
+# of the version: mygo -upload also adds install scripts and SHA256SUMS,
+# which Trafend does not use (the installers are signed, the updates are
+# signed with the update key).
+trim_release() {
+	local version repo
+	version="$(plutil -extract version raw "$root/app/mygo.json" 2>/dev/null || sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$root/app/mygo.json" | head -1)"
+	repo="$(sed -n 's/.*"github": *"\([^"]*\)".*/\1/p' "$root/app/mygo.json" | head -1)"
+	for f in install.sh install.ps1 SHA256SUMS; do
+		gh release delete-asset "v$version" "$f" --repo "$repo" -y >/dev/null 2>&1 || true
+	done
+	echo "    release v$version: $(gh release view "v$version" --repo "$repo" --json assets -q '[.assets[].name]|join(", ")')"
+}
+
 flags=()
 (( upload )) && flags=(-upload)
 echo "==> mygo $mygo_version: windows/amd64"
@@ -64,3 +79,4 @@ rm -rf "$out"
 GOTOOLCHAIN=auto GOFLAGS=-mod=mod go run "github.com/egoist/mygo/cmd/mygo@$mygo_version" \
 	build -platform windows/amd64 ${flags[@]+"${flags[@]}"} -o "$out"
 echo "    ok: $(ls "$out"/windows-amd64/*setup*.exe)"
+if (( upload )); then trim_release; fi
