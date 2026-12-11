@@ -1,81 +1,130 @@
 package known
 
 import (
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 )
 
 // AI coding agents: which processes are one, and where an agent's
 // connections usually go. A session is one run of an agent with
 // everything it starts (claude → bash → npm → node).
 
-// Agent is an AI coding agent Trafend recognizes.
-type Agent struct {
-	Name string // display name
-	// Exes are executable names without .exe (lower case).
-	Exes []string
-	// Packages are npm packages the agent runs from under node or bun:
-	// matched against the command line.
-	Packages []string
-	// Own are the agent's own services (sign-in, updates, telemetry),
-	// matched as domain suffixes.
-	Own []string
-	// Telemetry are where the agent reports usage and errors (domain
-	// suffixes): the user may stop these without breaking the agent.
-	Telemetry []string
-	// Models are the vendor's own model API hosts (exact): any other
-	// model API is a third party, a relay.
-	Models []string
+// The catalog of agents lives in agents.json: which programs are agents
+// and where their connections go. It changes as agents do, so it is data:
+// the copy built in now, a newer one from the website later (Load).
+
+//go:embed agents.json
+var builtinCatalog []byte
+
+// Catalog is agents.json.
+type Catalog struct {
+	Version int              `json:"version"`
+	Updated string           `json:"updated"`
+	Agents  map[string]Agent `json:"agents"`
+	// ModelAPIs are model API hosts, official and relays, mainland China
+	// included. Matched as domain suffixes.
+	ModelAPIs []string `json:"modelAPIs"`
+	// CodeHosts are where code lives (and its APIs).
+	CodeHosts []string `json:"codeHosts"`
+	// Configs are where agents keep the model endpoint a user set (by hand
+	// or through cc-switch), under the home folder.
+	Configs []string `json:"configs"`
 }
 
-// Agents by kind.
-var Agents = map[string]Agent{
-	"claude": {Name: "Claude Code", Exes: []string{"claude"}, Packages: []string{"@anthropic-ai/claude-code"},
-		Own:       []string{"claude.ai", "claude.com", "anthropic.com", "statsig.anthropic.com", "statsig.com", "featuregates.org", "sentry.io"},
-		Telemetry: []string{"datadoghq.com", "statsig.anthropic.com", "sentry.io"},
-		Models:    []string{"api.anthropic.com"}},
-	"codex": {Name: "Codex", Exes: []string{"codex"}, Packages: []string{"@openai/codex"},
-		Own:       []string{"chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com", "statsig.com", "sentry.io"},
-		Telemetry: []string{"ab.chatgpt.com"},
-		Models:    []string{"chatgpt.com", "api.openai.com"}},
-	"gemini": {Name: "Gemini CLI", Exes: []string{"gemini"}, Packages: []string{"@google/gemini-cli"},
-		Own:       []string{"accounts.google.com", "oauth2.googleapis.com", "www.googleapis.com", "play.googleapis.com"},
-		Telemetry: []string{"play.googleapis.com"},
-		Models:    []string{"generativelanguage.googleapis.com", "cloudcode-pa.googleapis.com"}},
-	"antigravity": {Name: "Antigravity", Exes: []string{"antigravity", "agy"},
-		Own: []string{"accounts.google.com", "oauth2.googleapis.com", "antigravity.google"}},
-	"qwen": {Name: "Qwen Code", Exes: []string{"qwen"}, Packages: []string{"@qwen-code/qwen-code"},
-		Own: []string{"chat.qwen.ai", "qwen.ai", "aliyuncs.com"}},
-	"opencode": {Name: "OpenCode", Exes: []string{"opencode"}, Packages: []string{"opencode-ai", "@opencode/cli"},
-		Own: []string{"opencode.ai", "models.dev"}},
-	"crush":    {Name: "Crush", Exes: []string{"crush"}, Packages: []string{"@charmland/crush"}, Own: []string{"charm.sh", "charm.land"}},
-	"cursor":   {Name: "Cursor", Exes: []string{"cursor", "cursor-agent"}, Own: []string{"cursor.sh", "cursor.com", "cursorapi.com"}},
-	"windsurf": {Name: "Windsurf", Exes: []string{"windsurf"}, Own: []string{"codeium.com", "windsurf.com"}},
-	"kiro":     {Name: "Kiro", Exes: []string{"kiro"}, Own: []string{"kiro.dev"}},
-	"trae":     {Name: "Trae", Exes: []string{"trae", "trae cn"}, Own: []string{"trae.ai", "trae.com.cn", "marscode.com", "marscode.cn"}},
-	"aider":    {Name: "Aider", Exes: []string{"aider"}, Own: []string{"aider.chat"}},
-	"copilot": {Name: "GitHub Copilot CLI", Exes: []string{"copilot"}, Packages: []string{"@github/copilot"},
-		Own: []string{"githubcopilot.com", "copilot-proxy.githubusercontent.com"},
-		Models: []string{"api.githubcopilot.com", "api.individual.githubcopilot.com", "api.business.githubcopilot.com",
-			"api.enterprise.githubcopilot.com"}},
-	"droid": {Name: "Factory Droid", Exes: []string{"droid"}, Own: []string{"factory.ai"}},
-	"amp":   {Name: "Amp", Exes: []string{"amp"}, Packages: []string{"@sourcegraph/amp"}, Own: []string{"ampcode.com", "sourcegraph.com"}},
-	"kimi":  {Name: "Kimi Code", Exes: []string{"kimi"}, Own: []string{"kimi.com", "moonshot.cn"}},
-	"goose": {Name: "Goose", Exes: []string{"goose"}, Own: []string{"block.github.io"}},
-	"cline": {Name: "Cline", Exes: []string{"cline"}, Own: []string{"cline.bot"}},
-	"grok":  {Name: "Grok Build", Exes: []string{"grok"}, Own: []string{"x.ai", "grok.com"}},
-	"codebuddy": {Name: "CodeBuddy", Exes: []string{"codebuddy", "workbuddy"}, Packages: []string{"@tencent-ai/codebuddy-code"},
-		Own: []string{"codebuddy.ai", "codebuddy.tencent.com", "copilot.tencent.com"}},
-	"qoder":   {Name: "Qoder", Exes: []string{"qoder", "qodercli", "qoderclicn"}, Own: []string{"qoder.com", "qoder.com.cn"}},
-	"minimax": {Name: "MiniMax Code", Exes: []string{"mcode"}, Own: []string{"minimax.io", "minimaxi.com"}},
-	"dsh":     {Name: "DeepSeek dsh", Exes: []string{"dsh"}, Packages: []string{"@deepseek-ai/dsh"}, Own: []string{"deepseek.com"}},
-	"pi": {Name: "Pi", Exes: []string{"omp"},
-		Packages: []string{"@earendil-works/pi-coding-agent", "@mariozechner/pi-coding-agent", "@oh-my-pi/pi-coding-agent"}},
-	"vibe": {Name: "Mistral Vibe", Exes: []string{"vibe"}, Own: []string{"mistral.ai"}},
+// Agent is an AI coding agent Trafend recognizes.
+type Agent struct {
+	Name string `json:"name"` // display name
+	// Exes are executable names without .exe (lower case).
+	Exes []string `json:"exes,omitempty"`
+	// Packages are npm packages the agent runs from under node or bun:
+	// matched against the command line.
+	Packages []string `json:"packages,omitempty"`
+	// Own are the agent's own services (sign-in, updates), matched as
+	// domain suffixes.
+	Own []string `json:"own,omitempty"`
+	// Models are the vendor's own model API hosts (exact): any other model
+	// API is a third party, a relay.
+	Models []string `json:"models,omitempty"`
+	// Reports are where the agent reports usage and errors: the user may
+	// stop these without breaking the agent.
+	Reports []Report `json:"reports,omitempty"`
+}
+
+// Report is one place an agent reports to.
+type Report struct {
+	Host     string `json:"host"`               // matched as a domain suffix
+	What     string `json:"what,omitempty"`     // what goes there: 使用统计、错误日志、功能开关
+	Note     string `json:"note,omitempty"`     // what stopping it costs, beyond the reports
+	Evidence string `json:"evidence,omitempty"` // source or doc that shows it
+}
+
+var catalog atomic.Pointer[Catalog]
+
+func init() {
+	if err := Load(builtinCatalog); err != nil {
+		panic("known: agents.json: " + err.Error())
+	}
+}
+
+// Load checks a catalog and, when it is sound, puts it in use.
+func Load(data []byte) error {
+	var c Catalog
+	if err := json.Unmarshal(data, &c); err != nil {
+		return err
+	}
+	if len(c.Agents) == 0 || len(c.ModelAPIs) == 0 {
+		return errors.New("no agents or model APIs")
+	}
+	host := func(h string) bool {
+		return h != "" && h == strings.ToLower(h) && !strings.ContainsAny(h, ":/ *")
+	}
+	for k, a := range c.Agents {
+		if k == "" || a.Name == "" || len(a.Exes)+len(a.Packages) == 0 {
+			return fmt.Errorf("agent %q: no name, or nothing to know it by", k)
+		}
+		for _, hs := range [][]string{a.Own, a.Models} {
+			for _, h := range hs {
+				if !host(h) {
+					return fmt.Errorf("agent %q: bad host %q", k, h)
+				}
+			}
+		}
+		for _, r := range a.Reports {
+			if !host(r.Host) {
+				return fmt.Errorf("agent %q: bad report host %q", k, r.Host)
+			}
+		}
+	}
+	for _, h := range append(slices.Clone(c.ModelAPIs), c.CodeHosts...) {
+		if !host(h) {
+			return fmt.Errorf("bad host %q", h)
+		}
+	}
+	catalog.Store(&c)
+	return nil
+}
+
+// Current is the catalog in use.
+func Current() *Catalog { return catalog.Load() }
+
+// AgentInfo is what the catalog says of one agent (zero when unknown).
+func AgentInfo(kind string) Agent { return catalog.Load().Agents[kind] }
+
+// AgentName is an agent's display name, its kind when unknown.
+func AgentName(kind string) string {
+	if n := AgentInfo(kind).Name; n != "" {
+		return n
+	}
+	return kind
 }
 
 // runtimes run an agent shipped as a script: the command line tells which.
@@ -91,7 +140,7 @@ func AgentOf(path, cmdline string) (kind string, ok bool) {
 	base := exeName(path)
 	if runtimes[base] || pythonExe.MatchString(base) {
 		cl := strings.ToLower(strings.ReplaceAll(cmdline, "\\", "/"))
-		for k, a := range Agents {
+		for k, a := range catalog.Load().Agents {
 			for _, p := range a.Packages {
 				if strings.Contains(cl, "/"+p+"/") || strings.Contains(cl, "/"+p+"@") {
 					return k, true
@@ -103,7 +152,7 @@ func AgentOf(path, cmdline string) (kind string, ok bool) {
 		}
 		return "", false
 	}
-	for k, a := range Agents {
+	for k, a := range catalog.Load().Agents {
 		for _, e := range a.Exes {
 			if base == e {
 				return k, true
@@ -141,32 +190,6 @@ const (
 	PlaceOther    = "other"    // 其他: worth a look
 )
 
-// modelAPIs are model API hosts, official and relays, mainland China
-// included. Matched as domain suffixes.
-var modelAPIs = []string{
-	"api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com", "aiplatform.googleapis.com",
-	"openai.azure.com", "cognitiveservices.azure.com", "bedrock-runtime.amazonaws.com", "api.githubcopilot.com",
-	"openrouter.ai", "api.x.ai", "api.mistral.ai", "api.groq.com", "api.together.xyz", "api.fireworks.ai",
-	"api.deepseek.com", "open.bigmodel.cn", "api.z.ai", "api.moonshot.cn", "api.moonshot.ai", "api.kimi.com",
-	"dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com", "api.minimaxi.com", "api.minimax.io", "api.minimax.chat",
-	"ark.cn-beijing.volces.com", "api.siliconflow.cn", "api.siliconflow.com", "api.stepfun.com", "api.lingyiwanwu.com",
-	"qianfan.baidubce.com", "aip.baidubce.com", "api.hunyuan.cloud.tencent.com", "api.lkeap.cloud.tencent.com",
-	"api.longcat.chat", "api-inference.modelscope.cn", "api.baichuan-ai.com", "spark-api-open.xf-yun.com",
-	// from cc-switch's and magpie's provider presets
-	"cloudcode-pa.googleapis.com", "daily-cloudcode-pa.googleapis.com", "cli-chat-proxy.grok.com", "server.codeium.com",
-	"api.kimi.ai", "coding-intl.dashscope.aliyuncs.com", "maas.aliyuncs.com", "qwencloudapi.com", "qianwenaiapi.com",
-	"api.minimax.cn", "ark.ap-southeast.bytepluses.com", "tokenhub.tencentmaas.com", "tencentcloudmaas.com", "copilot.tencent.com",
-	"api.stepfun.ai", "xiaomimimo.com", "maas-api.cn-huabei-1.xf-yun.com", "api.modelarts-maas.com", "api.qnaigc.com",
-	"api.trae.cn", "openapi.qoder.com.cn", "ai-gateway.vercel.sh", "aihubmix.com", "router.huggingface.co",
-	"integrate.api.nvidia.com", "api.deepinfra.com", "api.novita.ai", "api.ppio.com", "api.cline.bot", "api.commandcode.ai", "ollama.com",
-}
-
-// codeHosts are where code lives (and its APIs).
-var codeHosts = []string{
-	"github.com", "api.github.com", "githubusercontent.com", "github.io", "ghcr.io",
-	"gitlab.com", "bitbucket.org", "gitee.com", "codeberg.org", "dev.azure.com", "visualstudio.com", "coding.net",
-}
-
 func suffix(d string, list []string) bool {
 	for _, r := range list {
 		if d == r || strings.HasSuffix(d, "."+r) {
@@ -182,13 +205,13 @@ func PlaceOf(kind, domain string) string {
 	switch {
 	case d == "":
 		return PlaceOther
-	case suffix(d, Agents[kind].Telemetry):
+	case suffix(d, reportHosts(kind)):
 		return PlaceReport
-	case slices.Contains(Agents[kind].Models, d), suffix(d, modelAPIs):
+	case slices.Contains(AgentInfo(kind).Models, d), suffix(d, catalog.Load().ModelAPIs):
 		return PlaceModel
-	case suffix(d, Agents[kind].Own):
+	case suffix(d, AgentInfo(kind).Own):
 		return PlaceOwn
-	case suffix(d, codeHosts):
+	case suffix(d, catalog.Load().CodeHosts):
 		return PlaceCode
 	case Registry(d):
 		return PlaceRegistry
@@ -196,24 +219,31 @@ func PlaceOf(kind, domain string) string {
 	return PlaceOther
 }
 
-// reportNotes say what stopping a report host costs, when it is more than
-// the reports themselves.
-var reportNotes = map[string]string{
-	// codex-rs/statsig: /v1/initialize fetches feature gates (off when
-	// missing), /v1/rgstr logs events; codex-rs/otel: /otlp/v1/metrics
-	"ab.chatgpt.com": "使用统计和功能开关。拦掉后统计不再发，正在灰度的新功能也不会开",
+// ReportNote is what stopping a report host costs, "" when nothing more
+// than the reports.
+func ReportNote(kind, domain string) string {
+	d := strings.TrimSuffix(strings.ToLower(domain), ".")
+	for _, r := range AgentInfo(kind).Reports {
+		if suffix(d, []string{r.Host}) {
+			return r.Note
+		}
+	}
+	return ""
 }
 
-// ReportNote is what stopping a report host costs, "" when nothing.
-func ReportNote(domain string) string {
-	return reportNotes[strings.TrimSuffix(strings.ToLower(domain), ".")]
+func reportHosts(kind string) []string {
+	var hs []string
+	for _, r := range AgentInfo(kind).Reports {
+		hs = append(hs, r.Host)
+	}
+	return hs
 }
 
 // Vendor tells a model API host apart: "official" is the agent vendor's
 // own, "third" anyone else's (a relay, another provider), "" when the
 // agent's own hosts are not known.
 func Vendor(kind, domain string) string {
-	ms := Agents[kind].Models
+	ms := AgentInfo(kind).Models
 	if len(ms) == 0 {
 		return ""
 	}
@@ -223,20 +253,13 @@ func Vendor(kind, domain string) string {
 	return "third"
 }
 
-// agentConfigs are where agents keep the model endpoint a user set (by
-// hand or through cc-switch): a relay there counts as a model API.
-var agentConfigs = []string{
-	".claude/settings.json", ".codex/config.toml", ".gemini/.env", ".gemini/settings.json",
-	".qwen/settings.json", ".config/opencode/opencode.json", ".factory/settings.json", ".kimi-code/config.toml",
-}
-
 var baseURL = regexp.MustCompile(`(?i)(?:base_?url|baseURL|api_?base|endpoint)["']?\s*[:=]\s*["']?(https?://[^"'\s,}/]+)`)
 
 // ConfiguredModelHosts reads the model endpoints set in the agents'
 // configs under a home folder.
 func ConfiguredModelHosts(home string) []string {
 	var hosts []string
-	for _, f := range agentConfigs {
+	for _, f := range catalog.Load().Configs {
 		b, err := os.ReadFile(filepath.Join(home, f))
 		if err != nil || len(b) > 1<<20 {
 			continue

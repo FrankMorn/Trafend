@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "updated": "2026-12-11",
+  "about": "Trafend 认得的编程智能体，以及它们的连接各去哪：模型接口、自己的服务、使用上报。上报地址都附证据（源码或官方文档）。之后由官网接口下发新版本，内置这份兜底。",
+  "agents": {
+    "aider": {
+      "name": "Aider",
+      "exes": ["aider"],
+      "own": ["aider.chat"]
+    },
+    "amp": {
+      "name": "Amp",
+      "exes": ["amp"],
+      "packages": ["@sourcegraph/amp"],
+      "own": ["ampcode.com", "sourcegraph.com"]
+    },
+    "antigravity": {
+      "name": "Antigravity",
+      "exes": ["antigravity", "agy"],
+      "own": ["accounts.google.com", "oauth2.googleapis.com", "antigravity.google"]
+    },
+    "claude": {
+      "name": "Claude Code",
+      "exes": ["claude"],
+      "packages": ["@anthropic-ai/claude-code"],
+      "own": [
+        "claude.ai", "claude.com", "anthropic.com", "statsig.anthropic.com", "statsig.com",
+        "featuregates.org", "sentry.io"
+      ],
+      "models": ["api.anthropic.com"],
+      "reports": [
+        {"host": "datadoghq.com"},
+        {"host": "statsig.anthropic.com"},
+        {"host": "sentry.io"}
+      ]
+    },
+    "cline": {
+      "name": "Cline",
+      "exes": ["cline"],
+      "own": ["cline.bot"]
+    },
+    "codebuddy": {
+      "name": "CodeBuddy",
+      "exes": ["codebuddy", "workbuddy"],
+      "packages": ["@tencent-ai/codebuddy-code"],
+      "own": ["codebuddy.ai", "codebuddy.tencent.com", "copilot.tencent.com"]
+    },
+    "codex": {
+      "name": "Codex",
+      "exes": ["codex"],
+      "packages": ["@openai/codex"],
+      "own": ["chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com", "statsig.com", "sentry.io"],
+      "models": ["chatgpt.com", "api.openai.com"],
+      "reports": [
+        {"host": "ab.chatgpt.com", "note": "使用统计和功能开关。拦掉后统计不再发，正在灰度的新功能也不会开"}
+      ]
+    },
+    "copilot": {
+      "name": "GitHub Copilot CLI",
+      "exes": ["copilot"],
+      "packages": ["@github/copilot"],
+      "own": ["githubcopilot.com", "copilot-proxy.githubusercontent.com"],
+      "models": [
+        "api.githubcopilot.com", "api.individual.githubcopilot.com", "api.business.githubcopilot.com",
+        "api.enterprise.githubcopilot.com"
+      ]
+    },
+    "crush": {
+      "name": "Crush",
+      "exes": ["crush"],
+      "packages": ["@charmland/crush"],
+      "own": ["charm.sh", "charm.land"]
+    },
+    "cursor": {
+      "name": "Cursor",
+      "exes": ["cursor", "cursor-agent"],
+      "own": ["cursor.sh", "cursor.com", "cursorapi.com"]
+    },
+    "droid": {
+      "name": "Factory Droid",
+      "exes": ["droid"],
+      "own": ["factory.ai"]
+    },
+    "dsh": {
+      "name": "DeepSeek dsh",
+      "exes": ["dsh"],
+      "packages": ["@deepseek-ai/dsh"],
+      "own": ["deepseek.com"]
+    },
+    "gemini": {
+      "name": "Gemini CLI",
+      "exes": ["gemini"],
+      "packages": ["@google/gemini-cli"],
+      "own": ["accounts.google.com", "oauth2.googleapis.com", "www.googleapis.com", "play.googleapis.com"],
+      "models": ["generativelanguage.googleapis.com", "cloudcode-pa.googleapis.com"],
+      "reports": [
+        {"host": "play.googleapis.com"}
+      ]
+    },
+    "goose": {
+      "name": "Goose",
+      "exes": ["goose"],
+      "own": ["block.github.io"]
+    },
+    "grok": {
+      "name": "Grok Build",
+      "exes": ["grok"],
+      "own": ["x.ai", "grok.com"]
+    },
+    "kimi": {
+      "name": "Kimi Code",
+      "exes": ["kimi"],
+      "own": ["kimi.com", "moonshot.cn"]
+    },
+    "kiro": {
+      "name": "Kiro",
+      "exes": ["kiro"],
+      "own": ["kiro.dev"]
+    },
+    "minimax": {
+      "name": "MiniMax Code",
+      "exes": ["mcode"],
+      "own": ["minimax.io", "minimaxi.com"]
+    },
+    "opencode": {
+      "name": "OpenCode",
+      "exes": ["opencode"],
+      "packages": ["opencode-ai", "@opencode/cli"],
+      "own": ["opencode.ai", "models.dev"]
+    },
+    "pi": {
+      "name": "Pi",
+      "exes": ["omp"],
+      "packages": ["@earendil-works/pi-coding-agent", "@mariozechner/pi-coding-agent", "@oh-my-pi/pi-coding-agent"]
+    },
+    "qoder": {
+      "name": "Qoder",
+      "exes": ["qoder", "qodercli", "qoderclicn"],
+      "own": ["qoder.com", "qoder.com.cn"]
+    },
+    "qwen": {
+      "name": "Qwen Code",
+      "exes": ["qwen"],
+      "packages": ["@qwen-code/qwen-code"],
+      "own": ["chat.qwen.ai", "qwen.ai", "aliyuncs.com"]
+    },
+    "trae": {
+      "name": "Trae",
+      "exes": ["trae", "trae cn"],
+      "own": ["trae.ai", "trae.com.cn", "marscode.com", "marscode.cn"]
+    },
+    "vibe": {
+      "name": "Mistral Vibe",
+      "exes": ["vibe"],
+      "own": ["mistral.ai"]
+    },
+    "windsurf": {
+      "name": "Windsurf",
+      "exes": ["windsurf"],
+      "own": ["codeium.com", "windsurf.com"]
+    }
+  },
+  "modelAPIs": [
+    "api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com", "aiplatform.googleapis.com",
+    "openai.azure.com", "cognitiveservices.azure.com", "bedrock-runtime.amazonaws.com",
+    "api.githubcopilot.com", "openrouter.ai", "api.x.ai", "api.mistral.ai", "api.groq.com",
+    "api.together.xyz", "api.fireworks.ai", "api.deepseek.com", "open.bigmodel.cn", "api.z.ai",
+    "api.moonshot.cn", "api.moonshot.ai", "api.kimi.com", "dashscope.aliyuncs.com",
+    "dashscope-intl.aliyuncs.com", "api.minimaxi.com", "api.minimax.io", "api.minimax.chat",
+    "ark.cn-beijing.volces.com", "api.siliconflow.cn", "api.siliconflow.com", "api.stepfun.com",
+    "api.lingyiwanwu.com", "qianfan.baidubce.com", "aip.baidubce.com", "api.hunyuan.cloud.tencent.com",
+    "api.lkeap.cloud.tencent.com", "api.longcat.chat", "api-inference.modelscope.cn", "api.baichuan-ai.com",
+    "spark-api-open.xf-yun.com", "cloudcode-pa.googleapis.com", "daily-cloudcode-pa.googleapis.com",
+    "cli-chat-proxy.grok.com", "server.codeium.com", "api.kimi.ai", "coding-intl.dashscope.aliyuncs.com",
+    "maas.aliyuncs.com", "qwencloudapi.com", "qianwenaiapi.com", "api.minimax.cn",
+    "ark.ap-southeast.bytepluses.com", "tokenhub.tencentmaas.com", "tencentcloudmaas.com",
+    "copilot.tencent.com", "api.stepfun.ai", "xiaomimimo.com", "maas-api.cn-huabei-1.xf-yun.com",
+    "api.modelarts-maas.com", "api.qnaigc.com", "api.trae.cn", "openapi.qoder.com.cn",
+    "ai-gateway.vercel.sh", "aihubmix.com", "router.huggingface.co", "integrate.api.nvidia.com",
+    "api.deepinfra.com", "api.novita.ai", "api.ppio.com", "api.cline.bot", "api.commandcode.ai",
+    "ollama.com"
+  ],
+  "codeHosts": [
+    "github.com", "api.github.com", "githubusercontent.com", "github.io", "ghcr.io", "gitlab.com",
+    "bitbucket.org", "gitee.com", "codeberg.org", "dev.azure.com", "visualstudio.com", "coding.net"
+  ],
+  "configs": [
+    ".claude/settings.json", ".codex/config.toml", ".gemini/.env", ".gemini/settings.json",
+    ".qwen/settings.json", ".config/opencode/opencode.json", ".factory/settings.json",
+    ".kimi-code/config.toml"
+  ]
+}

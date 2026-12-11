@@ -37,10 +37,7 @@ func (l *Log) Sessions(from time.Time, model func(host string) bool) ([]apitypes
 		}
 		s := byID[id]
 		if s == nil {
-			name := known.Agents[kind].Name
-			if name == "" {
-				name = kind
-			}
+			name := known.AgentName(kind)
 			s = &apitypes.AgentSession{ID: id, Agent: kind, Name: name, Dir: dir, Via: via, Started: time.UnixMilli(first)}
 			byID[id] = s
 			places[id] = map[string]*apitypes.AgentPlace{}
@@ -65,7 +62,7 @@ func (l *Log) Sessions(from time.Time, model func(host string) bool) ([]apitypes
 			case known.PlaceModel:
 				p.Vendor = known.Vendor(kind, dest)
 			case known.PlaceReport:
-				p.Note = known.ReportNote(dest)
+				p.Note = known.ReportNote(kind, dest)
 			}
 			places[id][dest] = p
 		}

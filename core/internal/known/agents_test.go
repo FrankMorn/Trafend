@@ -62,7 +62,30 @@ func TestVendor(t *testing.T) {
 		}
 	}
 	if PlaceOf("codex", "chatgpt.com") != PlaceModel || PlaceOf("codex", "ab.chatgpt.com") != PlaceReport ||
-		PlaceOf("codex", "auth.openai.com") != PlaceOwn || ReportNote("ab.chatgpt.com") == "" {
+		PlaceOf("codex", "auth.openai.com") != PlaceOwn || ReportNote("codex", "ab.chatgpt.com") == "" {
 		t.Error("codex: chatgpt.com is its model API, ab.chatgpt.com its reports (and feature gates)")
+	}
+}
+
+// TestLoad: a newer catalog replaces the one in use only when it is sound.
+func TestLoad(t *testing.T) {
+	defer Load(builtinCatalog)
+	for _, bad := range []string{
+		`{}`, `not json`,
+		`{"agents":{"x":{"name":"X"}},"modelAPIs":["a.com"]}`,
+		`{"agents":{"x":{"name":"X","exes":["x"],"reports":[{"host":"https://a.com"}]}},"modelAPIs":["a.com"]}`,
+	} {
+		if Load([]byte(bad)) == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+	if AgentName("claude") != "Claude Code" {
+		t.Fatal("a bad catalog replaced the good one")
+	}
+	if err := Load([]byte(`{"agents":{"x":{"name":"X","exes":["xagent"]}},"modelAPIs":["a.com"]}`)); err != nil {
+		t.Fatal(err)
+	}
+	if k, ok := AgentOf(`C:\Program Files\X\xagent.exe`, ""); !ok || k != "x" || AgentName("claude") != "claude" {
+		t.Errorf("new catalog not in use: %q %v", k, ok)
 	}
 }
