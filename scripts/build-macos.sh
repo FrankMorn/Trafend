@@ -3,9 +3,13 @@
 #
 #   1. Xcode builds TrafendExtension (Go core linked in) and the stub host
 #      app, signed automatically, which gets both provisioning profiles.
-#   2. mygo builds the real app (app/), with the same bundle ID.
-#   3. The extension and the host's profile go into Trafend.app, which is
-#      signed again with the host's entitlements.
+#   2. mygo builds the real app (app/), with the same bundle ID, the
+#      extension in Contents/Library/SystemExtensions and the host's profile
+#      and entitlements, and signs it all. MyGo 0.11.1 only embeds app
+#      extensions (.appex): third_party/mygo/macos-system-extensions.patch
+#      adds system extensions (upstream: egoist/mygo#3458), so this builds
+#      a patched mygo command. Because mygo build makes the whole bundle,
+#      its update archives (mygo.Updater) hold the extension too.
 #
 # Every build gets a new build number (CFBundleVersion of the extension), so
 # macOS replaces a running extension with it: Trafend asks for activation at
@@ -97,24 +101,44 @@ if (( release )) && [[ "$identity" != "Developer ID Application:"* ]]; then
 	echo "the export was not signed with Developer ID ($identity)" >&2
 	exit 1
 fi
-timestamp="--timestamp=none"
-(( release )) && timestamp="--timestamp"
+mygo_version=v0.11.1
+patch="$root/third_party/mygo/macos-system-extensions.patch"
+mygo="$out/mygo-cli/mygo"
+stamp="$mygo_version $(shasum -a 256 "$patch" | cut -d' ' -f1)"
+if [[ ! -x "$mygo" || "$(cat "$out/mygo-cli/stamp" 2>/dev/null)" != "$stamp" ]]; then
+	echo "==> mygo $mygo_version + $(basename "$patch")"
+	src="$(cd "$root/app" && go mod download -json "github.com/egoist/mygo@$mygo_version" | sed -n 's/^[[:space:]]*"Dir": "\(.*\)",$/\1/p')"
+	rm -rf "$out/mygo-cli"
+	mkdir -p "$out/mygo-cli"
+	cp -R "$src" "$out/mygo-cli/src"
+	chmod -R u+w "$out/mygo-cli/src"
+	patch -s -p1 -d "$out/mygo-cli/src" < "$patch"
+	(cd "$out/mygo-cli/src" && go build -o "$mygo" ./cmd/mygo)
+	echo "$stamp" > "$out/mygo-cli/stamp"
+fi
 
 echo "==> mygo: Trafend.app"
+# What Xcode made for this build goes to mygo through macos.extensions,
+# provisioningProfile and entitlements, added to app/mygo.json for the
+# build only (mygo dev would need a signing identity with a profile).
+stage="$out/stage"
+rm -rf "$stage"
+mkdir -p "$stage"
+ditto "$ext" "$stage/$(basename "$ext")"
+cp "$host/Contents/embedded.provisionprofile" "$stage/app.provisionprofile"
+codesign -d --entitlements - --xml "$host" > "$stage/app.entitlements" 2>/dev/null
+config="$root/app/mygo.json"
+cp "$config" "$stage/mygo.json"
+trap 'cp "$stage/mygo.json" "$config"' EXIT
+plutil -insert macos.provisioningProfile -string "$stage/app.provisionprofile" "$config"
+plutil -insert macos.entitlements -string "$stage/app.entitlements" "$config"
+plutil -insert macos.extensions -json "[{\"path\": \"$stage/$(basename "$ext")\"}]" "$config"
 cd "$root/app"
 rm -rf "$out/dist"
-go run github.com/egoist/mygo/cmd/mygo@v0.11.1 build -platform darwin/arm64 -skip-dmg -skip-notarize \
-	-sign "$identity" -o "$out/dist"
+"$mygo" build -platform darwin/arm64 -skip-dmg -skip-notarize -sign "$identity" -o "$out/dist"
+cp "$stage/mygo.json" "$config"
+trap - EXIT
 app="$(find "$out/dist" -maxdepth 2 -name "*.app" -type d | head -1)"
-
-echo "==> package: extension + profile into $(basename "$app")"
-mkdir -p "$app/Contents/Library/SystemExtensions"
-rm -rf "$app/Contents/Library/SystemExtensions/"*
-ditto "$ext" "$app/Contents/Library/SystemExtensions/$(basename "$ext")"
-cp "$host/Contents/embedded.provisionprofile" "$app/Contents/embedded.provisionprofile"
-codesign -d --entitlements - --xml "$host" > "$out/app.entitlements" 2>/dev/null
-codesign --force --options runtime $timestamp --entitlements "$out/app.entitlements" \
-	--sign "$identity" "$app"
 codesign --verify --strict --deep "$app"
 echo "    ok: $app"
 

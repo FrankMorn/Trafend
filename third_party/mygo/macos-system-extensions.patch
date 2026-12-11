@@ -1,0 +1,237 @@
+diff --git a/cmd/mygo/config.go b/cmd/mygo/config.go
+index c09c118..f5070de 100644
+--- a/cmd/mygo/config.go
++++ b/cmd/mygo/config.go
+@@ -248,17 +248,23 @@ type MacOS struct {
+ 	// ID signing identity.
+ 	Notarize *Notarize `json:"notarize"`
+ 	// Extensions are app extensions built apart, as a share extension built
+-	// with Xcode, which the app carries in Contents/PlugIns, each signed
+-	// with the app's identity before the app, keeping its entitlements.
++	// with Xcode, which the app carries in Contents/PlugIns, and system
++	// extensions, as a Network Extension content filter, which it carries
++	// in Contents/Library/SystemExtensions, the only place macOS activates
++	// them from. Each is signed with the app's identity before the app,
++	// keeping its entitlements and its embedded provisioning profile.
+ 	// mygo dev leaves them out.
+ 	Extensions []MacOSExtension `json:"extensions"`
+ }
+ 
+-// MacOSExtension is a prebuilt app extension of the macOS app.
++// MacOSExtension is a prebuilt app extension or system extension of the
++// macOS app.
+ type MacOSExtension struct {
+ 	// Path is the .appex, signed with its own entitlements, which hold the
+-	// App Sandbox: macOS loads an app extension only in it. Its identifier
+-	// starts with the app's and a dot, as com.example.app.share.
++	// App Sandbox: macOS loads an app extension only in it. Or it is the
++	// .systemextension, signed with its own entitlements and provisioning
++	// profile, which need not hold the App Sandbox. Its identifier starts
++	// with the app's and a dot, as com.example.app.share.
+ 	Path string `json:"path"`
+ }
+ 
+@@ -509,12 +515,13 @@ func (c *Config) validate() error {
+ 	}
+ 	extensions := map[string]bool{}
+ 	for i, e := range c.MacOS.Extensions {
+-		if !strings.HasSuffix(strings.TrimRight(e.Path, `/\`), ".appex") {
+-			return fmt.Errorf("macos.extensions[%d].path: %q is not an app extension, as build/ShareExtension.appex", i, e.Path)
++		dir := macOSExtensionDir(e.Path)
++		if dir == "" {
++			return fmt.Errorf("macos.extensions[%d].path: %q is not an app extension or a system extension, as build/ShareExtension.appex", i, e.Path)
+ 		}
+ 		name := filepath.Base(e.Path)
+ 		if extensions[name] {
+-			return fmt.Errorf("macos.extensions[%d].path: another extension is %s, which Contents/PlugIns holds one of", i, name)
++			return fmt.Errorf("macos.extensions[%d].path: another extension is %s, which Contents/%s holds one of", i, name, dir)
+ 		}
+ 		extensions[name] = true
+ 	}
+diff --git a/cmd/mygo/macos_extensions.go b/cmd/mygo/macos_extensions.go
+index 6005b81..310cecd 100644
+--- a/cmd/mygo/macos_extensions.go
++++ b/cmd/mygo/macos_extensions.go
+@@ -10,6 +10,7 @@ import (
+ 	"os/exec"
+ 	"path/filepath"
+ 	"slices"
++	"strings"
+ )
+ 
+ // App extensions of macOS (macos.extensions) are bundles the app builds
+@@ -18,17 +19,37 @@ import (
+ // which the app itself need not be in. writeBundle copies each into the
+ // app's Contents/PlugIns, and codesign signs it before the app, with the
+ // app's identity and the entitlements it was signed with (appCodesigning).
++//
++// System extensions, as a Network Extension content filter or a DriverKit
++// driver, go the same way into Contents/Library/SystemExtensions, the only
++// place OSSystemExtensionRequest activates them from. They carry their own
++// provisioning profile, which codesign leaves in place, and need not be in
++// the App Sandbox.
++
++// macOSExtensionDir returns the directory of Contents that holds the
++// extension at path, by its kind, or "" when it is neither an app
++// extension nor a system extension.
++func macOSExtensionDir(path string) string {
++	switch filepath.Ext(strings.TrimRight(path, `/\`)) {
++	case ".appex":
++		return "PlugIns"
++	case ".systemextension":
++		return "Library/SystemExtensions"
++	}
++	return ""
++}
+ 
+ // embedMacOSExtensions copies the extensions of c's macos.extensions into
+-// the PlugIns of contents, the bundle's Contents. The identifier in each
+-// one's Info.plist must start with the app's and a dot, as Apple asks of
+-// an app extension.
++// contents, the bundle's Contents: app extensions into PlugIns, system
++// extensions into Library/SystemExtensions. The identifier in each one's
++// Info.plist must start with the app's and a dot, as Apple asks of an app
++// extension.
+ func embedMacOSExtensions(c *Config, contents string) error {
+ 	for i, e := range c.MacOS.Extensions {
+ 		src := c.path(e.Path)
+ 		raw, err := os.ReadFile(filepath.Join(src, "Contents", "Info.plist"))
+ 		if err != nil {
+-			return fmt.Errorf("macos.extensions[%d]: %s is not a built app extension: %v", i, e.Path, err)
++			return fmt.Errorf("macos.extensions[%d]: %s is not a built extension: %v", i, e.Path, err)
+ 		}
+ 		info, err := readPlist(raw)
+ 		if err != nil {
+@@ -38,7 +59,8 @@ func embedMacOSExtensions(c *Config, contents string) error {
+ 		if _, err := extensionIdentifier(c.Identifier, c.Identifier, id); err != nil {
+ 			return fmt.Errorf("macos.extensions[%d]: %s: %v", i, e.Path, err)
+ 		}
+-		if err := copyResource(src, filepath.Join(contents, "PlugIns", filepath.Base(src))); err != nil {
++		dir := filepath.FromSlash(macOSExtensionDir(e.Path))
++		if err := copyResource(src, filepath.Join(contents, dir, filepath.Base(src))); err != nil {
+ 			return err
+ 		}
+ 	}
+@@ -67,19 +89,26 @@ func readPlist(raw []byte) (map[string]any, error) {
+ // bundle app, in order, the app with the property list entitlements, if
+ // any.
+ //
+-// An app without app extensions is signed at once with --deep, which signs
+-// the code in Contents/Frameworks with the same options. --deep would sign
+-// the extensions in Contents/PlugIns with the app's entitlements, or none,
+-// in place of their own, and macOS does not load an extension without the
+-// App Sandbox. So an app with extensions is signed from the inside out:
+-// each item of Contents/Frameworks and Contents/PlugIns, with what it holds
+-// (--deep), keeping the entitlements it was signed with, then the app
++// An app without extensions is signed at once with --deep, which signs the
++// code in Contents/Frameworks with the same options. --deep would sign the
++// extensions in Contents/PlugIns and Contents/Library/SystemExtensions with
++// the app's entitlements, or none, in place of their own, and macOS does
++// not load an app extension without the App Sandbox, nor a system extension
++// without the entitlements its profile grants. So an app with extensions is
++// signed from the inside out: each item of Contents/Frameworks,
++// Contents/PlugIns and Contents/Library/SystemExtensions, with what it
++// holds (--deep), keeping the entitlements it was signed with, then the app
+ // alone, whose signature seals them.
+ func appCodesigning(app, identity, entitlements string, production bool) ([][]string, error) {
+ 	plugins, err := bundleItems(app, "PlugIns")
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	system, err := bundleItems(app, filepath.Join("Library", "SystemExtensions"))
++	if err != nil {
++		return nil, err
++	}
++	plugins = append(plugins, system...)
+ 	if len(plugins) == 0 {
+ 		return [][]string{codesignArgs(app, identity, entitlements, production, true)}, nil
+ 	}
+diff --git a/cmd/mygo/macos_extensions_test.go b/cmd/mygo/macos_extensions_test.go
+index 14b4c1e..e6f2f88 100644
+--- a/cmd/mygo/macos_extensions_test.go
++++ b/cmd/mygo/macos_extensions_test.go
+@@ -13,6 +13,8 @@ import (
+ func TestMacOSExtensionsConfig(t *testing.T) {
+ 	for config, want := range map[string]string{
+ 		`{"macos": {"extensions": [{"path": "build/ShareExtension"}]}}`:                                           "not an app extension",
++		`{"macos": {"extensions": [{"path": "build/Driver.dext"}]}}`:                                              "not an app extension or a system extension",
++		`{"macos": {"extensions": [{"path": "a/F.systemextension"}, {"path": "b/F.systemextension"}]}}`:           "another extension is F.systemextension, which Contents/Library/SystemExtensions",
+ 		`{"macos": {"extensions": [{"path": ""}]}}`:                                                               "not an app extension",
+ 		`{"macos": {"extensions": [{"path": "a/Share.appex"}, {"path": "b/Share.appex"}]}}`:                       "another extension is Share.appex",
+ 		`{"macos": {"extensions": [{"path": "Share.appex"}, {"path": "Action.appex"}, {"path": "Share.appex"}]}}`: "extensions[2]",
+@@ -86,6 +88,44 @@ func TestMacOSExtensionsBundle(t *testing.T) {
+ 	}
+ }
+ 
++// A system extension goes to Contents/Library/SystemExtensions, with the
++// provisioning profile it was built with; the development app carries none.
++func TestMacOSSystemExtensionsBundle(t *testing.T) {
++	dir := t.TempDir()
++	const src = "build/com.example.app.filter.systemextension"
++	writeFiles(t, dir, map[string]string{
++		jsonConfig:                                  `{"name": "App", "identifier": "com.example.app", "macos": {"extensions": [{"path": "` + src + `"}]}}`,
++		src + "/Contents/Info.plist":                string(infoPlist(&Config{Name: "Filter", Identifier: "com.example.app.filter"}, "filter", "", "")),
++		src + "/Contents/MacOS/filter":              "extension",
++		src + "/Contents/embedded.provisionprofile": "profile",
++		"app": "executable",
++	})
++	c, err := loadConfig(dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	app, err := writeBundle(c, t.TempDir(), filepath.Join(dir, "app"), nil, nil, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	ext := filepath.Join(app, "Contents", "Library", "SystemExtensions", "com.example.app.filter.systemextension")
++	if data, err := os.ReadFile(filepath.Join(ext, "Contents", "embedded.provisionprofile")); err != nil || string(data) != "profile" {
++		t.Errorf("the extension's profile: %q, %v", data, err)
++	}
++	if _, err := os.Stat(filepath.Join(app, "Contents", "PlugIns")); !os.IsNotExist(err) {
++		t.Errorf("a system extension in PlugIns: %v", err)
++	}
++
++	writeBytes(t, filepath.Join(dir, "app"), []byte("executable"))
++	dev, err := writeBundle(devConfig(c), t.TempDir(), filepath.Join(dir, "app"), nil, nil, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, err := os.Stat(filepath.Join(dev, "Contents", "Library", "SystemExtensions")); !os.IsNotExist(err) {
++		t.Errorf("the development app carries the system extension: %v", err)
++	}
++}
++
+ func TestMacOSExtensionsRefused(t *testing.T) {
+ 	for _, id := range []string{"com.example.share", "com.example.appshare", "com.example.app", "com.example.app.", ""} {
+ 		c, bin := macOSExtensionProject(t, id)
+@@ -98,7 +138,7 @@ func TestMacOSExtensionsRefused(t *testing.T) {
+ 	if err := os.RemoveAll(c.path("build")); err != nil {
+ 		t.Fatal(err)
+ 	}
+-	if _, err := writeBundle(c, t.TempDir(), bin, nil, nil, nil); err == nil || !strings.Contains(err.Error(), "macos.extensions[0]: build/Share.appex is not a built app extension") {
++	if _, err := writeBundle(c, t.TempDir(), bin, nil, nil, nil); err == nil || !strings.Contains(err.Error(), "macos.extensions[0]: build/Share.appex is not a built extension") {
+ 		t.Errorf("no extension: %v", err)
+ 	}
+ 
+@@ -153,6 +193,21 @@ func TestAppCodesigning(t *testing.T) {
+ 	}; !slices.Equal(got, want) {
+ 		t.Errorf("with extensions:\n%s", strings.Join(got, "\n"))
+ 	}
++
++	// A system extension is signed like an app extension, after them.
++	writeFiles(t, app, map[string]string{"Contents/Library/SystemExtensions/com.example.app.filter.systemextension/Contents/MacOS/filter": "system extension"})
++	if got, want := calls(id, "e.plist"), []string{
++		"--force --sign " + id + " --options runtime --timestamp --preserve-metadata=entitlements --deep App.app/Contents/Frameworks/Core.framework",
++		"--force --sign " + id + " --options runtime --timestamp --preserve-metadata=entitlements --deep App.app/Contents/Frameworks/libmodule.dylib",
++		"--force --sign " + id + " --options runtime --timestamp --preserve-metadata=entitlements --deep App.app/Contents/PlugIns/Share.appex",
++		"--force --sign " + id + " --options runtime --timestamp --preserve-metadata=entitlements --deep App.app/Contents/Library/SystemExtensions/com.example.app.filter.systemextension",
++		"--force --sign " + id + " --options runtime --timestamp --entitlements e.plist App.app",
++	}; !slices.Equal(got, want) {
++		t.Errorf("with a system extension:\n%s", strings.Join(got, "\n"))
++	}
++	if err := os.RemoveAll(filepath.Join(app, "Contents", "Library")); err != nil {
++		t.Fatal(err)
++	}
+ 	if got, want := calls("-", ""), []string{
+ 		"--force --sign - --preserve-metadata=entitlements --deep App.app/Contents/Frameworks/Core.framework",
+ 		"--force --sign - --preserve-metadata=entitlements --deep App.app/Contents/Frameworks/libmodule.dylib",

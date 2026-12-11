@@ -7,7 +7,7 @@ Handoff for the next Mac session (what changed since, what to verify): [HANDOFF.
 | Path | What it is |
 |---|---|
 | `TrafendExtension/` | The system extension `<bundle>.extension.systemextension`: an `NEFilterDataProvider` and an `NEDNSProxyProvider` in one process, with the Go core (`core/bridge`, built as `build/libtrafend.a`) linked in. The Swift layer is kept thin |
-| `TrafendHost/` | A stub app with Trafend.app's bundle ID. Xcode builds and signs it only to get the provisioning profiles; `scripts/build-macos.sh` takes its extension and profile |
+| `TrafendHost/` | A stub app with Trafend.app's bundle ID. Xcode builds and signs it only to get the provisioning profiles; `scripts/build-macos.sh` hands its extension, profile and entitlements to `mygo build`, which puts the extension in `Contents/Library/SystemExtensions` and signs everything |
 | `project.yml` | xcodegen spec (`Trafend.xcodeproj` is generated, not committed). macOS 15+ |
 | `Signing.xcconfig` | `TRAFEND_TEAM_ID`, `TRAFEND_BUNDLE_ID`; put your values in `Signing.local.xcconfig` (not committed) |
 | `../app/modules/sysext/` | MyGo native module (Swift): activates/deactivates the extension and saves the filter and DNS proxy configurations from inside Trafend.app |
@@ -24,6 +24,8 @@ Needs Xcode, xcodegen, Go, and an Xcode account for the team. Xcode's automatic 
 `NEMachServiceName` must start with an App Group of the extension, so both targets keep `<TeamID>.<bundle ID>` as an App Group, though nothing is stored there.
 
 `TRAFEND_BUNDLE_ID` must equal `identifier` in `app/mygo.json`.
+
+MyGo 0.11.1 only embeds app extensions (`.appex`). `third_party/mygo/macos-system-extensions.patch` adds system extensions (proposed upstream as egoist/mygo#3458); the build script builds a patched `mygo` command from it into `build/out.noindex/mygo-cli`. Since `mygo build` makes the whole signed bundle, its update archives (`mygo.Updater`) hold the extension too.
 
 ## Run
 
