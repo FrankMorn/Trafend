@@ -273,8 +273,19 @@ func (st *state) welcomePage(c *ui.Context, tk *theme.Tokens) {
 						FontSize(12).LineHeight(1.5).TextColor(tk.TextTertiary).Margin(0, 0, 0, 24)
 				}
 			})
+		})
+	})
+}
+
+// welcomeFooter keeps 开启保护 in sight below the welcome page, however
+// small the window.
+func (st *state) welcomeFooter(c *ui.Context, tk *theme.Tokens) {
+	ui.Box(c).Height(1).Shrink(0).Background(tk.BorderSecondary)
+	ui.Column(c).AlignItems(ui.Center).Padding(12, 24, 16, 24).Shrink(0).Children(func() {
+		ui.Column(c).Width(560).MaxWidthPercent(100).Gap(10).Children(func() {
 			if st.r.embedded && st.r.sysextID != "" {
-				ui.Text(c, "下一步，系统会请你批准 Trafend 的网络扩展：在「系统设置 → 通用 → 登录项与扩展 → 网络扩展」里打开 Trafend，再在弹窗里点「允许」。").FontSize(13).TextColor(tk.TextTertiary)
+				ui.Text(c, "下一步，系统会请你批准 Trafend 的网络扩展：在「系统设置 → 通用 → 登录项与扩展 → 网络扩展」里打开 Trafend，再在弹窗里点「允许」。").
+					FontSize(12).LineHeight(1.5).TextColor(tk.TextTertiary)
 			}
 			ui.Row(c).Children(func() {
 				label := "开启保护"

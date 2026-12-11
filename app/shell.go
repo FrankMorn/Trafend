@@ -184,6 +184,7 @@ func (st *state) content(c *ui.Context, tk *theme.Tokens) {
 		Children(func() {
 			if !st.prefs.Onboarded {
 				ui.Scroll(c).Grow(1).Basis(0).Children(func() { st.welcomePage(c, tk) })
+				st.welcomeFooter(c, tk)
 				return
 			}
 			ui.Row(c).Height(46).Shrink(0).Padding(8, 12).Gap(4).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
