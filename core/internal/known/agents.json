@@ -25,7 +25,20 @@
     "antigravity": {
       "name": "Antigravity",
       "exes": ["antigravity", "agy"],
-      "own": ["accounts.google.com", "oauth2.googleapis.com", "antigravity.google"]
+      "own": ["accounts.google.com", "oauth2.googleapis.com", "antigravity.google"],
+      "reports": [
+        {
+          "host": "play.googleapis.com",
+          "what": "使用统计和错误（Google Clearcut）",
+          "off": "设置 > Account 里关掉 Enable Telemetry（是否管用未核实）",
+          "evidence": "Antigravity 2.10.0 安装包内置地址（out/main.js）"
+        },
+        {
+          "host": "firebaselogging-pa.googleapis.com",
+          "what": "日志上报（Firebase）",
+          "evidence": "Antigravity 2.10.0 安装包内置地址（extensions/agy/vscode/extension.js）"
+        }
+      ]
     },
     "claude": {
       "name": "Claude Code",
@@ -114,7 +127,20 @@
     "cursor": {
       "name": "Cursor",
       "exes": ["cursor", "cursor-agent"],
-      "own": ["cursor.sh", "cursor.com", "cursorapi.com"]
+      "own": ["cursor.sh", "cursor.com", "cursorapi.com"],
+      "reports": [
+        {
+          "host": "metrics.cursor.sh",
+          "what": "错误和崩溃报告（Sentry）",
+          "evidence": "https://forum.cursor.com/t/cursor-connects-to-multiple-undocumented-domains/162860"
+        },
+        {
+          "host": "mobile.events.data.microsoft.com",
+          "what": "编辑器使用统计（VS Code 自带）",
+          "off": "隐私模式也关不掉",
+          "evidence": "https://chasersystems.com/blog/what-data-do-coding-agents-send-and-where-to"
+        }
+      ]
     },
     "droid": {
       "name": "Factory Droid",
@@ -168,7 +194,24 @@
     "kiro": {
       "name": "Kiro",
       "exes": ["kiro"],
-      "own": ["kiro.dev"]
+      "own": ["kiro.dev"],
+      "reports": [
+        {
+          "host": "telemetry.us-east-1.kiro.dev",
+          "what": "使用统计",
+          "evidence": "https://kiro.dev/docs/privacy-and-security/firewalls/"
+        },
+        {
+          "host": "telemetry.eu-central-1.kiro.dev",
+          "what": "使用统计",
+          "evidence": "https://kiro.dev/docs/privacy-and-security/firewalls/"
+        },
+        {
+          "host": "telemetry.desktop.kiro.dev",
+          "what": "使用统计（1.4.61 及更早版本）",
+          "evidence": "https://kiro.dev/docs/privacy-and-security/firewalls/"
+        }
+      ]
     },
     "minimax": {
       "name": "MiniMax Code",
@@ -189,7 +232,14 @@
     "qoder": {
       "name": "Qoder",
       "exes": ["qoder", "qodercli", "qoderclicn"],
-      "own": ["qoder.com", "qoder.com.cn"]
+      "own": ["qoder.com", "qoder.com.cn"],
+      "reports": [
+        {
+          "host": "1phbjr.tdum.alibaba.com",
+          "what": "使用统计（国内版）",
+          "evidence": "https://www.alibabacloud.com/help/pt-br/lingma/qoder-cn/user-guide/firewall-configuration"
+        }
+      ]
     },
     "qwen": {
       "name": "Qwen Code",
@@ -208,7 +258,33 @@
     "trae": {
       "name": "Trae",
       "exes": ["trae", "trae cn"],
-      "own": ["trae.ai", "trae.com.cn", "marscode.com", "marscode.cn"]
+      "own": ["trae.ai", "trae.com.cn", "marscode.com", "marscode.cn"],
+      "reports": [
+        {
+          "host": "mon-va.byteoversea.com",
+          "what": "使用统计（系统、硬件、用户 ID）",
+          "off": "关不掉：应用内的遥测开关管不到它",
+          "evidence": "https://www.theregister.com/2025/07/28/bytedance_trae_telemetry/"
+        },
+        {
+          "host": "maliva-mcs.byteoversea.com",
+          "what": "操作事件和心跳",
+          "off": "关不掉：应用内的遥测开关管不到它",
+          "evidence": "https://blog.unit221b.com/dont-read-this-blog/unveiling-trae-bytedances-ai-ide-and-its-extensive-data-collection-system"
+        },
+        {
+          "host": "bytegate-sg.byteintlapi.com",
+          "what": "功能开关",
+          "note": "拦掉后功能开关回到默认值，个别功能可能不开",
+          "evidence": "https://blog.unit221b.com/dont-read-this-blog/unveiling-trae-bytedances-ai-ide-and-its-extensive-data-collection-system"
+        },
+        {
+          "host": "mobile.events.data.microsoft.com",
+          "what": "编辑器使用统计（VS Code 自带）",
+          "off": "设置里 telemetry.telemetryLevel 设为 off",
+          "evidence": "https://blog.unit221b.com/dont-read-this-blog/unveiling-trae-bytedances-ai-ide-and-its-extensive-data-collection-system"
+        }
+      ]
     },
     "vibe": {
       "name": "Mistral Vibe",
@@ -218,7 +294,27 @@
     "windsurf": {
       "name": "Windsurf",
       "exes": ["windsurf"],
-      "own": ["codeium.com", "windsurf.com"]
+      "own": ["codeium.com", "windsurf.com"],
+      "reports": [
+        {
+          "host": "windsurf-telemetry.codeium.com",
+          "what": "编辑器使用统计",
+          "off": "设置里 telemetry.telemetryLevel 设为 off",
+          "evidence": "Windsurf 3.17.16 安装包内置地址（sharedProcessMain.js）"
+        },
+        {
+          "host": "o4507463137361920.ingest.us.sentry.io",
+          "what": "错误报告（Sentry，抽样 1%）",
+          "off": "设置里 telemetry.telemetryLevel 设为 off",
+          "evidence": "Windsurf 3.17.16 安装包内置地址（extensions/windsurf/dist/extension.js）"
+        },
+        {
+          "host": "unleash.codeium.com",
+          "what": "功能开关（Unleash）",
+          "note": "拦掉后功能开关回到默认值，个别功能可能不开",
+          "evidence": "Windsurf 3.17.16 安装包内置地址（extensions/windsurf/dist/extension.js）"
+        }
+      ]
     }
   },
   "modelAPIs": [
