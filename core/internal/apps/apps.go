@@ -204,10 +204,15 @@ func (s *Store) Resolve(p *platform.Process) (app apitypes.App, created bool) {
 		s.procs[procKey{p.PID, p.StartTime}] = procEntry{id, s.now()}
 	}
 	if a, ok := s.apps[id]; ok {
+		s.follow(a, p)
 		return *a, false
 	}
 	a := &apitypes.App{ID: id, State: apitypes.Undecided, FirstSeen: s.now()}
 	describe(a, p)
+	// a helper with a signing ID of its own starts from its app's decision
+	if o := s.sibling(a); o != nil && a.State == apitypes.Undecided {
+		a.State = o.State
+	}
 	// a project starts with what the user decided for its toolchain
 	tool, _, project := strings.Cut(strings.TrimPrefix(id, DevPrefix), ":")
 	project = project && strings.HasPrefix(id, DevPrefix)
@@ -248,6 +253,27 @@ func (s *Store) Resolve(p *platform.Process) (app apitypes.App, created bool) {
 		s.bus.Publish(apitypes.TApps, "added", *a)
 	}
 	return *a, true
+}
+
+// follow moves an app's path to where its program now runs, when the
+// one on record is gone or temporary (an update moved it, the browser
+// ran from its update copy) and the new one is not. s.mu held.
+func (s *Store) follow(a *apitypes.App, p *platform.Process) {
+	if p == nil {
+		return
+	}
+	if p.Responsible != nil {
+		p = p.Responsible
+	}
+	if p.Path == "" || p.Path == a.Path || a.Path == "" || temporary(p.Path) || !strings.ContainsAny(p.Path, `/\`) {
+		return
+	}
+	if !temporary(a.Path) && exists(a.Path) {
+		return
+	}
+	a.Path = p.Path
+	a.Revision++
+	s.save(a)
 }
 
 func exeName(p string) string {

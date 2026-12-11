@@ -351,6 +351,16 @@ func (e *Engine) startNetlog(context.Context) error {
 		})
 	}
 	e.tasks.Go("netlog", e.netlog.Run)
+	e.tasks.Go("apps.tidy", func(ctx context.Context) error {
+		for wait := time.Minute; ; wait = 24 * time.Hour {
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-time.After(wait):
+			}
+			e.tidyApps()
+		}
+	})
 	e.tasks.Every("live", time.Second, func(context.Context) {
 		if e.bus.HasSubscribers(apitypes.TStatsLive) {
 			e.bus.Publish(apitypes.TStatsLive, "tick", e.netlog.Live())
@@ -1219,5 +1229,18 @@ func init() {
 			}
 		}
 		return nil
+	}
+}
+
+// tidyApps removes app profiles that no longer stand for anything
+// (apps.Store.Tidy).
+func (e *Engine) tidyApps() {
+	seen, err := e.netlog.LastSeen()
+	if err != nil {
+		e.log.Warn("apps: tidy", "err", err)
+		return
+	}
+	if gone := e.apps.Tidy(seen); len(gone) > 0 {
+		e.log.Info("apps: tidied", "removed", gone)
 	}
 }

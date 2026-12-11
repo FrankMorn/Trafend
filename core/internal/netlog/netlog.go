@@ -1063,3 +1063,22 @@ func (l *Log) stats(cond string, args []any) (*apitypes.LogStats, error) {
 	s.TopSites = top(func(g group) (string, string) { return g.site, "" }, blocked)
 	return s, nil
 }
+
+// LastSeen is when each app last connected, over the whole history.
+func (l *Log) LastSeen() (map[string]time.Time, error) {
+	rows, err := l.db.Query(`SELECT app_id, MAX(start) FROM connections GROUP BY app_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]time.Time{}
+	for rows.Next() {
+		var id string
+		var t int64
+		if err := rows.Scan(&id, &t); err != nil {
+			return nil, err
+		}
+		out[id] = time.UnixMilli(t)
+	}
+	return out, rows.Err()
+}
