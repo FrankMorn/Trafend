@@ -63,6 +63,21 @@ func TestSnapshots(t *testing.T) {
 			st.r.flow.Dests[i].CountryCode, st.r.flow.Dests[i].Country = code, code
 		}
 		shot(mode + "-home-dns")
+		// For the README: everything working, as on a real computer.
+		savedStatus := st.r.status
+		st.r.status.Level, st.r.status.Protecting, st.r.status.ListsReady = apitypes.Green, true, true
+		st.r.status.Text = "一切正常。新应用第一次联网时，会先问你。"
+		// no made-up countries in the README
+		savedDests := st.r.flow.Dests
+		st.r.flow.Dests = append([]apitypes.FlowNode(nil), savedDests...)
+		for i := range st.r.flow.Dests {
+			st.r.flow.Dests[i].CountryCode, st.r.flow.Dests[i].Country = "", ""
+		}
+		h.tt.SetSize(1120, 1000)
+		shot(mode + "-home-showcase")
+		st.r.flow.Dests = savedDests
+		h.tt.SetSize(1120, 760)
+		st.r.status = savedStatus
 		st.fl.hover = "a:" + firstFlowApp(st)
 		shot(mode + "-home-flow-hover")
 		st.fl.rng, st.fl.born = 1, nil

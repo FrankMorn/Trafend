@@ -1,6 +1,41 @@
 # Developing Trafend
 
-How to run, test and build is in the [README](../README.md). This page covers what it does not: the Windows service, the data folder and the catalog.
+How to run, test and build Trafend, then the Windows service, the data folder and the catalog. The macOS build with the system extension is in [macos/README.md](../macos/README.md).
+
+## Running it (development mode, any OS)
+
+```sh
+# Option 1: start the app directly. If no core is running, it starts a built-in core with simulated app traffic
+cd app && go run .
+
+# Option 2: run the core on its own, then the app connects to it
+cd core && go run ./cmd/trafend-core -simulate 300ms        # local DNS on 127.0.0.1:5353, API on a random port
+go run ./cmd/trafendctl status.get                          # call the API from the command line
+go run ./cmd/trafendctl watch log                           # watch new log entries
+```
+
+To use the core as a real DNS filter, point the system DNS at `127.0.0.1` (port 53 needs `-dns 127.0.0.1:53` and administrator rights).
+
+## Building a release package
+
+```sh
+cd app && go run ./tools/genicon          # regenerate resources/icon.png from brand/logo-on-dark.svg
+cd app && go run github.com/egoist/mygo/cmd/mygo@v0.11.1 build
+```
+
+The output is in `app/dist/`: on Windows, `Trafend.exe` (with the icon embedded) plus an installer; on macOS it is the .app, but without the system extension: use `scripts/build-macos.sh` for a Trafend.app that really filters (see macos/README.md). A plain `go build` does not embed the icon.
+
+The built-in core no longer generates random traffic. Trigger simulated connections by hand from Settings or from the tray menu under "模拟联网"; `-simulate 400ms` brings the random traffic back.
+
+## Tests
+
+```sh
+cd core && go test ./...
+cd app && go test .                   # starts a real core with simulated traffic and drives every page headlessly
+cd app && SNAP=<dir> go test -run TestSnapshots .   # screenshots of every page in light and dark mode
+```
+
+Screenshots and the animation in the README come from the headless renderer too: `cd app && README_MEDIA=<dir> go test -run TestReadmeMedia .` writes the data-flow GIFs; the stills in `docs/media/` are `SNAP` shots (`home-showcase`, `agents`, `panel`, `privacy-risk` cropped).
 
 ## Code layout
 
