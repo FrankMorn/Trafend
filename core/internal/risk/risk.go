@@ -303,10 +303,11 @@ func Analyze(in Inputs) Output {
 			Advice:   "有的安全软件和网络服务也会这样查询；但这也是把数据藏在 DNS 里悄悄传出去的常见手法。认识这个网站就点「没问题」。"})
 	}
 
-	// ⑤ connections that skip the system DNS
+	// ⑤ connections that skip the system DNS: browsers and well-known
+	// apps do it on purpose (their own secure DNS, HTTPDNS)
 	for id, n := range in.NoDNS {
 		a := app(id)
-		if quiet(a) || float64(n) < 5*m {
+		if quiet(a) || known.Browser(a.Path) || known.Ordinary(a.Name, a.Path) || float64(n) < 5*m {
 			continue
 		}
 		add(apitypes.RiskFinding{ID: "nodns:" + id, Kind: "nodns", Level: "info", AppID: id, AppName: a.Name, Path: a.Path,
@@ -314,9 +315,12 @@ func Analyze(in Inputs) Output {
 			Detail:   "它用自己的办法找到了地址（自带的加密 DNS，或写死的地址）",
 			Evidence: in.NoDNSNames[id],
 			Advice:   "Trafend 的网站拦截靠 DNS，绕过 DNS 的连接只能按应用管。认识它就没关系。"})
+		out.Flags = append(out.Flags, Flag{App: id, Flag: apitypes.FlagNoDNS, From: dayStart(in.Now)})
 	}
 
-	// ⑥ a program that speaks TLS exactly like a browser
+	// ⑥ an unsigned program that speaks TLS exactly like a browser: signed
+	// apps built on a browser engine (Electron, CEF) or the same TLS stack
+	// do so for plain reasons
 	browserJA4 := map[string]bool{}
 	for id, js := range in.JA4 {
 		if known.Browser(app(id).Path) {
@@ -327,7 +331,7 @@ func Analyze(in Inputs) Output {
 	}
 	for id, js := range in.JA4 {
 		a := app(id)
-		if quiet(a) || known.Browser(a.Path) || (in.Embedded != nil && in.Embedded(a.Path)) {
+		if quiet(a) || a.TeamID != "" || known.Browser(a.Path) || (in.Embedded != nil && in.Embedded(a.Path)) {
 			continue
 		}
 		var same []string
@@ -346,10 +350,10 @@ func Analyze(in Inputs) Output {
 		b.BrowserLike = true
 		out.Behavior[id] = b
 		add(apitypes.RiskFinding{ID: "browserlike:" + id, Kind: "browserlike", Level: "info", AppID: id, AppName: a.Name, Path: a.Path,
-			Title:    "联网时装得和浏览器一模一样",
+			Title:    "没有签名，联网时却装成浏览器",
 			Detail:   fmt.Sprintf("过去 24 小时 %d 次连接的加密握手和本机浏览器完全相同", n),
 			Evidence: []string{"握手指纹：" + strings.Join(same, "、")},
-			Advice:   "用浏览器内核做的软件也会这样，一般没事。陌生程序这样做，可能是想混在正常的网页流量里。"})
+			Advice:   "用浏览器内核做的小工具也会这样，一般没事。不认识它的话要小心：这是混进正常网页流量的常见手法。"})
 		out.Flags = append(out.Flags, Flag{App: id, JA4s: same, Flag: apitypes.FlagBrowserLike, From: in.Now.Add(-24 * time.Hour)})
 	}
 

@@ -284,7 +284,7 @@ func (st *state) behaviorSection(c *ui.Context, tk *theme.Tokens) {
 				notes = append(notes, fmt.Sprintf("今天有 %d 次没经过系统 DNS 直接联网", b.NoDNS))
 			}
 			if b.BrowserLike {
-				notes = append(notes, "联网时的握手和浏览器一模一样")
+				notes = append(notes, "没有签名，联网时的握手却和浏览器一模一样")
 			}
 			if b.Days < 3 {
 				notes = append(notes, fmt.Sprintf("才看了 %d 天，还摸不清它平时的样子", b.Days))
@@ -332,7 +332,7 @@ var flagLabels = map[string]string{
 	apitypes.FlagBeat:        "像心跳",
 	apitypes.FlagUpload:      "上传很多",
 	apitypes.FlagNoDNS:       "绕过 DNS",
-	apitypes.FlagBrowserLike: "像浏览器",
+	apitypes.FlagBrowserLike: "装成浏览器",
 }
 
 // notifyRisk tells the user once about each new finding worth a look,

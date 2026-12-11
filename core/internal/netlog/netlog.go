@@ -60,6 +60,10 @@ var Migrations = []string{
 	`ALTER TABLE connections ADD COLUMN sni TEXT NOT NULL DEFAULT '';
 	ALTER TABLE connections ADD COLUMN ja4 TEXT NOT NULL DEFAULT '';
 	ALTER TABLE connections ADD COLUMN flags TEXT NOT NULL DEFAULT '';`,
+	// nodns and browserlike were tagged too widely at first (signed apps,
+	// browsers' own secure DNS): the analysis tags them again where due
+	`UPDATE connections SET flags = replace(replace(flags, ',nodns,', ','), ',browserlike,', ',') WHERE flags != '';
+	UPDATE connections SET flags = '' WHERE flags = ',';`,
 }
 
 // AppLookup resolves an app ID to its profile (names for the summary).

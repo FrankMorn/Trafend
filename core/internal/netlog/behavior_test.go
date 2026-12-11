@@ -65,6 +65,13 @@ func TestBehavior(t *testing.T) {
 		t.Errorf("nodns: %v %v", n, names)
 	}
 
+	// the analysis tags what skipped the DNS
+	if k, _ := l.FlagNoDNS("a", day); k != 1 {
+		t.Errorf("nodns flagged %d", k)
+	}
+	if k, _ := l.FlagNoDNS("a", day); k != 0 {
+		t.Errorf("nodns flagged again: %d", k)
+	}
 	// flags add up, never twice
 	if k, _ := l.AddFlag("a", []string{"old.example"}, apitypes.FlagBeat, day); k != 1 {
 		t.Errorf("beat flagged %d", k)

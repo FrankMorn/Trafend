@@ -1,7 +1,6 @@
 package netlog
 
 import (
-	"slices"
 	"strings"
 	"time"
 
@@ -44,8 +43,9 @@ func (l *Log) sync() error {
 }
 
 // SetTLS records what a flow's TLS handshake said. A name in the handshake
-// that no DNS lookup gave is flagged: the app found the address another
-// way (its own encrypted DNS, an address built in).
+// that no DNS lookup gave means the app found the address another way (its
+// own encrypted DNS, an address built in); the analysis decides whether
+// that is worth a tag (FlagNoDNS).
 func (l *Log) SetTLS(flowID uint64, sni, ja4 string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -54,9 +54,6 @@ func (l *Log) SetTLS(flowID uint64, sni, ja4 string) {
 		return
 	}
 	lv.c.SNI, lv.c.JA4 = sni, ja4
-	if sni != "" && lv.c.Domain == "" && !slices.Contains(lv.c.Flags, apitypes.FlagNoDNS) {
-		lv.c.Flags = append(lv.c.Flags, apitypes.FlagNoDNS)
-	}
 	l.pending = append(l.pending, lv.c)
 }
 
@@ -159,7 +156,7 @@ func (l *Log) NoDNS(from time.Time) (map[string]int, map[string][]string, error)
 	if err := l.sync(); err != nil {
 		return nil, nil, err
 	}
-	rows, err := l.db.Query(`SELECT app_id, sni, COUNT(*) FROM connections WHERE start >= ? AND instr(flags, ',nodns,') > 0
+	rows, err := l.db.Query(`SELECT app_id, sni, COUNT(*) FROM connections WHERE start >= ? AND kind = 'flow' AND domain = '' AND sni != ''
 		GROUP BY 1, 2 ORDER BY 3 DESC`, from.UnixMilli())
 	if err != nil {
 		return nil, nil, err
@@ -199,6 +196,15 @@ func (l *Log) AddFlag(app string, dests []string, flag string, from time.Time) (
 		}
 	}
 	return l.flag(cond, args, flag)
+}
+
+// FlagNoDNS flags an app's connections since from that skipped the DNS.
+func (l *Log) FlagNoDNS(app string, from time.Time) (int, error) {
+	if err := l.sync(); err != nil {
+		return 0, err
+	}
+	return l.flag(`app_id = ? AND start >= ? AND kind = 'flow' AND domain = '' AND sni != '' AND instr(flags, ?) = 0`,
+		[]any{app, from.UnixMilli(), ",nodns,"}, apitypes.FlagNoDNS)
 }
 
 // FlagFingerprints flags an app's connections since from made with the

@@ -151,6 +151,15 @@ func TestNoDNSAndBrowserLike(t *testing.T) {
 	if _, ok := find(o, "browserlike:chrome"); ok {
 		t.Error("the browser itself reported")
 	}
+	// signed apps (Electron editors, CLIs on the same TLS stack) and a
+	// browser's own secure DNS are ordinary
+	o = Analyze(Inputs{Now: now, Apps: apps, NoDNS: map[string]int{"chrome": 50},
+		JA4: map[string]map[string]int{"chrome": {"t13d1516h2_a_b": 100}, "sync": {"t13d1516h2_a_b": 50}}})
+	for _, id := range []string{"nodns:chrome", "browserlike:sync"} {
+		if _, ok := find(o, id); ok {
+			t.Errorf("%s reported", id)
+		}
+	}
 }
 
 func randomName() string {

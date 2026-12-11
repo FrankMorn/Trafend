@@ -149,6 +149,8 @@ func (e *Engine) runRisk(ctx context.Context) {
 		switch {
 		case f.Flag == apitypes.FlagUpload:
 			_, err = e.netlog.FlagUploads(f.From, 5<<20)
+		case f.Flag == apitypes.FlagNoDNS:
+			_, err = e.netlog.FlagNoDNS(f.App, f.From)
 		case len(f.JA4s) > 0:
 			_, err = e.netlog.FlagFingerprints(f.App, f.JA4s, f.Flag, f.From)
 		default:
@@ -236,7 +238,8 @@ func (e *Engine) embedded(path string) bool {
 		return v
 	}
 	dir := filepath.Dir(path)
-	for _, f := range []string{`resources\app.asar`, "resources/app.asar", "libcef.dll", "chrome_elf.dll", "nw.dll",
+	for _, f := range []string{`resources\app.asar`, "resources/app.asar", `resources\app`, "resources/app",
+		"v8_context_snapshot.bin", "snapshot_blob.bin", "libcef.dll", "chrome_elf.dll", "nw.dll",
 		"QtWebEngineProcess.exe", "Qt5WebEngineCore.dll", "Qt6WebEngineCore.dll", "CefSharp.dll",
 		// macOS: Contents/MacOS/<exe> next to Contents/Frameworks
 		"../Frameworks/Electron Framework.framework", "../Frameworks/Chromium Embedded Framework.framework",
