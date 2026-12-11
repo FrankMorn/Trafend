@@ -51,7 +51,11 @@
       "kind": "终端管控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["sangfor\\edr", "sangfor/edr", "edr_agent", "sangfor endpoint", "aes agent", "sangforaes"]
+      "marks": [
+        "sangfor\\edr", "sangfor/edr", "edr_agent", "sangfor endpoint", "aes agent", "sangforaes",
+        "com.sangfor.edr_agent"
+      ],
+      "evidence": []
     },
     {
       "name": "深信服 aTrust",
@@ -59,7 +63,13 @@
       "kind": "终端管控",
       "group": "monitor",
       "level": "warn",
-      "marks": ["atrustagent", "atrustcore", "atrust"]
+      "marks": [
+        "atrustagent", "atrustcore", "atrust", "com.sangfor.atrustdaemon", "com.sangfor.atrusttunnel",
+        "com.sangfor.atrustcore", "/library/sangfor/sdp/atrust.app"
+      ],
+      "evidence": [
+        "https://github.com/Chuyun-Shen/aTrust_Split/blob/4f01eec4ef8ba6ead4ee6aea6432104a4e9deae8/desktop/app/Main.swift"
+      ]
     },
     {
       "name": "深信服上网行为管理客户端",
@@ -91,7 +101,14 @@
       "kind": "终端管控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["leagsoft", "leagview", "联软", "uniaccess"]
+      "marks": [
+        "leagsoft", "leagview", "联软", "uniaccess", "com.lvmagent", "lvsecurityagent.app",
+        "/opt/lvuaagentinstbaseroot", "dvc-manageproxy-exe.app"
+      ],
+      "evidence": [
+        "https://github.com/XRSec/SKIP-MDM/blob/afd42b81c496f02b22aa40417c7be10847152032/MDM_COMPONENTS.md",
+        "https://github.com/chunge16/vitepress-blogs/blob/main/docs/blog/posts/2023/unload-LVSecurityAgent.md"
+      ]
     },
     {
       "name": "IP-guard",
@@ -461,7 +478,11 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["sunlogin", "oray"]
+      "marks": ["sunlogin", "oray", "zbnmdrtu32", "com.oray.sunlogin", "com.oray.awesun", "/applications/awesun.app"],
+      "evidence": [
+        "https://github.com/jizhi0v0/duo-updater/blob/ef21fca87fef3f153db48ad7d7ea487e6c24c7e8/verify/pkg-helper-coverage-20261114/receipts/com.oray.sunlogin.macclient/signature.txt",
+        "https://formulae.brew.sh/cask/awesun"
+      ]
     },
     {
       "name": "ToDesk",
@@ -469,7 +490,10 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["todesk"]
+      "marks": ["todesk", "km56kd59w4", "com.youqu.todesk"],
+      "evidence": [
+        "https://github.com/jizhi0v0/duo-updater/blob/ef21fca87fef3f153db48ad7d7ea487e6c24c7e8/verify/pkg-helper-coverage-20261114/receipts/com.youqu.todesk.mac/signature.txt"
+      ]
     },
     {
       "name": "TeamViewer",
@@ -520,8 +544,14 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["remoting_host", "chrome remote desktop", "org.chromium.chromoting"],
-      "evidence": ["https://formulae.brew.sh/cask/chrome-remote-desktop-host"]
+      "marks": [
+        "remoting_host", "chrome remote desktop", "org.chromium.chromoting", "chromeremotedesktophost.app",
+        "com.google.chromeremotedesktop"
+      ],
+      "evidence": [
+        "https://formulae.brew.sh/cask/chrome-remote-desktop-host",
+        "https://chromium.googlesource.com/chromium/src/+/aefe08bb5bff685a775fc32206be89b29815e439/remoting/host/mac/constants_mac.cc"
+      ]
     },
     {
       "name": "VNC",
@@ -561,7 +591,21 @@
       "kind": "远程控制",
       "group": "remote",
       "level": "warn",
-      "marks": ["uuremote"]
+      "marks": ["uuremote", "pu9bnsbjw7", "com.netease.uuremote"],
+      "evidence": [
+        "https://github.com/jizhi0v0/duo-updater/blob/ef21fca87fef3f153db48ad7d7ea487e6c24c7e8/docs/app-audits/com-netease-uuremote.md",
+        "https://formulae.brew.sh/cask/uuremote"
+      ]
+    },
+    {
+      "name": "RayLink",
+      "maker": "瑞云科技",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["raylink", "com.ruiwing.raylink"],
+      "evidence": ["https://github.com/XRSec/SKIP-MDM/blob/afd42b81c496f02b22aa40417c7be10847152032/MDM_COMPONENTS.md"],
+      "note": "远程控制软件，装了被控端后他人可查看并控制这台电脑"
     },
     {
       "name": "深信服 EasyConnect / SSL VPN",
@@ -569,7 +613,13 @@
       "kind": "公司 VPN",
       "group": "remote",
       "level": "info",
-      "marks": ["easyconnect", "ssl vpn", "sslvpn", "svpn"]
+      "marks": [
+        "easyconnect", "ssl vpn", "sslvpn", "svpn", "com.sangfor.easymonitor", "com.sangfor.ecagentproxy",
+        "com.sangfor.easyconnect"
+      ],
+      "evidence": [
+        "https://github.com/LufsX/blog.isteed.cc/blob/4eff9649496a39a9e3654ec02c217e3eea875f4e/post/fuck-easyconnect-on-macos/index.html"
+      ]
     },
     {
       "name": "SKYSEA Client View",
@@ -577,8 +627,14 @@
       "kind": "员工监控",
       "group": "monitor",
       "level": "alert",
-      "marks": ["\\sky product\\skysea", "skysea client view", "skyseahs.exe", "logagtsv.exe", "astexagt.exe"],
-      "evidence": ["https://success.trendmicro.com/ja-JP/solution/KA-0001250"],
+      "marks": [
+        "\\sky product\\skysea", "skysea client view", "skyseahs.exe", "logagtsv.exe", "astexagt.exe",
+        "4awrdcau27", "sky.skyseaclientview"
+      ],
+      "evidence": [
+        "https://success.trendmicro.com/ja-JP/solution/KA-0001250",
+        "https://zenn.dev/kenshiro/articles/970c0ad7f23fda"
+      ],
       "note": "操作日志、截屏、网页访问、文件操作、外设和应用使用"
     },
     {
@@ -851,10 +907,14 @@
       "kind": "网站安全插件",
       "group": "monitor",
       "level": "info",
-      "marks": ["ahnlab\\safe transaction", "stsess.exe"],
+      "marks": [
+        "ahnlab\\safe transaction", "stsess.exe", "com.astx.firewall", "com.ahnlab.safetransaction",
+        "com.ahnlab.astx", "/applications/ahnlab/astx"
+      ],
       "evidence": [
         "https://www.advanceduninstaller.com/AhnLab-Safe-Transaction-27fc6596d6fcd781a1081097969971ff-application.htm",
-        "https://palant.info/2023/02/06/weakening-tls-protection-south-korean-style/"
+        "https://palant.info/2023/02/06/weakening-tls-protection-south-korean-style/",
+        "https://github.com/hjun1052/gurakilla/blob/main/GuraKilla/Engine/Registry.swift"
       ],
       "note": "访问银行网站时查木马；装根证书 ASTxRoot2"
     },
@@ -864,10 +924,14 @@
       "kind": "网站安全插件",
       "group": "monitor",
       "level": "info",
-      "marks": ["nprotect online security", "nosstarter.npe", "npkcmsvc"],
+      "marks": [
+        "nprotect online security", "nosstarter.npe", "npkcmsvc", "r2pbzj465v", "com.nprotect.nosintgdmn",
+        "com.nprotect.nosfw", "com.nprotect.nosmain"
+      ],
       "evidence": [
         "https://freefixer.com/library/file/nosstarter.npe-220469",
-        "https://freefixer.com/library/file/npkcmsvc.exe-57089"
+        "https://freefixer.com/library/file/npkcmsvc.exe-57089",
+        "https://github.com/hjun1052/gurakilla/blob/main/GuraKilla/Engine/Registry.swift"
       ],
       "note": "键盘加密和反木马"
     },
@@ -877,8 +941,14 @@
       "kind": "网站安全插件",
       "group": "monitor",
       "level": "info",
-      "marks": ["touchen nxkey", "ckagentnxe"],
-      "evidence": ["https://palant.info/2023/01/09/touchen-nxkey-the-keylogging-anti-keylogger-solution/"],
+      "marks": [
+        "touchen nxkey", "ckagentnxe", "9tkt2bjhqf", "com.raonsecure.tkagent", "com.raon.touchen",
+        "com.raon.agent.touchen.nxkey", "/library/application support/raonsecure"
+      ],
+      "evidence": [
+        "https://palant.info/2023/01/09/touchen-nxkey-the-keylogging-anti-keylogger-solution/",
+        "https://github.com/hjun1052/gurakilla/blob/main/GuraKilla/Engine/Registry.swift"
+      ],
       "note": "键盘加密；研究发现它本身能截获全部键盘输入且有漏洞，要保持最新"
     },
     {
@@ -887,10 +957,14 @@
       "kind": "网站安全插件",
       "group": "monitor",
       "level": "info",
-      "marks": ["iniline\\crossex", "crossexservice"],
+      "marks": [
+        "iniline\\crossex", "crossexservice", "w77cbpnbyq", "kr.co.iniline.crossex-service",
+        "/applications/crossex", "/library/application support/iniline/crossex"
+      ],
       "evidence": [
         "https://jab-guyver.co.kr/3326",
-        "https://palant.info/2023/02/06/weakening-tls-protection-south-korean-style/"
+        "https://palant.info/2023/02/06/weakening-tls-protection-south-korean-style/",
+        "https://github.com/hjun1052/gurakilla/blob/main/GuraKilla/Engine/Registry.swift"
       ],
       "note": "给网站调用安全模块的桥接服务；装根证书"
     },
@@ -913,8 +987,11 @@
       "kind": "网站安全插件",
       "group": "monitor",
       "level": "info",
-      "marks": ["wizvera", "veraport"],
-      "evidence": ["https://palant.info/2023/03/06/veraport-inside-koreas-dysfunctional-application-management/"],
+      "marks": ["wizvera", "veraport", "c86mgs2a3t"],
+      "evidence": [
+        "https://palant.info/2023/03/06/veraport-inside-koreas-dysfunctional-application-management/",
+        "https://github.com/hjun1052/gurakilla/blob/main/GuraKilla/Engine/Registry.swift"
+      ],
       "note": "网银模块的安装管理器和电子签名；装根证书 WIZVERA-CA"
     },
     {
@@ -923,8 +1000,11 @@
       "kind": "网站安全插件",
       "group": "monitor",
       "level": "info",
-      "marks": ["anysign4pc", "softforum\\xecureweb"],
-      "evidence": ["https://www.freefixer.com/library/file/AnySign4PC.exe-238160"],
+      "marks": ["anysign4pc", "softforum\\xecureweb", "5r777fvmka", "com.softforum.anysign"],
+      "evidence": [
+        "https://www.freefixer.com/library/file/AnySign4PC.exe-238160",
+        "https://github.com/hjun1052/gurakilla/blob/main/GuraKilla/Engine/Registry.swift"
+      ],
       "note": "电子签名"
     },
     {
@@ -933,10 +1013,12 @@
       "kind": "网站安全插件",
       "group": "monitor",
       "level": "info",
-      "marks": ["ipinside", "i3gsvcmanager", "interezen"],
+      "marks": ["ipinside", "i3gsvcmanager", "interezen", "bqntqcrv77", "/applications/nws_ipinside"],
       "evidence": [
         "https://jab-guyver.co.kr/2440",
-        "https://palant.info/2023/02/06/weakening-tls-protection-south-korean-style/"
+        "https://palant.info/2023/02/06/weakening-tls-protection-south-korean-style/",
+        "https://github.com/hjun1052/gurakilla/blob/main/GuraKilla/Engine/Registry.swift",
+        "https://github.com/kyujin-cho/MacSAFER/blob/master/plugins.json"
       ],
       "note": "向银行网站报告真实 IP、MAC、硬盘序列号、正在运行的程序"
     },
@@ -946,11 +1028,48 @@
       "kind": "网站安全插件",
       "group": "monitor",
       "level": "info",
-      "marks": ["mawebdrmsvc", "markany\\webdrmnoax"],
+      "marks": ["mawebdrmsvc", "markany\\webdrmnoax", "masafeviewer.app"],
       "evidence": [
-        "https://www.advanceduninstaller.com/MarkAny-WebDRM-NoAX-SVC-67b71e24dec8275d1455fb2216dc09ce-application.htm"
+        "https://www.advanceduninstaller.com/MarkAny-WebDRM-NoAX-SVC-67b71e24dec8275d1455fb2216dc09ce-application.htm",
+        "https://github.com/kyujin-cho/MacSAFER/blob/master/plugins.json"
       ],
       "note": "在特定网站上禁止截屏和打印"
+    },
+    {
+      "name": "INISAFE CrossWeb EX",
+      "maker": "Initech",
+      "kind": "网站安全插件",
+      "group": "monitor",
+      "level": "info",
+      "marks": [
+        "bn4d26vm76", "com.initech.inisafecrosswebexsvc", "kr.co.initech.pkg.crosswebex",
+        "/applications/crosswebex"
+      ],
+      "evidence": ["https://github.com/hjun1052/gurakilla/blob/main/GuraKilla/Engine/Registry.swift"],
+      "note": "韩国网银证书模块，会装一个 Initech 的受信任根证书"
+    },
+    {
+      "name": "MagicLine4NX",
+      "maker": "DreamSecurity",
+      "kind": "网站安全插件",
+      "group": "monitor",
+      "level": "info",
+      "marks": [
+        "pvrbefnnc6", "com.dreamsecurity.magicline4nx", "com.dreamsecurity.ntsmagiclinenp",
+        "/applications/magicline4nx"
+      ],
+      "evidence": ["https://github.com/hjun1052/gurakilla/blob/main/GuraKilla/Engine/Registry.swift"],
+      "note": "韩国国税厅等网站的证书签名模块，会装一个受信任根证书"
+    },
+    {
+      "name": "AhnLab Online Security",
+      "maker": "AhnLab",
+      "kind": "网站安全插件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["/applications/ahnlab/asp"],
+      "evidence": ["https://github.com/kyujin-cho/MacSAFER/blob/master/plugins.json"],
+      "note": "韩国网银网站要求装的防火墙模块"
     },
     {
       "name": "Tanium",
@@ -1731,6 +1850,76 @@
       "level": "alert",
       "marks": ["aobokeylogger", "aobo keylogger"],
       "evidence": ["https://www.pcrisk.com/removal-guides/18805-aobo-keylogger-mac"]
+    },
+    {
+      "name": "飞连 CorpLink",
+      "maker": "火山引擎",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["corplink", "com.volcengine.corplink"],
+      "evidence": ["https://github.com/XRSec/SKIP-MDM/blob/afd42b81c496f02b22aa40417c7be10847152032/MDM_COMPONENTS.md"],
+      "note": "设备管理加公司 VPN，可下发策略、限制应用"
+    },
+    {
+      "name": "度管家",
+      "maker": "百度",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["com.baidu.duguanjia"],
+      "evidence": ["https://github.com/XRSec/SKIP-MDM/blob/afd42b81c496f02b22aa40417c7be10847152032/MDM_COMPONENTS.md"],
+      "note": "百度的企业设备管理和 VPN"
+    },
+    {
+      "name": "DataCloak",
+      "maker": "DataCloak（数篷科技）",
+      "kind": "数据防泄漏",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["com.datacloak"],
+      "evidence": ["https://github.com/XRSec/SKIP-MDM/blob/afd42b81c496f02b22aa40417c7be10847152032/MDM_COMPONENTS.md"],
+      "note": "企业数据安全客户端，把工作数据关在隔离空间里，可审计文件外发"
+    },
+    {
+      "name": "阿里云 SDP",
+      "maker": "阿里云",
+      "kind": "公司 VPN",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["com.aliyun.security.sdp"],
+      "evidence": ["https://github.com/XRSec/SKIP-MDM/blob/afd42b81c496f02b22aa40417c7be10847152032/MDM_COMPONENTS.md"],
+      "note": "零信任办公接入"
+    },
+    {
+      "name": "TigerSec ZRA",
+      "maker": "TigerSec",
+      "kind": "公司 VPN",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["cn.tigersec"],
+      "evidence": ["https://github.com/XRSec/SKIP-MDM/blob/afd42b81c496f02b22aa40417c7be10847152032/MDM_COMPONENTS.md"],
+      "note": "零信任远程接入"
+    },
+    {
+      "name": "启明星辰堡垒机代理",
+      "maker": "启明星辰",
+      "kind": "公司 VPN",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["com.venustech"],
+      "evidence": ["https://github.com/XRSec/SKIP-MDM/blob/afd42b81c496f02b22aa40417c7be10847152032/MDM_COMPONENTS.md"],
+      "note": "运维堡垒机的本地代理，经它登录服务器时会被录屏审计"
+    },
+    {
+      "name": "LegendSec 可信终端",
+      "maker": "LegendSec",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["com.legendsec"],
+      "evidence": ["https://github.com/XRSec/SKIP-MDM/blob/afd42b81c496f02b22aa40417c7be10847152032/MDM_COMPONENTS.md"],
+      "note": "终端准入代理，检查这台电脑合不合规才放行访问公司网络"
     },
     {
       "name": "深信服的管控组件",

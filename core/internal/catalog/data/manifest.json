@@ -1,10 +1,10 @@
 {
-  "version": 13,
+  "version": 14,
   "files": {
     "agents.json": "a9735b86822d6aa9fdc5c817ef51ac38227cf7fcf6a3944303b633ffa87b3881",
     "apps.json": "5ced774e141edcb53cf84f63c6d4823c35f58cfc7c5c6ef6ec1a50645350f936",
     "dns.json": "8ad2854f0d6de37d51e501066ee8d69fd9e29c79e621b0d653fe3265c7259509",
     "lists.json": "f1048bb1380d33afd439350e3d734ad224f9d302fe9f073ee9e335a5ffdfa5b1",
-    "privacy.json": "c75a10afc9557fbf170894d31b28b9628e5874e0b2c07f96ebcb99cc8288f70b"
+    "privacy.json": "551313332f2107e5d265d56e5d45abf71612a3a8354fb9cfd852ec1c871fec51"
   }
 }
