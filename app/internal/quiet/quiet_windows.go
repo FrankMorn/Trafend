@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package quiet
 
 import (
 	"time"
@@ -15,10 +15,10 @@ var (
 	procGetTickCount           = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetTickCount")
 )
 
-// quietReason says why the prompt panel should not pop up now: a
+// Reason says why the prompt panel should not pop up now: a
 // full-screen game or video, a presentation, Focus / do-not-disturb, or
 // nobody at the computer. "" when it may.
-func quietReason() string {
+func Reason() string {
 	var state uint32
 	if r, _, _ := procQueryNotificationState.Call(uintptr(unsafe.Pointer(&state))); r == 0 {
 		switch state {

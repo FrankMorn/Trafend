@@ -17,6 +17,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"trafend.local/app/internal/restart"
 	"trafend.local/app/modules/sysext"
 	"trafend.local/core/pkg/client"
 )
@@ -145,7 +146,7 @@ func (st *state) enableSysext() {
 			if c := st.dialExtension(); c != nil {
 				c.Close()
 				st.postUI(func() {
-					if relaunch() == nil {
+					if restart.Self() == nil {
 						mygo.App.Quit()
 					}
 				})
@@ -178,7 +179,7 @@ func (st *state) disableSysext() {
 				st.toast("没能卸载系统扩展", err.Error())
 				return
 			}
-			if relaunch() == nil {
+			if restart.Self() == nil {
 				mygo.App.Quit()
 			}
 		})

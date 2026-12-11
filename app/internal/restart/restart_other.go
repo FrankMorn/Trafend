@@ -1,9 +1,8 @@
 //go:build !windows
 
-package main
+package restart
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,11 +13,8 @@ import (
 	"time"
 )
 
-func isElevated() bool        { return false }
-func relaunchElevated() error { return errors.New("only on Windows") }
-
-// waitForExit waits (up to 15 s) for the instance that relaunched us.
-func waitForExit(pid int) {
+// WaitForExit waits (up to 15 s) for the instance that relaunched us.
+func WaitForExit(pid int) {
 	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); {
 		if syscall.Kill(pid, 0) != nil {
 			return
@@ -27,10 +23,10 @@ func waitForExit(pid int) {
 	}
 }
 
-// relaunch starts Trafend again; the new instance waits for this one to
+// Self starts Trafend again; the new instance waits for this one to
 // quit. On macOS a bundled app is opened through LaunchServices, so it
 // stays a proper app (Dock, menu bar, notifications).
-func relaunch() error {
+func Self() error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err

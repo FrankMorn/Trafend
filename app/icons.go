@@ -10,6 +10,7 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 
+	"trafend.local/app/internal/sysicon"
 	"trafend.local/core/pkg/apitypes"
 )
 
@@ -74,7 +75,7 @@ func (st *state) fetchIcon(key string, a apitypes.App) {
 		}
 	}
 	if bm == nil && path != "" {
-		path = iconSource(path)
+		path = sysicon.Source(path)
 		if data, err := mygo.Shell.FileIcon(path, px); err == nil {
 			bm, _ = ui.DecodeBitmap(data)
 		}
@@ -144,16 +145,6 @@ var appAliases = map[string][]string{
 	"neteasemusic": {"网易云音乐"},
 }
 
-// normName lowercases and drops spaces, dots and a leading vendor word, so
-// "Microsoft Word" and "Word", "zoom.us" and "Zoom" meet.
-func normName(s string) string {
-	s = strings.ToLower(strings.TrimSpace(s))
-	for _, v := range []string{"microsoft ", "google ", "apple ", "adobe ", "tencent "} {
-		s = strings.TrimPrefix(s, v)
-	}
-	return strings.NewReplacer(" ", "", ".", "", "-", "", "_", "").Replace(s)
-}
-
 // matchApp finds name among installed app names: exact, alias, then
 // normalized equality, then one name starting with the other (at least
 // 3 letters, so "C" does not match "Calculator").
@@ -171,9 +162,9 @@ func matchApp(name string, installed []string) int {
 			}
 		}
 	}
-	nn := normName(name)
+	nn := sysicon.NormName(name)
 	for i, n := range installed {
-		if normName(n) == nn {
+		if sysicon.NormName(n) == nn {
 			return i
 		}
 	}
@@ -181,7 +172,7 @@ func matchApp(name string, installed []string) int {
 		return -1
 	}
 	for i, n := range installed {
-		in := normName(n)
+		in := sysicon.NormName(n)
 		if len([]rune(in)) >= 3 && (strings.HasPrefix(in, nn) || strings.HasPrefix(nn, in)) {
 			return i
 		}

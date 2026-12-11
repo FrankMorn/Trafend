@@ -1,15 +1,16 @@
 //go:build windows
 
-package main
+package sysicon
 
 import (
 	"sync"
 
-	"golang.org/x/sys/windows/registry"
 	"os"
 	"path/filepath"
 	"strings"
 	"unsafe"
+
+	"golang.org/x/sys/windows/registry"
 
 	"golang.org/x/sys/windows"
 )
@@ -26,11 +27,11 @@ func hasIcon(path string) bool {
 	return n > 0 && n != ^uintptr(0)
 }
 
-// iconSource is the file whose icon stands for path. Helper executables
+// Source is the file whose icon stands for path. Helper executables
 // often have no icon (Chrome Remote Desktop's remoting_network.exe); then
 // an executable of the same product, in the same folder or the one above,
 // lends its icon.
-func iconSource(path string) string {
+func Source(path string) string {
 	if !strings.EqualFold(filepath.Ext(path), ".exe") || hasIcon(path) {
 		return path
 	}
@@ -143,10 +144,10 @@ func registeredIcon(path string) string {
 	}
 	dir := filepath.Dir(path)
 	for range 3 {
-		folder := normName(filepath.Base(dir))
+		folder := NormName(filepath.Base(dir))
 		if len([]rune(folder)) >= 4 {
 			for _, r := range installedProducts() {
-				if n := normName(r.name); n == folder || strings.HasPrefix(n, folder) {
+				if n := NormName(r.name); n == folder || strings.HasPrefix(n, folder) {
 					return r.icon
 				}
 			}

@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package service
 
 // The Windows service (design §2.3): the core runs as TrafendCore under
 // LocalSystem, started with Windows, so protection does not depend on the
@@ -48,8 +48,8 @@ func serviceDir() string {
 	return filepath.Join(pf, "Trafend", "Service")
 }
 
-// serviceDataDir holds the service's settings, records and api.json.
-func serviceDataDir() string {
+// DataDir holds the service's settings, records and api.json.
+func DataDir() string {
 	pd := os.Getenv("ProgramData")
 	if pd == "" {
 		pd = `C:\ProgramData`
@@ -57,9 +57,9 @@ func serviceDataDir() string {
 	return filepath.Join(pd, "Trafend")
 }
 
-// serviceState reports whether the service is installed and running
+// State reports whether the service is installed and running
 // (needs no administrator rights).
-func serviceState() (installed, running bool) {
+func State() (installed, running bool) {
 	m, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
 	if err != nil {
 		return false, false
@@ -78,9 +78,9 @@ func serviceState() (installed, running bool) {
 	return true, st.CurrentState == windows.SERVICE_RUNNING
 }
 
-// startServiceAsUser starts the installed service; users may (the
+// StartAsUser starts the installed service; users may (the
 // service's security descriptor allows it).
-func startServiceAsUser() error {
+func StartAsUser() error {
 	m, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
 	if err != nil {
 		return err
@@ -98,9 +98,9 @@ func startServiceAsUser() error {
 	return nil
 }
 
-// serviceOutdated reports whether the installed service runs another
+// Outdated reports whether the installed service runs another
 // build than this program (after an update), so it should be reinstalled.
-func serviceOutdated() bool {
+func Outdated() bool {
 	exe, err := os.Executable()
 	if err != nil {
 		return false
@@ -125,8 +125,8 @@ func fileSum(p string) string {
 
 // ---- running as the service ----
 
-// runService is Trafend.exe -service, started by Windows.
-func runService() {
+// Run is Trafend.exe -service, started by Windows.
+func Run() {
 	if err := svc.Run(serviceName, coreService{}); err != nil {
 		os.Exit(1)
 	}
@@ -142,7 +142,7 @@ func (coreService) Execute(_ []string, req <-chan svc.ChangeRequest, status chan
 			elog.Error(1, fmt.Sprintf(format, args...))
 		}
 	}
-	dir := serviceDataDir()
+	dir := DataDir()
 	os.MkdirAll(dir, 0o755)
 	secureErr := secureDataDir(dir)
 	logFile, _ := os.OpenFile(filepath.Join(dir, "core.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
@@ -222,7 +222,7 @@ func installService() error {
 		return err
 	}
 	src := filepath.Dir(exe)
-	wd := windivertDir()
+	wd := WinDivertDir()
 	if err := copyFile(exe, filepath.Join(dir, "Trafend.exe")); err != nil {
 		return fmt.Errorf("复制程序：%w", err)
 	}
@@ -256,7 +256,7 @@ func installService() error {
 	}, 24*3600)
 	s.SetRecoveryActionsOnNonCrashFailures(true)
 	// users may start it (not stop or change it)
-	hidden("sc.exe", "sdset", serviceName,
+	Hidden("sc.exe", "sdset", serviceName,
 		"D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWRPLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)")
 	if err := s.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
 		return fmt.Errorf("启动服务：%w", err)
@@ -299,11 +299,11 @@ func waitRunning(s *mgr.Service) error {
 		switch st.State {
 		case svc.Running:
 			// the API is up once api.json is written
-			if _, err := os.Stat(filepath.Join(serviceDataDir(), "api.json")); err == nil {
+			if _, err := os.Stat(filepath.Join(DataDir(), "api.json")); err == nil {
 				return nil
 			}
 		case svc.Stopped:
-			return fmt.Errorf("服务启动后马上停了（退出码 %d），详情见 %s", st.ServiceSpecificExitCode, filepath.Join(serviceDataDir(), "core.log"))
+			return fmt.Errorf("服务启动后马上停了（退出码 %d），详情见 %s", st.ServiceSpecificExitCode, filepath.Join(DataDir(), "core.log"))
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
@@ -331,7 +331,7 @@ func copyFile(from, to string) error {
 	return os.Rename(tmp, to)
 }
 
-func hidden(name string, args ...string) error {
+func Hidden(name string, args ...string) error {
 	cmd := exec.Command(name, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000} // CREATE_NO_WINDOW
 	return cmd.Run()
@@ -359,10 +359,10 @@ type shellExecuteInfo struct {
 	process   windows.Handle
 }
 
-// runElevated runs this program with args as administrator (Windows asks
+// RunElevated runs this program with args as administrator (Windows asks
 // the user) and waits for it. The elevated run writes an error, if any, to
 // a file whose name it gets with -result.
-func runElevated(args ...string) error {
+func RunElevated(args ...string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -398,8 +398,8 @@ func runElevated(args ...string) error {
 	return nil
 }
 
-// elevatedTask runs -install-service / -uninstall-service and exits.
-func elevatedTask(install, uninstall bool, result string) {
+// ElevatedTask runs -install-service / -uninstall-service and exits.
+func ElevatedTask(install, uninstall bool, result string) {
 	var err error
 	switch {
 	case install:

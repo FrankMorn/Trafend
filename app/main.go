@@ -28,6 +28,9 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/feedback"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 
+	"trafend.local/app/internal/restart"
+	"trafend.local/app/internal/service"
+	"trafend.local/app/internal/sysicon"
 	"trafend.local/core/pkg/apitypes"
 	"trafend.local/core/pkg/client"
 	"trafend.local/core/pkg/engine"
@@ -276,17 +279,17 @@ func (st *state) useService(simulate time.Duration) bool {
 // connectService attaches to the TrafendCore service, starting it if it is
 // installed but stopped.
 func (st *state) connectService(ctx context.Context) bool {
-	installed, running := serviceState()
+	installed, running := service.State()
 	if !installed {
 		return false
 	}
 	if !running {
-		startServiceAsUser()
+		service.StartAsUser()
 	}
 	for i := 0; i < 50; i++ {
-		if ep, err := client.ReadEndpoint(serviceDataDir()); err == nil {
+		if ep, err := client.ReadEndpoint(service.DataDir()); err == nil {
 			if c, err := client.Dial(ctx, ep); err == nil {
-				outdated := serviceOutdated()
+				outdated := service.Outdated()
 				st.postUI(func() {
 					st.r.intercept, st.r.interceptWhy = "service", ""
 					st.r.serviceOutdated = outdated
@@ -309,14 +312,14 @@ func (st *state) connectService(ctx context.Context) bool {
 func (st *state) enableService() {
 	st.r.serviceBusy = true
 	go func() {
-		err := runElevated("-install-service")
+		err := service.RunElevated("-install-service")
 		st.postUI(func() {
 			st.r.serviceBusy = false
 			if err != nil {
 				st.toast("没能开启后台服务", err.Error())
 				return
 			}
-			if err := relaunch(); err != nil {
+			if err := restart.Self(); err != nil {
 				st.toast("后台服务已开启", "请重新打开 Trafend")
 				return
 			}
@@ -329,14 +332,14 @@ func (st *state) enableService() {
 func (st *state) disableService() {
 	st.r.serviceBusy = true
 	go func() {
-		err := runElevated("-uninstall-service")
+		err := service.RunElevated("-uninstall-service")
 		st.postUI(func() {
 			st.r.serviceBusy = false
 			if err != nil {
 				st.toast("没能卸载后台服务", err.Error())
 				return
 			}
-			if relaunch() == nil {
+			if restart.Self() == nil {
 				mygo.App.Quit()
 			}
 		})
@@ -353,7 +356,7 @@ func (st *state) startEmbedded(simulate time.Duration) error {
 	mode, why := "simulator", ""
 	var e *engine.Engine
 	if goruntime.GOOS == "windows" && !st.forceSim && simulate == 0 {
-		icpt, err := engine.WinDivert(windivertDir())
+		icpt, err := engine.WinDivert(service.WinDivertDir())
 		if err == nil {
 			// real records apart from the simulated ones, unless -data says
 			dir := st.dataDir
@@ -411,22 +414,6 @@ func (st *state) startEmbedded(simulate time.Duration) error {
 	return nil
 }
 
-// windivertDir finds WinDivert.dll: next to the program (packaged by
-// mygo build) or in resources/ (running from source).
-func windivertDir() string {
-	exe, _ := os.Executable()
-	dirs := []string{filepath.Dir(exe), filepath.Join(filepath.Dir(exe), "resources")}
-	if wd, err := os.Getwd(); err == nil {
-		dirs = append(dirs, filepath.Join(wd, "resources"))
-	}
-	for _, d := range dirs {
-		if _, err := os.Stat(filepath.Join(d, "WinDivert.dll")); err == nil {
-			return d
-		}
-	}
-	return dirs[0]
-}
-
 // macSocketPath is the system extension's API socket. The extension runs
 // as root, so it lives in a system folder rather than an App Group
 // container (which would be root's own).
@@ -449,15 +436,15 @@ func main() {
 	sysextCmd := flag.String("sysext", "", "macOS: activate, deactivate or status of the system extension, then quit")
 	flag.Parse()
 	if *serviceMode {
-		runService()
+		service.Run()
 		return
 	}
 	if *install || *uninstall {
-		elevatedTask(*install, *uninstall, *result)
+		service.ElevatedTask(*install, *uninstall, *result)
 		return
 	}
 	if *waitPID > 0 {
-		waitForExit(*waitPID)
+		restart.WaitForExit(*waitPID)
 	}
 
 	if *sysextCmd != "" {
@@ -756,7 +743,7 @@ func (st *state) notifyApp(appID, title, body string) {
 	go func() {
 		var img []byte
 		if p := bundlePath(path); p != "" {
-			img, _ = mygo.Shell.FileIcon(iconSource(p), 96)
+			img, _ = mygo.Shell.FileIcon(sysicon.Source(p), 96)
 		}
 		mygo.NewNotification(mygo.NotificationOptions{ID: "app:" + appID, Title: title, Body: body, Silent: true, Image: img}).Show()
 	}()

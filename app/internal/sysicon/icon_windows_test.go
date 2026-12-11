@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package sysicon
 
 import (
 	"os"
@@ -11,7 +11,7 @@ import (
 func TestIconSource(t *testing.T) {
 	win := os.Getenv("SystemRoot")
 	explorer := filepath.Join(win, "explorer.exe")
-	if !hasIcon(explorer) || iconSource(explorer) != explorer {
+	if !hasIcon(explorer) || Source(explorer) != explorer {
 		t.Fatal("explorer has its own icon")
 	}
 	// Chrome Remote Desktop's network helper has none; it borrows one
@@ -19,7 +19,7 @@ func TestIconSource(t *testing.T) {
 	if len(matches) == 0 {
 		t.Skip("Chrome Remote Desktop not installed")
 	}
-	src := iconSource(matches[0])
+	src := Source(matches[0])
 	if src == matches[0] || !hasIcon(src) {
 		t.Fatalf("no donor icon: %s", src)
 	}

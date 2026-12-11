@@ -13,6 +13,7 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 
+	"trafend.local/app/internal/quiet"
 	"trafend.local/core/pkg/apitypes"
 )
 
@@ -265,5 +266,5 @@ func (st *state) quiet() string {
 	if testing.Testing() {
 		return ""
 	}
-	return quietReason()
+	return quiet.Reason()
 }

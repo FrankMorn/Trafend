@@ -2,11 +2,12 @@ package main
 
 import (
 	"fmt"
-	"github.com/egoist/mygo"
-	"github.com/lobehub/lobe-mygo/pkg/layout"
 	goruntime "runtime"
 	"strings"
 	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/lobehub/lobe-mygo/pkg/layout"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/chart"
@@ -15,6 +16,7 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 
+	"trafend.local/app/internal/restart"
 	"trafend.local/core/pkg/apitypes"
 )
 
@@ -383,7 +385,7 @@ func (st *state) interceptBanner(c *ui.Context) {
 				"（"+strings.TrimPrefix(why, "av:")+"）",
 			func() {
 				button("重试", func() {
-					if relaunch() == nil {
+					if restart.Self() == nil {
 						mygo.App.Quit()
 					}
 				})
