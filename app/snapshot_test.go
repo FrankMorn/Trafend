@@ -1,0 +1,222 @@
+package main
+
+import (
+	"fmt"
+	"image/png"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"trafend.local/core/pkg/apitypes"
+)
+
+// TestSnapshots writes PNGs of every page to $SNAP (skipped without it).
+func TestSnapshots(t *testing.T) {
+	dir := os.Getenv("SNAP")
+	if dir == "" {
+		t.Skip("set SNAP=<dir>")
+	}
+	h := newHarness(t, true)
+	st := h.st
+	shot := func(name string) {
+		h.settle()
+		f, err := os.Create(filepath.Join(dir, "app-"+name+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		png.Encode(f, h.tt.Image())
+		f.Close()
+	}
+	for _, dark := range []bool{false, true} {
+		h.tt.SetDark(dark)
+		mode := map[bool]string{false: "light", true: "dark"}[dark]
+		st.goTo(route{page: "home"})
+		shot(mode + "-home")
+		st.r.intercept, st.r.interceptWhy = "simulator", "admin"
+		shot(mode + "-home-simulator")
+		st.r.interceptWhy = "av:WinDivert 文件不见了：WinDivert64.sys"
+		shot(mode + "-home-av")
+		st.r.interceptWhy = "admin"
+		st.r.status.LearningUntil = time.Now().Add(12 * time.Minute)
+		st.r.intercept = "service"
+		shot(mode + "-home-learning")
+		st.r.status.LearningUntil = time.Time{}
+		saved := st.r.apps
+		st.r.apps = append([]apitypes.AppStats(nil), saved...)
+		for i := range min(3, len(st.r.apps)) {
+			st.r.apps[i].Learned, st.r.apps[i].State = true, apitypes.Allowed
+		}
+		shot(mode + "-home-learned")
+		savedDNS := st.r.summary.DNS
+		st.r.summary.DNS = apitypes.DNSSummary{Provider: "Cloudflare", Encrypted: true, Healthy: true, SelfCheck: "ok", Queries: 18342, Blocked: 2107}
+		st.r.apps = nil
+		savedPrompts := st.r.prompts
+		st.r.prompts = nil
+		for i := range st.r.flow.Dests {
+			code := []string{"US", "JP", "CN", "SG", "DE", "HK", "IE", "NL"}[i%8]
+			st.r.flow.Dests[i].CountryCode, st.r.flow.Dests[i].Country = code, code
+		}
+		shot(mode + "-home-dns")
+		st.fl.hover = "a:" + firstFlowApp(st)
+		shot(mode + "-home-flow-hover")
+		st.fl.rng, st.fl.born = 1, nil
+		st.loadFlow()
+		shot(mode + "-home-flow-today")
+		st.fl.t = 14.5
+		shot(mode + "-home-flow-hour")
+		st.fl.rng, st.fl.t, st.fl.born = 0, 24, nil
+		st.loadFlow()
+		st.fl.hover = ""
+		st.r.summary.DNS.Encrypted, st.r.summary.DNS.Fallback = false, true
+		shot(mode + "-home-dns-fallback")
+		st.r.summary.DNS.Fallback = false
+		shot(mode + "-home-dns-plain")
+		st.r.summary.DNS = savedDNS
+		savedPriv := st.r.privacy
+		st.goTo(route{page: "privacy"})
+		h.settle()
+		time.Sleep(time.Second) // the real report arrives, then the sample replaces it
+		h.settle()
+		st.r.privacy = samplePrivacy()
+		st.r.risk = sampleRisk()
+		shot(mode + "-privacy")
+		st.privOpen = map[string]bool{"beacon:x": true}
+		h.tt.SetSize(1120, 2400)
+		shot(mode + "-privacy-risk")
+		h.tt.SetSize(1120, 760)
+		st.privOpen = nil
+		scanning := samplePrivacy()
+		scanning.Running = true
+		st.r.privacy, st.privScanAt = scanning, time.Now().Add(-2*time.Second)
+		shot(mode + "-privacy-scanning")
+		st.r.privacy, st.privScanAt = samplePrivacy(), time.Time{}
+		st.privOpen = map[string]bool{"sw:x": true}
+		shot(mode + "-privacy-evidence")
+		st.privOpen = nil
+		acked := samplePrivacy()
+		acked.Findings[2].Acked = true
+		st.r.privacy = acked
+		shot(mode + "-privacy-acked")
+		st.r.privacy = apitypes.PrivacyReport{At: time.Now().Add(-3 * time.Hour)}
+		shot(mode + "-privacy-clean")
+		st.r.privacy = samplePrivacy()
+		st.goTo(route{page: "home"})
+		h.settle()
+		st.r.risk = sampleRisk()
+		shot(mode + "-home-privacy")
+		h.tt.SetSize(1120, 1400)
+		shot(mode + "-home-risk")
+		h.tt.SetSize(1120, 760)
+		if len(st.r.apps) > 0 {
+			id := st.r.apps[0].ID
+			st.goTo(route{page: "app", appID: id})
+			h.settle()
+			st.r.behavior = sampleBehavior(id)
+			h.tt.SetSize(1120, 1600)
+			shot(mode + "-app-behavior")
+			h.tt.SetSize(1120, 760)
+		}
+		st.openLog(allLogs())
+		h.settle()
+		for i := range st.r.logPage.Items {
+			switch i {
+			case 0:
+				st.r.logPage.Items[i].Flags = []string{apitypes.FlagBeat, apitypes.FlagNew}
+			case 2:
+				st.r.logPage.Items[i].Flags = []string{apitypes.FlagUpload}
+			case 3:
+				st.r.logPage.Items[i].Flags = []string{apitypes.FlagNoDNS}
+			}
+		}
+		if s := st.r.logPage.Stats; s != nil {
+			s.Notable = 3
+		}
+		shot(mode + "-log-flags")
+		st.simulate("agent")
+		h.until(15*time.Second, func() bool { st.checkAgents(); h.settle(); return st.r.agentsSeen })
+		st.goTo(route{page: "agents"})
+		h.until(10*time.Second, func() bool { return len(st.r.agents) > 0 && len(st.r.agents[0].Places) >= 5 })
+		h.tt.SetSize(1120, 1000)
+		shot(mode + "-agents")
+		h.tt.SetSize(1120, 760)
+		st.r.risk = apitypes.RiskReport{}
+		st.goTo(route{page: "home"})
+		st.r.privacy = savedPriv
+		st.r.prompts = savedPrompts
+		st.r.apps = saved
+		st.r.apps = saved
+		st.r.status.Platform = "windivert"
+		st.pauseOpen = true
+		shot(mode + "-pause-gamemode")
+		st.pauseOpen = false
+		st.r.intercept = "simulator"
+		st.navOpen = false
+		shot(mode + "-home-rail")
+		st.navOpen = true
+		st.r.intercept, st.r.interceptWhy = "", ""
+		pt := ui.NewTester(st.panelView, panelW, panelH)
+		pt.SetDark(dark)
+		pt.Advance(400 * time.Millisecond)
+		pf, _ := os.Create(filepath.Join(dir, "app-"+mode+"-panel.png"))
+		png.Encode(pf, pt.Image())
+		pf.Close()
+		// a developer tool's question carries a hint: the panel grows
+		prompts := st.r.prompts
+		now := time.Now()
+		st.r.prompts = append([]apitypes.Prompt{{ID: "dev-snap", AppID: "dev:go", AppName: "Go", AppPath: `C:\Program Files\Go\bin\go.exe`,
+			Domain: "proxy.golang.org", Created: now, Expires: now.Add(15 * time.Second)}}, prompts...)
+		dt := ui.NewTester(st.panelView, panelW, st.panelHeight(st.r.prompts[0]))
+		dt.SetDark(dark)
+		dt.Advance(400 * time.Millisecond)
+		if !slices.ContainsFunc(dt.Texts(), func(s string) bool { return strings.Contains(s, "打开开发者模式") }) {
+			t.Errorf("dev panel has no dev-mode hint: %v", dt.Texts())
+		}
+		df, _ := os.Create(filepath.Join(dir, "app-"+mode+"-panel-dev.png"))
+		png.Encode(df, dt.Image())
+		df.Close()
+		// an unsigned program in Downloads: a line of caution
+		st.r.prompts = append([]apitypes.Prompt{{ID: "odd-snap", AppID: "odd", AppName: "setup", AppPath: `C:\Users\a\Downloads\setup.exe`,
+			Caution: "没有数字签名，又是从下载或临时文件夹里运行的，不像正常安装的软件。不认识它就拒绝。",
+			Created: now, Expires: now.Add(15 * time.Second)}}, prompts...)
+		ct := ui.NewTester(st.panelView, panelW, st.panelHeight(st.r.prompts[0]))
+		ct.SetDark(dark)
+		ct.Advance(400 * time.Millisecond)
+		cf, _ := os.Create(filepath.Join(dir, "app-"+mode+"-panel-caution.png"))
+		png.Encode(cf, ct.Image())
+		cf.Close()
+		st.r.prompts = prompts
+		st.goTo(route{page: "apps"})
+		shot(mode + "-apps")
+		if len(st.r.apps) > 0 {
+			st.openApp(st.r.apps[0].ID)
+			shot(mode + "-app")
+		}
+		q := allLogs()
+		q.kind = 1
+		st.openLog(q)
+		shot(mode + "-log")
+		if len(st.r.logPage.Items) > 0 {
+			rec := st.r.logPage.Items[0]
+			st.record, st.moreInfo = &rec, true
+			shot(mode + "-record")
+			st.record = nil
+		}
+		st.goTo(route{page: "settings"})
+		shot(mode + "-settings")
+	}
+	// the whole settings page at once
+	full := ui.NewTester(st.view, 1120, 3200)
+	full.Advance(400 * time.Millisecond)
+	ff, _ := os.Create(filepath.Join(dir, "app-settings-full.png"))
+	png.Encode(ff, full.Image())
+	ff.Close()
+	h.st.prefs.Onboarded = false
+	h.tt.SetDark(false)
+	shot("light-welcome")
+	fmt.Println("snapshots in", dir)
+}

@@ -1,0 +1,117 @@
+package main
+
+// System notifications: prompts, blocked connections, denied apps.
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/feedback"
+
+	"trafend.local/app/internal/sysicon"
+	"trafend.local/core/pkg/apitypes"
+)
+
+func (st *state) notifyPrompt(apitypes.Prompt) {
+	st.syncPanel() // the floating panel asks; no system notification
+}
+
+// notifyBlocked sends at most one notification every 10 seconds.
+var lastBlockNote time.Time
+
+func (st *state) notifyBlocked(cs []apitypes.Connection) {
+	if st.win == nil {
+		return
+	}
+	var blocked []apitypes.Connection
+	for _, c := range cs {
+		if c.Verdict == "block" {
+			blocked = append(blocked, c)
+		}
+	}
+	if len(blocked) == 0 || time.Since(lastBlockNote) < 10*time.Second {
+		return
+	}
+	lastBlockNote = time.Now()
+	c := blocked[0]
+	// the app in the title and the address on a line of its own: a long
+	// address in a sentence wraps at its hyphens
+	title := "已拦截 " + c.AppName
+	body := toastHost(c.Domain) + " · " + c.Reason.Text
+	if len(blocked) > 1 {
+		body += fmt.Sprintf("\n另有 %d 次", len(blocked)-1)
+	}
+	st.notifyApp(c.AppID, title, body)
+}
+
+// toastHost fits an address on one line of a notification by dropping its
+// leading labels: nw-umwatson.events.data.microsoft.com → …events.data.microsoft.com.
+func toastHost(d string) string {
+	const max = 30
+	cut := false
+	for len(d) > max && strings.Count(d, ".") >= 2 {
+		d = d[strings.IndexByte(d, '.')+1:]
+		cut = true
+	}
+	if cut {
+		return "…" + d
+	}
+	return d
+}
+
+// notifyApp shows a notification with the app's own icon (the balloon's
+// large icon on Windows); clicking it opens the app's page.
+func (st *state) notifyApp(appID, title, body string) {
+	path := st.appPath(appID)
+	go func() {
+		var img []byte
+		if p := bundlePath(path); p != "" {
+			img, _ = mygo.Shell.FileIcon(sysicon.Source(p), 96)
+		}
+		mygo.NewNotification(mygo.NotificationOptions{ID: "app:" + appID, Title: title, Body: body, Silent: true, Image: img}).Show()
+	}()
+}
+
+// deniedTries counts blocked connections of apps the user switched off,
+// to tell them once when such an app keeps trying (a feature of it may
+// be broken because of Trafend).
+var (
+	deniedTries = map[string][]time.Time{}
+	deniedTold  = map[string]time.Time{}
+)
+
+// watchDenied: an app the user denied tried 5 times within 2 minutes →
+// one notification per app per 6 hours, which leads to its switch.
+func (st *state) watchDenied(cs []apitypes.Connection) {
+	if st.win == nil {
+		return
+	}
+	now := time.Now()
+	for _, c := range cs {
+		if c.Verdict != "block" || c.Reason.Decider != apitypes.DeciderAppOff || c.AppID == "" {
+			continue
+		}
+		ts := append(deniedTries[c.AppID], now)
+		for len(ts) > 0 && now.Sub(ts[0]) > 2*time.Minute {
+			ts = ts[1:]
+		}
+		deniedTries[c.AppID] = ts
+		if len(ts) >= 5 && now.Sub(deniedTold[c.AppID]) > 6*time.Hour {
+			deniedTold[c.AppID] = now
+			st.notifyApp(c.AppID, c.AppName+" 一直想联网，但被你拒绝了",
+				"如果它有功能不正常，可能就是这个原因。点这里可以重新允许它联网。")
+		}
+	}
+}
+
+// toastHost shows lobe toasts; it is drawn once per frame.
+func (st *state) toastHost(c *ui.Context) {
+	st.ctx = c
+	st.toastFn = func(title, desc string) {
+		feedback.ShowToast(c, feedback.ToastProps{Title: title, Description: desc})
+	}
+	feedback.ToastHost(c, feedback.ToastHostProps{})
+}
