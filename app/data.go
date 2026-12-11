@@ -214,7 +214,12 @@ func (st *state) refreshPage() {
 		st.loadDetail(st.route.appID)
 		st.loadBehavior(st.route.appID)
 	case "log":
-		st.loadLog(false)
+		// news comes all the time: reload at most every five seconds
+		if time.Since(st.lastLQT) < 5*time.Second {
+			st.r.dirty = true
+		} else {
+			st.loadLog(false)
+		}
 	case "settings":
 		st.loadUsage()
 	case "privacy":
@@ -315,6 +320,10 @@ func (st *state) loadLog(more bool) {
 		}
 	}
 	st.r.logLoading = true
+	if !more {
+		st.lastLQT = time.Now()
+		st.noteLogQuery()
+	}
 	st.r.logSeq++
 	seq := st.r.logSeq
 	call(st, apitypes.MLog, q, func(p apitypes.LogPage) {

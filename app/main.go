@@ -74,7 +74,7 @@ type logQuery struct {
 	text   string
 	order  string // new / old
 	rng    string // today / 7d
-	// session: one AI agent session (from the AI 助手 page)
+	// session: one AI agent session (from the AI 工具 page)
 	session, sessionName string
 }
 
@@ -116,8 +116,8 @@ type state struct {
 	onceFor     string            // the prompt whose 记住我的选择 is unticked
 	quietTest   string            // tests: stands in for quietReason
 	riskToldAt  time.Time         // the last risk notification
-	agRange     int               // AI 助手: 0 today, 1 last 7 days
-	agOpen      map[string]bool   // AI 助手: sessions opened
+	agRange     int               // AI 工具: 0 today, 1 last 7 days
+	agOpen      map[string]bool   // AI 工具: sessions opened
 	edits       map[string]string // advanced text settings being edited
 	promptLater map[string]bool   // prompts put off in the panel ("稍后决定")
 	panel       *mygo.Window      // the floating prompt window
@@ -133,8 +133,10 @@ type state struct {
 	toastFn func(title, desc string)
 	quit    func()
 	dataDir string
-	lastLQ  string
-	lastLQT time.Time
+	lastLQ  string    // the log query last asked for
+	lastLQT time.Time // when the log was last loaded
+	lqKey   string    // the log query without its search text
+	lqText  string    // the search text, to wait for typing to pause
 }
 
 func newState() *state {
@@ -576,6 +578,33 @@ func (st *state) loop(embed bool) {
 			st.connect(false, 0)
 		}
 	}
+}
+
+// followLogQuery loads the log at once when a tab or filter changes, and
+// a moment after typing in the search box pauses.
+func (st *state) followLogQuery() {
+	q := st.logQuery()
+	text := q.Search
+	q.Search = ""
+	key, _ := json.Marshal(q)
+	if string(key) != st.lqKey {
+		st.loadLog(false)
+		return
+	}
+	if text != st.lqText {
+		st.lqText = text
+		time.AfterFunc(350*time.Millisecond, func() { st.postUI(st.debounceLog) })
+	}
+}
+
+// noteLogQuery remembers the query being loaded.
+func (st *state) noteLogQuery() {
+	q := st.logQuery()
+	full, _ := json.Marshal(q)
+	st.lqText, st.lastLQ = q.Search, string(full)
+	q.Search = ""
+	key, _ := json.Marshal(q)
+	st.lqKey = string(key)
 }
 
 func (st *state) debounceLog() {

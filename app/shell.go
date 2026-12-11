@@ -26,7 +26,7 @@ var navItems = []navEntry{
 	{"home", "概览", lucide.House},
 	{"apps", "应用", lucide.LayoutGrid},
 	{"log", "记录", lucide.ScrollText},
-	{"agents", "AI 助手", lucide.Bot},
+	{"agents", "AI 工具联网", lucide.SquareTerminal},
 	{"privacy", "隐私体检", lucide.ScanEye},
 	{"settings", "设置", lucide.Settings},
 }

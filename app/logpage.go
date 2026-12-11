@@ -27,7 +27,10 @@ var reasonOptions = []string{
 }
 
 func (st *state) logPage(c *ui.Context, tk *theme.Tokens) {
+	st.followLogQuery()
 	p := st.r.logPage
+	// the rows of the last query fade while the new one loads
+	stale := st.r.logLoading && !sameQuery(st.logQuery(), st.r.logLoaded)
 	listPage(c, func() {
 		toolbar(c, &st.lq.text, "搜索应用、网站或地址", func() {
 			selectBox(c, &st.lq.reason, 160, reasonOptions...)
@@ -49,7 +52,7 @@ func (st *state) logPage(c *ui.Context, tk *theme.Tokens) {
 		}
 		if s := st.lq.session; s != "" {
 			chips = append(chips, func() {
-				display.Tag(c.Key("session"), "AI 助手："+st.lq.sessionName, display.TagProps{Closable: true,
+				display.Tag(c.Key("session"), "AI 工具："+st.lq.sessionName, display.TagProps{Closable: true,
 					OnClose: func() { st.lq.session, st.lq.sessionName = "", "" }})
 			})
 		}
@@ -88,13 +91,17 @@ func (st *state) logPage(c *ui.Context, tk *theme.Tokens) {
 			}
 			return emptyState(c, "没有符合条件的记录", "换个关键词或去掉一些筛选试试")
 		}
-		return ui.List(c, &st.logList, len(p.Items), func(i int) {
+		l := ui.List(c, &st.logList, len(p.Items), func(i int) {
 			if i >= len(p.Items)-30 && p.Next != "" {
 				st.loadLog(true) // 快滚到底时加载下一页
 			}
 			e := p.Items[i]
 			row(func() { st.logItem(c, tk, e) })
 		})
+		if stale {
+			l.Opacity(0.45)
+		}
+		return l
 	})
 }
 

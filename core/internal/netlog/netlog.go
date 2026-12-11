@@ -875,15 +875,14 @@ func (l *Log) Query(q apitypes.LogQuery) (apitypes.LogPage, error) {
 	}
 	var page apitypes.LogPage
 	cond := strings.Join(where, " AND ")
-	if err := l.db.QueryRow(`SELECT COUNT(*) FROM connections WHERE `+cond, args...).Scan(&page.Total); err != nil {
-		return page, err
-	}
 	if q.Cursor == "" {
 		s, err := l.stats(cond, args)
 		if err != nil {
 			return page, err
 		}
-		page.Stats = s
+		page.Stats, page.Total = s, s.Blocked+s.Allowed
+	} else if err := l.db.QueryRow(`SELECT COUNT(*) FROM connections WHERE `+cond, args...).Scan(&page.Total); err != nil {
+		return page, err
 	}
 	order, cmp := "DESC", "<"
 	if q.Oldest {
@@ -958,44 +957,78 @@ func parseCursor(s string) (int64, int64, bool) {
 
 // stats sums up the records matching cond.
 func (l *Log) stats(cond string, args []any) (*apitypes.LogStats, error) {
-	s := &apitypes.LogStats{}
-	err := l.db.QueryRow(`SELECT COALESCE(SUM(verdict = 'block'), 0), COALESCE(SUM(verdict != 'block'), 0),
-		COALESCE(SUM(bytes_in + bytes_out), 0), COUNT(DISTINCT app_id), COALESCE(SUM(flags != ''), 0) FROM connections WHERE `+cond, args...).
-		Scan(&s.Blocked, &s.Allowed, &s.Bytes, &s.Apps, &s.Notable)
+	// one pass: everything below is summed from these groups
+	rows, err := l.db.Query(`SELECT verdict = 'block', CASE WHEN list != '' THEN list ELSE decider END,
+		app_id, MAX(app_name), CASE WHEN domain != '' THEN domain ELSE remote_ip END,
+		COUNT(*), COALESCE(SUM(bytes_in + bytes_out), 0), COALESCE(SUM(flags != ''), 0)
+		FROM connections WHERE `+cond+` GROUP BY 1, 2, 3, 5`, args...)
 	if err != nil {
 		return nil, err
 	}
-	top := func(sel, extra string) ([]apitypes.LogCount, error) {
-		rows, err := l.db.Query(`SELECT `+sel+`, COUNT(*) n FROM connections WHERE `+cond+extra+
-			` GROUP BY 1 ORDER BY n DESC LIMIT 3`, args...)
-		if err != nil {
+	defer rows.Close()
+	type group struct {
+		blocked           bool
+		reason, app, site string
+		name              string
+		n                 int
+	}
+	s := &apitypes.LogStats{}
+	var gs []group
+	apps := map[string]bool{}
+	for rows.Next() {
+		var g group
+		var bytes int64
+		var notable int
+		if err := rows.Scan(&g.blocked, &g.reason, &g.app, &g.name, &g.site, &g.n, &bytes, &notable); err != nil {
 			return nil, err
 		}
-		defer rows.Close()
-		var out []apitypes.LogCount
-		for rows.Next() {
-			var c apitypes.LogCount
-			if err := rows.Scan(&c.Key, &c.Name, &c.Count); err != nil {
-				return nil, err
-			}
-			if c.Key != "" {
-				out = append(out, c)
-			}
+		if g.blocked {
+			s.Blocked += g.n
+		} else {
+			s.Allowed += g.n
 		}
-		return out, rows.Err()
+		s.Bytes += bytes
+		s.Notable += notable
+		apps[g.app] = true
+		gs = append(gs, g)
 	}
-	blocked := " AND verdict = 'block'"
-	if s.Blocked == 0 {
-		blocked = ""
-	}
-	if s.Reasons, err = top(`CASE WHEN list != '' THEN list ELSE decider END, ''`, " AND verdict = 'block'"); err != nil {
+	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if s.TopApps, err = top(`app_id, MAX(app_name)`, blocked); err != nil {
-		return nil, err
+	s.Apps = len(apps)
+	// the top three by count; blocked ones when anything was blocked
+	top := func(key func(group) (string, string), only bool) []apitypes.LogCount {
+		sum := map[string]*apitypes.LogCount{}
+		for _, g := range gs {
+			if only && !g.blocked {
+				continue
+			}
+			k, name := key(g)
+			if k == "" {
+				continue
+			}
+			c := sum[k]
+			if c == nil {
+				c = &apitypes.LogCount{Key: k, Name: name}
+				sum[k] = c
+			}
+			c.Count += g.n
+		}
+		out := make([]apitypes.LogCount, 0, len(sum))
+		for _, c := range sum {
+			out = append(out, *c)
+		}
+		slices.SortFunc(out, func(a, b apitypes.LogCount) int {
+			if a.Count != b.Count {
+				return b.Count - a.Count
+			}
+			return strings.Compare(a.Key, b.Key)
+		})
+		return out[:min(3, len(out))]
 	}
-	if s.TopSites, err = top(`CASE WHEN domain != '' THEN domain ELSE remote_ip END, ''`, blocked); err != nil {
-		return nil, err
-	}
+	blocked := s.Blocked > 0
+	s.Reasons = top(func(g group) (string, string) { return g.reason, "" }, true)
+	s.TopApps = top(func(g group) (string, string) { return g.app, g.name }, blocked)
+	s.TopSites = top(func(g group) (string, string) { return g.site, "" }, blocked)
 	return s, nil
 }
