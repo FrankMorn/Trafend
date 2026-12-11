@@ -720,11 +720,29 @@ func (st *state) notifyBlocked(cs []apitypes.Connection) {
 	}
 	lastBlockNote = time.Now()
 	c := blocked[0]
-	body := c.AppName + " → " + c.Domain + "（" + c.Reason.Text + "）"
+	// the app in the title and the address on a line of its own: a long
+	// address in a sentence wraps at its hyphens
+	title := "已拦截 " + c.AppName
+	body := toastHost(c.Domain) + " · " + c.Reason.Text
 	if len(blocked) > 1 {
-		body += fmt.Sprintf("，另有 %d 次", len(blocked)-1)
+		body += fmt.Sprintf("\n另有 %d 次", len(blocked)-1)
 	}
-	st.notifyApp(c.AppID, "Trafend 拦截了一次连接", body)
+	st.notifyApp(c.AppID, title, body)
+}
+
+// toastHost fits an address on one line of a notification by dropping its
+// leading labels: nw-umwatson.events.data.microsoft.com → …events.data.microsoft.com.
+func toastHost(d string) string {
+	const max = 30
+	cut := false
+	for len(d) > max && strings.Count(d, ".") >= 2 {
+		d = d[strings.IndexByte(d, '.')+1:]
+		cut = true
+	}
+	if cut {
+		return "…" + d
+	}
+	return d
 }
 
 // notifyApp shows a notification with the app's own icon (the balloon's
