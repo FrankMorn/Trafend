@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"trafend.local/core/internal/catalog"
 )
 
 func TestPick(t *testing.T) {
@@ -31,8 +33,8 @@ func TestMeasureLive(t *testing.T) {
 		t.Skip("set TRAFEND_NET=1")
 	}
 	lat := map[string]time.Duration{}
-	for _, p := range AutoCandidates {
-		for _, raw := range Presets[p] {
+	for _, p := range AutoCandidates() {
+		for _, raw := range Presets()[p] {
 			u, _ := ParseUpstream(raw)
 			d, err := Measure(context.Background(), u, 3)
 			t.Logf("%-10s %-60s %v %v", p, raw[:min(len(raw), 60)], d, err)
@@ -59,5 +61,23 @@ func TestKeep(t *testing.T) {
 	}
 	if Keep("quad9", "alidns", map[string]time.Duration{"quad9": 300 * ms, "alidns": 20 * ms}) {
 		t.Error("kept one far slower")
+	}
+}
+
+// TestLoadCatalog: resolver presets from the catalog are checked: every
+// provider settings offers stays, and every resolver parses.
+func TestLoadCatalog(t *testing.T) {
+	defer LoadCatalog(catalog.Builtin().Files["dns.json"])
+	for _, bad := range []string{
+		`{"presets":{"cloudflare":{"urls":["dot://x"]}},"auto":["cloudflare"]}`,
+		`{"presets":{"cloudflare":{"urls":["ftp://x"]},"quad9":{"urls":["dot://x"]},"adguard":{"urls":["dot://x"]},"alidns":{"urls":["dot://x"]},"dnspod":{"urls":["dot://x"]}},"auto":["cloudflare"]}`,
+		`{"presets":{"cloudflare":{"urls":["dot://x"]},"quad9":{"urls":["dot://x"]},"adguard":{"urls":["dot://x"]},"alidns":{"urls":["dot://x"]},"dnspod":{"urls":["dot://x"]}},"auto":["nope"]}`,
+	} {
+		if LoadCatalog([]byte(bad)) == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+	if a := AutoCandidates(); len(a) != 4 || a[0] != "cloudflare" || !Filtering("quad9") || Filtering("alidns") {
+		t.Fatalf("built-in presets replaced: %v", a)
 	}
 }

@@ -4,12 +4,16 @@
 package verdict
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
 	"net/netip"
 	"strings"
 	"sync"
 	"sync/atomic"
 
 	"trafend.local/core/internal/apps"
+	"trafend.local/core/internal/catalog"
 	"trafend.local/core/internal/config"
 	"trafend.local/core/internal/known"
 	"trafend.local/core/internal/lists"
@@ -52,35 +56,63 @@ type Pipeline struct {
 	portalOK map[string]bool // captive portal domains allowed for now
 }
 
-// connectivity check domains, always allowed and never filtered.
-var connectivity = map[string]bool{
-	"captive.apple.com": true, "www.apple.com.edgekey.net": false,
-	"connectivitycheck.gstatic.com": true, "clients3.google.com": true,
-	"www.msftconnecttest.com": true, "dns.msftncsi.com": true, "www.msftncsi.com": true,
-	"detectportal.firefox.com": true, "nmcheck.gnome.org": true,
+// verdictCatalog is the part of dns.json the verdict uses.
+type verdictCatalog struct {
+	BypassDoH struct {
+		Domains []string `json:"domains"`
+		IPs     []string `json:"ips"`
+	} `json:"bypassDoH"`
+	Connectivity []string `json:"connectivity"`
+}
+
+// dnsFacts are connectivity check domains (always allowed and never
+// filtered) and the encrypted-DNS servers apps use to bypass the system
+// DNS, by name and address.
+type dnsFacts struct {
+	connectivity map[string]bool
+	doh          map[string]bool
+	dohIPs       map[netip.Addr]bool
+}
+
+var facts atomic.Pointer[dnsFacts]
+
+func init() {
+	if err := LoadCatalog(catalog.Builtin().Files["dns.json"]); err != nil {
+		panic("verdict: dns.json: " + err.Error())
+	}
+}
+
+// LoadCatalog checks the connectivity checks and bypass resolvers of a
+// catalog's dns.json and, when they are sound, puts them in use.
+func LoadCatalog(data []byte) error {
+	var c verdictCatalog
+	if err := json.Unmarshal(data, &c); err != nil {
+		return err
+	}
+	f := &dnsFacts{connectivity: map[string]bool{}, doh: map[string]bool{}, dohIPs: map[netip.Addr]bool{}}
+	for _, d := range c.Connectivity {
+		f.connectivity[lists.Normalize(d)] = true
+	}
+	for _, d := range c.BypassDoH.Domains {
+		f.doh[lists.Normalize(d)] = true
+	}
+	for _, s := range c.BypassDoH.IPs {
+		ip, err := netip.ParseAddr(s)
+		if err != nil {
+			return fmt.Errorf("bypass resolver: %w", err)
+		}
+		f.dohIPs[ip] = true
+	}
+	if len(f.connectivity) == 0 || len(f.doh) == 0 {
+		return errors.New("no connectivity checks or bypass resolvers")
+	}
+	facts.Store(f)
+	return nil
 }
 
 // IsConnectivityCheck reports whether domain is a system connectivity check.
-func IsConnectivityCheck(domain string) bool { return connectivity[lists.Normalize(domain)] }
-
-// knownDoH are encrypted-DNS servers apps use to bypass the system DNS.
-var knownDoH = map[string]bool{
-	"dns.google": true, "dns.google.com": true, "cloudflare-dns.com": true,
-	"mozilla.cloudflare-dns.com": true, "chrome.cloudflare-dns.com": true,
-	"one.one.one.one": true, "1dot1dot1dot1.cloudflare-dns.com": true,
-	"dns.quad9.net": true, "dns9.quad9.net": true, "dns.adguard.com": true,
-	"dns.adguard-dns.com": true, "doh.opendns.com": true, "dns.nextdns.io": true,
-	"doh.cleanbrowsing.org": true, "dns.alidns.com": true, "doh.pub": true, "doh.360.cn": true,
-}
-
-var knownDoHIPs = map[netip.Addr]bool{}
-
-func init() {
-	for _, s := range []string{"8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "1.1.1.2", "1.0.0.2",
-		"9.9.9.9", "149.112.112.112", "94.140.14.14", "94.140.15.15", "223.5.5.5", "223.6.6.6",
-		"2001:4860:4860::8888", "2001:4860:4860::8844", "2606:4700:4700::1111", "2606:4700:4700::1001"} {
-		knownDoHIPs[netip.MustParseAddr(s)] = true
-	}
+func IsConnectivityCheck(domain string) bool {
+	return facts.Load().connectivity[lists.Normalize(domain)]
 }
 
 // ListText is the plain-words name of each list category.
@@ -149,7 +181,7 @@ func decideInternal(p *Pipeline, s *Subject) (Result, bool) {
 		return allow(apitypes.DeciderInternal, "本机内部连接")
 	case s.Protocol == "udp" && (s.Port == 67 || s.Port == 68 || s.Port == 546 || s.Port == 547):
 		return allow(apitypes.DeciderInternal, "获取网络地址（DHCP）")
-	case s.Domain != "" && connectivity[s.Domain]:
+	case s.Domain != "" && facts.Load().connectivity[s.Domain]:
 		return allow(apitypes.DeciderInternal, "系统联网检测")
 	}
 	if s.Domain != "" {
@@ -255,7 +287,7 @@ func decideBypass(p *Pipeline, s *Subject) (Result, bool) {
 		}
 		return block(apitypes.DeciderBypass, "它想绕过 Trafend 自己查网址")
 	}
-	if s.Port == 443 && (knownDoH[s.Domain] || (s.Domain == "" && knownDoHIPs[s.IP])) {
+	if s.Port == 443 && (facts.Load().doh[s.Domain] || (s.Domain == "" && facts.Load().dohIPs[s.IP])) {
 		return block(apitypes.DeciderBypass, "它想用自带的加密 DNS 绕过 Trafend")
 	}
 	return Result{}, false

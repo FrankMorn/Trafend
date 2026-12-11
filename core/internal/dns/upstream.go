@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -13,9 +14,12 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	mdns "github.com/miekg/dns"
+
+	"trafend.local/core/internal/catalog"
 )
 
 // Upstream answers DNS queries.
@@ -26,26 +30,80 @@ type Upstream interface {
 	ZeroIPBlocks() bool
 }
 
-// Presets of encrypted resolvers (design §4.3).
-var Presets = map[string][]string{
-	"cloudflare": {"dot://security.cloudflare-dns.com?bootstrap=1.1.1.2&name=Cloudflare&blocked=zeroip",
-		"doh://security.cloudflare-dns.com/dns-query?bootstrap=1.0.0.2&name=Cloudflare&blocked=zeroip"},
-	"quad9": {"dot://dns.quad9.net?bootstrap=9.9.9.9&name=Quad9&blocked=empty",
-		"doh://dns.quad9.net/dns-query?bootstrap=149.112.112.112&name=Quad9&blocked=empty"},
-	"adguard": {"dot://dns.adguard-dns.com?bootstrap=94.140.14.14&name=AdGuard&blocked=zeroip",
-		"doh://dns.adguard-dns.com/dns-query?bootstrap=94.140.15.15&name=AdGuard&blocked=zeroip"},
-	"alidns": {"dot://dns.alidns.com?bootstrap=223.5.5.5&name=阿里 DNS",
-		"doh://dns.alidns.com/dns-query?bootstrap=223.6.6.6&name=阿里 DNS"},
-	"dnspod": {"dot://dot.pub?bootstrap=1.12.12.12&name=腾讯 DNSPod",
-		"doh://doh.pub/dns-query?bootstrap=120.53.53.53&name=腾讯 DNSPod"},
+// The encrypted resolvers come from dns.json in the catalog (design §4.3).
+type dnsCatalog struct {
+	Presets map[string]struct {
+		Name      string   `json:"name"`
+		Filtering bool     `json:"filtering,omitempty"` // also blocks known malicious sites
+		URLs      []string `json:"urls"`
+	} `json:"presets"`
+	Auto []string `json:"auto"` // what "auto" chooses from, in order
 }
+
+type presetSet struct {
+	urls      map[string][]string
+	auto      []string
+	filtering map[string]bool
+}
+
+var presets atomic.Pointer[presetSet]
+
+// requiredPresets are the providers settings offer: a catalog must keep them.
+var requiredPresets = []string{"cloudflare", "quad9", "adguard", "alidns", "dnspod"}
+
+func init() {
+	if err := LoadCatalog(catalog.Builtin().Files["dns.json"]); err != nil {
+		panic("dns: dns.json: " + err.Error())
+	}
+}
+
+// LoadCatalog checks the resolver presets of a catalog and, when they are
+// sound, puts them in use.
+func LoadCatalog(data []byte) error {
+	var c dnsCatalog
+	if err := json.Unmarshal(data, &c); err != nil {
+		return err
+	}
+	s := &presetSet{urls: map[string][]string{}, filtering: map[string]bool{}}
+	for k, p := range c.Presets {
+		if len(p.URLs) == 0 {
+			return fmt.Errorf("preset %q has no resolvers", k)
+		}
+		for _, raw := range p.URLs {
+			if _, err := ParseUpstream(raw); err != nil {
+				return fmt.Errorf("preset %q: %w", k, err)
+			}
+		}
+		s.urls[k] = p.URLs
+		s.filtering[k] = p.Filtering
+	}
+	for _, k := range requiredPresets {
+		if s.urls[k] == nil {
+			return fmt.Errorf("preset %q is missing", k)
+		}
+	}
+	if len(c.Auto) == 0 {
+		return errors.New("auto chooses from nothing")
+	}
+	for _, k := range c.Auto {
+		if s.urls[k] == nil {
+			return fmt.Errorf("auto: no preset %q", k)
+		}
+	}
+	s.auto = c.Auto
+	presets.Store(s)
+	return nil
+}
+
+// Presets are the resolvers of each provider settings offer.
+func Presets() map[string][]string { return presets.Load().urls }
 
 // AutoCandidates are what "auto" chooses from; Filtering ones also block
 // known malicious sites, so they win unless clearly slower.
-var (
-	AutoCandidates = []string{"cloudflare", "quad9", "alidns", "dnspod"}
-	Filtering      = map[string]bool{"cloudflare": true, "quad9": true}
-)
+func AutoCandidates() []string { return slices.Clone(presets.Load().auto) }
+
+// Filtering reports a provider that also blocks known malicious sites.
+func Filtering(p string) bool { return presets.Load().filtering[p] }
 
 // Measure is how fast u answers: the median of n lookups (each through a
 // fresh name, so no cache answers), or an error when it does not answer.
@@ -83,7 +141,7 @@ func Keep(cur, pick string, lat map[string]time.Duration) bool {
 	if !ok || cur == pick {
 		return ok
 	}
-	if Filtering[pick] && !Filtering[cur] {
+	if Filtering(pick) && !Filtering(cur) {
 		return false // a filtering one has become usable
 	}
 	b := lat[pick]
@@ -94,7 +152,7 @@ func Keep(cur, pick string, lat map[string]time.Duration) bool {
 // the fastest, unless a filtering one is nearly as fast.
 func Pick(lat map[string]time.Duration) (string, bool) {
 	best, bestT := "", time.Duration(0)
-	for _, p := range AutoCandidates {
+	for _, p := range AutoCandidates() {
 		if t, ok := lat[p]; ok && (best == "" || t < bestT) {
 			best, bestT = p, t
 		}
@@ -102,12 +160,12 @@ func Pick(lat map[string]time.Duration) (string, bool) {
 	if best == "" {
 		return "", false
 	}
-	if Filtering[best] {
+	if Filtering(best) {
 		return best, true
 	}
 	limit := max(bestT*3/2, bestT+60*time.Millisecond)
-	for _, p := range AutoCandidates {
-		if t, ok := lat[p]; ok && Filtering[p] && t <= limit {
+	for _, p := range AutoCandidates() {
+		if t, ok := lat[p]; ok && Filtering(p) && t <= limit {
 			return p, true
 		}
 	}

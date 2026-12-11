@@ -209,7 +209,8 @@ func (e *Engine) loadCatalog() {
 	}
 	load := func(b catalog.Bundle) error {
 		return errors.Join(known.Load(b.Files["agents.json"]), lists.LoadCatalog(b.Files["lists.json"]),
-			privacy.LoadCatalog(b.Files["privacy.json"]))
+			privacy.LoadCatalog(b.Files["privacy.json"]), dns.LoadCatalog(b.Files["dns.json"]),
+			verdict.LoadCatalog(b.Files["dns.json"]))
 	}
 	if err := load(b); err != nil {
 		e.log.Warn("catalog: using the built-in one", "from", b.Source, "err", err)
@@ -501,8 +502,8 @@ func (e *Engine) pickDNS(ctx context.Context, soon bool) {
 	var mu sync.Mutex
 	lat := map[string]time.Duration{}
 	var wg sync.WaitGroup
-	for _, p := range dns.AutoCandidates {
-		for _, raw := range dns.Presets[p] {
+	for _, p := range dns.AutoCandidates() {
+		for _, raw := range dns.Presets()[p] {
 			u, err := dns.ParseUpstream(raw)
 			if err != nil {
 				continue
@@ -607,13 +608,13 @@ func (e *Engine) upstreams() *dns.Group {
 	case "auto":
 		// the chosen one first, the others behind it for failover
 		order := []string{e.autoPick}
-		for _, p := range dns.AutoCandidates {
+		for _, p := range dns.AutoCandidates() {
 			if p != e.autoPick {
 				order = append(order, p)
 			}
 		}
 		for _, p := range order {
-			for _, raw := range dns.Presets[p] {
+			for _, raw := range dns.Presets()[p] {
 				if u, err := dns.ParseUpstream(raw); err == nil {
 					ups = append(ups, u)
 				}
@@ -629,14 +630,14 @@ func (e *Engine) upstreams() *dns.Group {
 			ups = append(ups, u)
 		}
 	default:
-		for _, raw := range dns.Presets[provider] {
+		for _, raw := range dns.Presets()[provider] {
 			if u, err := dns.ParseUpstream(raw); err == nil {
 				ups = append(ups, u)
 			}
 		}
 	}
 	if len(ups) == 0 { // never leave the user without DNS
-		for _, raw := range dns.Presets["cloudflare"] {
+		for _, raw := range dns.Presets()["cloudflare"] {
 			u, _ := dns.ParseUpstream(raw)
 			ups = append(ups, u)
 		}
