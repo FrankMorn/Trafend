@@ -20,6 +20,9 @@ func TestAgentOf(t *testing.T) {
 		{`C:\Program Files\nodejs\node.exe`, `node server.js`, ""},
 		{`C:\Users\a\Downloads\claude.exe`, "", ""}, // a lookalike outside installed places
 		{"/usr/bin/git", "", ""},
+		{"/Users/a/.local/share/claude/versions/2.1.337", "", "claude"}, // Claude Code's native build on macOS
+		{"/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex", "", "codex"},
+		{"/Users/a/.cache/versions/1.2.3", "", ""}, // a versions folder of something else
 	} {
 		got, _ := AgentOf(c.path, c.cmd)
 		if got != c.want {

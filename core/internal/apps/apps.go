@@ -283,6 +283,10 @@ func DisplayName(p string) string {
 		}
 	}
 	b := path.Base(p)
+	// ~/.local/share/claude/versions/2.1.337: Claude Code on macOS
+	if dir := path.Dir(p); versionFolder.MatchString(b) && path.Base(dir) == "versions" && path.Dir(dir) != "." {
+		return path.Base(path.Dir(dir))
+	}
 	if strings.EqualFold(path.Ext(b), ".exe") {
 		b = b[:len(b)-4]
 	}

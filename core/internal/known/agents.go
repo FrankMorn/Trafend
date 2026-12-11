@@ -172,13 +172,25 @@ func WantsCmdline(path string) bool {
 // exeName is an executable's name in lower case without .exe. A program
 // that updates itself in place renames the running file first
 // (claude.exe.old.1796862001606.34360): that is still claude.
+//
+// On macOS Claude Code runs as ~/.local/share/claude/versions/2.1.337:
+// a file named after its version in a versions folder is the program the
+// folder above is named after.
 func exeName(path string) string {
-	base := strings.ToLower(filepath.Base(strings.ReplaceAll(path, "\\", "/")))
+	slashed := strings.ReplaceAll(path, "\\", "/")
+	base := strings.ToLower(filepath.Base(slashed))
+	if versionName.MatchString(base) {
+		if dir := filepath.Dir(slashed); strings.EqualFold(filepath.Base(dir), "versions") {
+			return strings.ToLower(filepath.Base(filepath.Dir(dir)))
+		}
+	}
 	if i := strings.Index(base, ".exe."); i > 0 {
 		base = base[:i]
 	}
 	return strings.TrimSuffix(base, ".exe")
 }
+
+var versionName = regexp.MustCompile(`^v?\d+(\.\d+)+$`)
 
 // Where an agent session's connection went.
 const (

@@ -99,3 +99,16 @@ func windowsPaths(t *testing.T) {
 		t.Skip("Windows paths")
 	}
 }
+
+func TestDisplayName(t *testing.T) {
+	for in, want := range map[string]string{
+		"/Users/a/.local/share/claude/versions/2.1.337":                "claude",
+		"/Applications/Visual Studio Code.app/Contents/MacOS/Electron": "Visual Studio Code",
+		"/opt/tool/1.2.3": "1.2.3", // a version-named file elsewhere
+		"/usr/bin/curl":   "curl",
+	} {
+		if got := DisplayName(in); got != want {
+			t.Errorf("%s: %q, want %q", in, got, want)
+		}
+	}
+}

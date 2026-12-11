@@ -23,6 +23,9 @@ package main
 typedef void (*trafend_verdict_fn)(uint64_t flow_id, int decision);
 typedef int  (*trafend_verify_fn)(const void *audit_token, int len);
 
+typedef char *(*trafend_describe_fn)(int pid);
+static char *trafend_call_describe(trafend_describe_fn f, int pid) { return f ? f(pid) : NULL; }
+
 static void trafend_call_verdict(trafend_verdict_fn f, uint64_t id, int d) { if (f) f(id, d); }
 static int  trafend_call_verify(trafend_verify_fn f, const void *tok, int len) { return f ? f(tok, len) : 1; }
 
@@ -52,6 +55,8 @@ import (
 	"unsafe"
 
 	"trafend.local/core/internal/platform"
+	"trafend.local/core/internal/platform/darwinproc"
+	"trafend.local/core/internal/platform/proctree"
 	"trafend.local/core/pkg/engine"
 )
 
@@ -64,7 +69,40 @@ var (
 	verdictF C.trafend_verdict_fn
 	verifyF  C.trafend_verify_fn
 	closeAPI func() error
+
+	describeF C.trafend_describe_fn
+	// tree finds the coding agent behind a process and the toolchain
+	// that built it, walking its ancestors.
+	tree = &proctree.Tree{OS: darwinproc.OS{Describer: describe}}
 )
+
+// describe asks Swift for a process as it reports one for a flow (path and
+// code signature), so a toolchain found as a parent is the same app.
+func describe(pid int) *platform.Process {
+	mu.Lock()
+	f := describeF
+	mu.Unlock()
+	cs := C.trafend_call_describe(f, C.int(pid))
+	if cs == nil {
+		return nil
+	}
+	defer C.free(unsafe.Pointer(cs))
+	var p platform.Process
+	if json.Unmarshal([]byte(C.GoString(cs)), &p) != nil {
+		return nil
+	}
+	return &p
+}
+
+// TrafendSetDescribe registers Swift's describe: a process as JSON, by PID,
+// in memory the core frees (malloc); NULL when it is gone.
+//
+//export TrafendSetDescribe
+func TrafendSetDescribe(f C.trafend_describe_fn) {
+	mu.Lock()
+	describeF = f
+	mu.Unlock()
+}
 
 // bridgeInterceptor forwards resumes and updates to Swift.
 type bridgeInterceptor struct{ h platform.Handler }
@@ -199,6 +237,9 @@ func TrafendNewFlow(flowJSON *C.char) C.int {
 	if err := json.Unmarshal([]byte(C.GoString(flowJSON)), &in); err != nil {
 		return C.int(platform.Allow)
 	}
+	if !in.Self {
+		tree.Fill(in.Proc)
+	}
 	f := platform.Flow{ID: in.ID, Inbound: in.Inbound, Protocol: in.Protocol, RemoteHost: in.RemoteHost, Proc: in.Proc, Self: in.Self}
 	f.Local, _ = netip.ParseAddrPort(in.Local)
 	f.Remote, _ = netip.ParseAddrPort(in.Remote)
@@ -241,6 +282,7 @@ func TrafendDNSQuery(query *C.uchar, n C.int, procJSON *C.char, out *C.uchar, ou
 			var p platform.Process
 			if json.Unmarshal([]byte(C.GoString(procJSON)), &p) == nil {
 				proc = &p
+				tree.Fill(proc)
 			}
 		}
 		ans = icpt.h.DNSQuery(raw, proc)

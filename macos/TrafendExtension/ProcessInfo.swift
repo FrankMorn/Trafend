@@ -9,10 +9,21 @@ enum ProcessDescriber {
         var token = audit_token_t()
         _ = withUnsafeMutableBytes(of: &token) { auditToken.copyBytes(to: $0) }
         let pid = audit_token_to_pid(token)
+        return describe(pid: pid, guest: [kSecGuestAttributeAudit: auditToken] as CFDictionary)
+    }
+
+    /// A process by PID, for the core's walk up a flow's ancestors (the
+    /// toolchain that started a program it built). Less certain than an
+    /// audit token, since a PID can be reused; the core checks start times.
+    static func describe(pid: pid_t) -> [String: Any]? {
+        guard pid > 1, startTime(pid: pid) != 0 else { return nil }
+        return describe(pid: pid, guest: [kSecGuestAttributePid: NSNumber(value: pid)] as CFDictionary)
+    }
+
+    private static func describe(pid: pid_t, guest attrs: CFDictionary) -> [String: Any]? {
         var info: [String: Any] = ["pid": Int(pid), "startTime": startTime(pid: pid)]
 
         var code: SecCode?
-        let attrs = [kSecGuestAttributeAudit: auditToken] as CFDictionary
         if SecCodeCopyGuestWithAttributes(nil, attrs, [], &code) == errSecSuccess, let code {
             var staticCode: SecStaticCode?
             if SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode {

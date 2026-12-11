@@ -68,6 +68,16 @@ sudo /tmp/trafendctl -data '/Library/Application Support/Trafend' privacy.get
   - 判断逻辑尽量和 Windows 共用：`agentOf`、`toolchainParent` 里与平台无关的部分可以挪到 `platform` 包。
   - 模拟器（`platform/sim.go`）里有期望的数据形状。
 
+**结果（2026-12-11，已实现并在真 Mac 上验证）**：
+
+- 新包 `core/internal/platform/proctree`：沿父进程链找智能体（`Agent`）和工具链（`Responsible`）的逻辑，与平台无关，用 OS 接口一次读一个进程。Windows 的 `proc_windows.go` 仍是自己的一份，可以以后改用它。
+- `core/internal/platform/darwinproc`：父进程和启动时间用 sysctl（`kinfo_proc`），路径用 `proc_pidpath`，工作目录用 `PROC_PIDVNODEPATHINFO`，命令行用 `kern.procargs2`。
+- bridge 对每个连接和每次 DNS 查询调 `tree.Fill`。找到的工具链父进程由 Swift 新加的回调 `TrafendSetDescribe` 按 PID 描述（带签名），所以和它自己联网时是同一个应用。
+- Mac 上的 Claude Code 是 `~/.local/share/claude/versions/2.1.337`（文件名是版本号）：`known.AgentOf` 和应用名现在都认这种「versions 目录下以版本号命名的文件」。
+- 实测：在 Terminal 里的 Claude Code 会话中跑 `curl`，记录为 claude 会话，项目目录 `/Users/frank/playground/Trafend`，经由 Terminal；`go run` 出的临时程序记为 Go（`dev:go`），同样归到这个会话。另一个由 magpie 启动的 Claude Code 也认出来了。
+- `Launcher` 在 Mac 上不填：它目前只服务于 Windows 的安装目录判断（`installRoot`）。
+- 改名前已经建过的「2.1.341」这类应用记录，名字可能还是版本号。
+
 ### 3. 界面上新加的（在 Windows 上测过）
 
 - [ ] 菜单栏：有两个以上应用在等你决定时，菜单里会出现「全部拒绝（N 个）」，以及「允许 某公司 的 N 个程序」（只在同一个验证过的签名下有两个以上程序时出现）。弹窗和首页也有这两个操作。

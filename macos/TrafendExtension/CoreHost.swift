@@ -44,6 +44,7 @@ final class CoreHost {
                                                  attributes: [.posixPermissions: 0o755])
         try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: CoreHost.home.path)
         TrafendSetCallbacks(trafendVerdict, trafendVerify)
+        TrafendSetDescribe(trafendDescribe)
         let rc = withCString(data.path) { d in withCString(CoreHost.socketPath) { TrafendStart(d, $0) } }
         NSLog("Trafend: core start rc=\(rc) pid=\(getpid()) team=\(CoreHost.teamID ?? "-")")
     }
@@ -97,6 +98,15 @@ final class CoreHost {
 /// Called by Go when a paused flow is decided.
 private let trafendVerdict: trafend_verdict_fn = { id, decision in
     CoreHost.shared.resume(id: id, decision: decision)
+}
+
+/// Called by Go for a flow's ancestors: the process as JSON, malloc'ed
+/// (Go frees it).
+private let trafendDescribe: trafend_describe_fn = { pid in
+    guard let info = ProcessDescriber.describe(pid: pid),
+          let data = try? JSONSerialization.data(withJSONObject: info),
+          let text = String(data: data, encoding: .utf8) else { return nil }
+    return strdup(text)
 }
 
 /// Called by Go for every API client: it must be signed by our team.
