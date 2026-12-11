@@ -144,11 +144,15 @@ func (coreService) Execute(_ []string, req <-chan svc.ChangeRequest, status chan
 	}
 	dir := serviceDataDir()
 	os.MkdirAll(dir, 0o755)
+	secureErr := secureDataDir(dir)
 	logFile, _ := os.OpenFile(filepath.Join(dir, "core.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if st, err := logFile.Stat(); err == nil && st.Size() > 8<<20 {
 		logFile.Truncate(0)
 	}
 	log := slog.New(slog.NewTextHandler(logFile, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	if secureErr != nil {
+		log.Warn("could not limit access to the data folder", "err", secureErr)
+	}
 	exe, _ := os.Executable()
 	icpt, err := engine.WinDivert(filepath.Dir(exe))
 	if err != nil {
