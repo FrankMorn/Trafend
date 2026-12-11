@@ -203,7 +203,7 @@ func (l *Lists) Match(domain string, enabled func(cat string) bool) (cat, matche
 	}
 	for _, d := range parents(domain) {
 		bits := s.get(d)
-		if bits == 0 {
+		if bits == 0 || shared(d) {
 			continue
 		}
 		for _, c := range catOrder {
@@ -261,6 +261,16 @@ func Normalize(d string) string {
 
 // parents returns domain and its parents down to the registrable domain:
 // a.b.example.co.uk → a.b.example.co.uk, b.example.co.uk, example.co.uk.
+// shared reports a host whose subdomains belong to different owners: it is
+// on the public suffix list (s3-ap-northeast-1.amazonaws.com, github.io).
+// Lists built from malware URLs name such a host when one bucket on it
+// served malware, which would block everyone's; an entry for the bucket's
+// own subdomain still blocks.
+func shared(d string) bool {
+	suffix, _ := publicsuffix.PublicSuffix(d)
+	return suffix == d
+}
+
 func parents(domain string) []string {
 	domain = Normalize(domain)
 	if domain == "" {

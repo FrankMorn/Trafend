@@ -53,6 +53,18 @@ func TestParseAndMatch(t *testing.T) {
 	if _, _, ok := l.Match("ads.example.com", all); ok {
 		t.Error("user-allowed parent still matched")
 	}
+	// a shared host (a public suffix) on a list blocks only the subdomain
+	// named, never the host itself: one bad bucket is not all of S3
+	l.Load(readerMap{apitypes.ListMalware: strings.NewReader("s3-ap-northeast-1.amazonaws.com\nbad-bucket.s3-ap-northeast-1.amazonaws.com\n")}.readers())
+	if _, _, ok := l.Match("s3-ap-northeast-1.amazonaws.com", all); ok {
+		t.Error("shared S3 endpoint blocked")
+	}
+	if _, _, ok := l.Match("ok-bucket.s3-ap-northeast-1.amazonaws.com", all); ok {
+		t.Error("another bucket blocked through the shared endpoint")
+	}
+	if _, m, ok := l.Match("bad-bucket.s3-ap-northeast-1.amazonaws.com", all); !ok || m != "bad-bucket.s3-ap-northeast-1.amazonaws.com" {
+		t.Error("the bad bucket not blocked")
+	}
 	// fixes are never blocked
 	l.Load(readerMap{apitypes.ListAds: strings.NewReader("github.com\n")}.readers())
 	if _, _, ok := l.Match("github.com", all); ok {
