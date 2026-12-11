@@ -86,7 +86,7 @@ sudo /tmp/trafendctl -data '/Library/Application Support/Trafend' privacy.get
 
 ### 4. README 里还没做的
 
-Developer ID 签名已能用（`scripts/build-macos.sh --release`，2026-12-12），公证等用户存好 notarytool 凭据；还没做：M0 的 V3、V4、V5、V6、V10。见 [README.md](README.md) 和设计文档 §13。
+Developer ID 签名、公证和带签名的应用内更新都已接通（`scripts/build-macos.sh --release [--upload]`，2026-12-12；更新签名私钥在 `~/Library/Application Support/mygo/update-keys/`，不进仓库，务必备份）；还没做：M0 的 V3、V4、V5、V6、V10。见 [README.md](README.md) 和设计文档 §13。
 
 ## 已知缺口
 

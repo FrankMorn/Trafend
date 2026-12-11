@@ -15,19 +15,28 @@
 # macOS replaces a running extension with it: Trafend asks for activation at
 # launch when protection is on, which updates without asking the user.
 #
-# Usage: scripts/build-macos.sh [--install] [--release]
+# Usage: scripts/build-macos.sh [--install] [--release [--upload]]
 #   --install  copy the result to /Applications (macOS only activates
 #              system extensions of apps there)
 #   --release  for other Macs: Developer ID signing (Xcode makes Developer
 #              ID profiles; the Network Extension values get the
-#              -systemextension suffix), a secure timestamp, then
-#              notarization, stapling and Trafend.dmg. Notarizing needs a
-#              notarytool keychain profile, made once with
-#                xcrun notarytool store-credentials trafend \
-#                  --apple-id you@example.com --team-id TEAMID
-#              (an app-specific password from appleid.apple.com); another
-#              name goes in TRAFEND_NOTARY_PROFILE. Without one the signed
-#              app is left unnotarized.
+#              -systemextension suffix), then mygo notarizes and staples
+#              the app, makes the disk image and notarizes it, and signs the
+#              update (archive, deltas, update-darwin-arm64.json) that
+#              installed copies update from (app/updates.go). It needs:
+#              - a notarytool keychain profile, made once with
+#                  xcrun notarytool store-credentials trafend \
+#                    --apple-id you@example.com --team-id TEAMID
+#                (an app-specific password from appleid.apple.com; another
+#                name goes in TRAFEND_NOTARY_PROFILE);
+#              - the update signing key of `mygo keygen`, by default in
+#                ~/Library/Application Support/mygo/update-keys/mygo-update.key
+#                (TRAFEND_UPDATE_KEY names another file). It must match
+#                updates.publicKey in app/mygo.json: keep a copy, installed
+#                apps take no update signed with another.
+#   --upload   with --release: put the disk image and the update files in a
+#              draft GitHub release v<version> of updates.github (gh must be
+#              signed in). Publishing the draft makes installed apps update.
 #
 # Settings: macos/Signing.local.xcconfig (TRAFEND_TEAM_ID, TRAFEND_BUNDLE_ID);
 # TRAFEND_BUNDLE_ID must equal "identifier" in app/mygo.json.
@@ -41,13 +50,27 @@ here="$root/macos"
 out="$here/build/out.noindex"
 install=0
 release=0
+upload=0
 for a in "$@"; do
 	case "$a" in
 	--install) install=1 ;;
 	--release) release=1 ;;
-	*) echo "usage: $0 [--install] [--release]" >&2; exit 2 ;;
+	--upload) upload=1 ;;
+	*) echo "usage: $0 [--install] [--release [--upload]]" >&2; exit 2 ;;
 	esac
 done
+(( upload && !release )) && { echo "--upload needs --release" >&2; exit 2; }
+if (( release )); then
+	profile="${TRAFEND_NOTARY_PROFILE:-trafend}"
+	xcrun notarytool history --keychain-profile "$profile" >/dev/null 2>&1 || {
+		echo "no notarytool keychain profile \"$profile\": make one with" >&2
+		echo "  xcrun notarytool store-credentials $profile --apple-id <Apple ID> --team-id <team>" >&2
+		exit 1
+	}
+	keyfile="${TRAFEND_UPDATE_KEY:-$HOME/Library/Application Support/mygo/update-keys/mygo-update.key}"
+	[[ -f "$keyfile" ]] || { echo "no update signing key at $keyfile (mygo keygen; TRAFEND_UPDATE_KEY)" >&2; exit 1; }
+	export MYGO_UPDATER_PRIVATE_KEY="$(cat "$keyfile")"
+fi
 
 setting() { # value of a key in the xcconfig files (local wins)
 	local v=""
@@ -133,9 +156,15 @@ trap 'cp "$stage/mygo.json" "$config"' EXIT
 plutil -insert macos.provisioningProfile -string "$stage/app.provisionprofile" "$config"
 plutil -insert macos.entitlements -string "$stage/app.entitlements" "$config"
 plutil -insert macos.extensions -json "[{\"path\": \"$stage/$(basename "$ext")\"}]" "$config"
+flags=(-skip-dmg -skip-notarize)
+if (( release )); then
+	plutil -insert macos.notarize -json "{\"keychainProfile\": \"$profile\"}" "$config"
+	flags=()
+	(( upload )) && flags=(-upload)
+fi
 cd "$root/app"
 rm -rf "$out/dist"
-"$mygo" build -platform darwin/arm64 -skip-dmg -skip-notarize -sign "$identity" -o "$out/dist"
+"$mygo" build -platform darwin/arm64 ${flags[@]+"${flags[@]}"} -sign "$identity" -o "$out/dist"
 cp "$stage/mygo.json" "$config"
 trap - EXIT
 app="$(find "$out/dist" -maxdepth 2 -name "*.app" -type d | head -1)"
@@ -143,30 +172,11 @@ codesign --verify --strict --deep "$app"
 echo "    ok: $app"
 
 if (( release )); then
-	profile="${TRAFEND_NOTARY_PROFILE:-trafend}"
-	if ! xcrun notarytool history --keychain-profile "$profile" >/dev/null 2>&1; then
-		echo "==> not notarized: no notarytool keychain profile \"$profile\". Make one with"
-		echo "    xcrun notarytool store-credentials $profile --apple-id <Apple ID> --team-id $team"
-		echo "    then run this again. The signed app is $app"
-	else
-		echo "==> notarize: $(basename "$app")"
-		ditto -c -k --keepParent "$app" "$out/notarize.zip"
-		xcrun notarytool submit "$out/notarize.zip" --keychain-profile "$profile" --wait
-		xcrun stapler staple "$app"
-		echo "==> dmg"
-		dmg="$out/Trafend.dmg"
-		rm -rf "$out/dmg" "$dmg"
-		mkdir -p "$out/dmg"
-		ditto "$app" "$out/dmg/$(basename "$app")"
-		ln -s /Applications "$out/dmg/Applications"
-		hdiutil create -quiet -volname Trafend -srcfolder "$out/dmg" -format UDZO "$dmg"
-		codesign --sign "$identity" --timestamp "$dmg"
-		xcrun notarytool submit "$dmg" --keychain-profile "$profile" --wait
-		xcrun stapler staple "$dmg"
-		spctl --assess --type open --context context:primary-signature -v "$dmg"
-		spctl --assess --type execute -v "$app"
-		echo "    ok: $dmg"
-	fi
+	dmg="$(find "$out/dist" -maxdepth 2 -name "*.dmg" | head -1)"
+	spctl --assess --type execute -v "$app"
+	spctl --assess --type open --context context:primary-signature -v "$dmg"
+	echo "    ok: $dmg"
+	ls "$(dirname "$app")" | sed 's/^/    /'
 fi
 
 if (( install )); then

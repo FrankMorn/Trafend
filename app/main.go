@@ -81,6 +81,7 @@ type logQuery struct {
 func allLogs() logQuery { return logQuery{hour: -1, order: "new", rng: "today"} }
 
 type state struct {
+	upd updateState // updates of the app itself
 	// login caches whether the app starts at login (see openAtLogin)
 	login   bool
 	loginAt time.Time
@@ -381,6 +382,7 @@ func (st *state) loop(embed bool) {
 				// the live log follows the search box after a short pause
 				st.debounceLog()
 				st.weekly()
+				st.maybeCheckUpdate()
 			} else {
 				reconnect = true
 			}

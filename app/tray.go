@@ -90,6 +90,11 @@ func (st *state) trayChanged() {
 			}})
 		}
 	}
+	if up := st.upd.found; up != nil {
+		items = append(items, &mygo.MenuItem{Label: "更新到 " + up.Version + " 并重启", Click: func(*mygo.MenuItem, *mygo.Window) {
+			st.postUI(st.installUpdate)
+		}}, mygo.Separator())
+	}
 	items = append(items,
 		&mygo.MenuItem{Label: "打开 Trafend", Click: func(*mygo.MenuItem, *mygo.Window) { st.showWindow() }},
 		mygo.Separator(),

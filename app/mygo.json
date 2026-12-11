@@ -5,6 +5,11 @@
   "version": "0.1.0",
   "copyright": "Copyright © 2026 Trafend",
   "icon": "resources/icon.png",
+  "updates": {
+    "publicKey": "xG9Rtag6a+47wotUPdWi3uVN6HA9w4tu0ijeQXgXTC0=",
+    "github": "FrankMorn/Trafend",
+    "changelog": "../CHANGELOG.md"
+  },
   "macos": {
     "icon": "brand/icon.icns",
     "minimumSystemVersion": "15.0"

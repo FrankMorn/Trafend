@@ -220,6 +220,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 						}
 					})
 				}
+				st.updateField(c, fld)
 				fld("diag", "诊断信息", "复制一份运行情况，方便反馈问题（不含浏览记录）", "", func() {
 					if action.Button(c, "复制", action.ButtonProps{Size: theme.Small}).Clicked() {
 						call(st, apitypes.MDiagnostics, nil, func(s string) {
