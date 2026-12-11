@@ -443,6 +443,9 @@ func TestSimulateScenarios(t *testing.T) {
 // installed with it, is not cut off while its question waits; the same
 // program elsewhere, or under a git the user has not allowed, is.
 func TestLauncherKeepsHelpersWorking(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows paths: installRoot knows Windows install folders")
+	}
 	e, _, _ := start(t)
 	git := &platform.Process{PID: 50, Path: `C:\Program Files\Git\mingw64\bin\git.exe`, TeamID: "Johannes Schindelin", SigningID: `dir:c:\program files\git`}
 	lfs := func(id uint64, path string) platform.Decision {

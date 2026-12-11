@@ -82,6 +82,7 @@ func TestMacFindings(t *testing.T) {
 			{Kind: "ne", Name: "com.apple.something", Display: "Apple"},
 			{Kind: "ne", Name: "com.trafend.app.extension", Display: "TrafendExtension"},
 			{Kind: "ne", Name: "com.example.vpn.tunnel", Display: "Example VPN"},
+			{Kind: "kext", Name: "com.example.oddmon", Display: "OddMon"},
 		},
 		Managed: Managed{MDM: "acme.jamfcloud.com"},
 	}})
@@ -95,8 +96,17 @@ func TestMacFindings(t *testing.T) {
 	if !strings.Contains(got["sw:CrowdStrike Falcon"], "系统扩展「Falcon Sensor」") {
 		t.Errorf("Falcon: %q", got["sw:CrowdStrike Falcon"])
 	}
-	if k := got["kernel"]; !strings.Contains(k, "Example VPN") || strings.Contains(k, "Apple") || strings.Contains(k, "Trafend") || !strings.Contains(k, "登录项与扩展") {
+	// a network extension (a VPN) is told about, not warned about
+	if n := got["sysext-net"]; !strings.Contains(n, "Example VPN") || strings.Contains(n, "Apple") || strings.Contains(n, "Trafend") || !strings.Contains(n, "登录项与扩展") {
+		t.Errorf("network extensions: %q", n)
+	}
+	if k := got["kernel"]; !strings.Contains(k, "OddMon") || strings.Contains(k, "Example VPN") || !strings.Contains(k, "登录项与扩展") {
 		t.Errorf("unknown extensions: %q", k)
+	}
+	for _, f := range r.Findings {
+		if f.ID == "kernel" && (f.Kind != "系统扩展" || strings.Contains(f.Title, "内核")) {
+			t.Errorf("Windows wording on a Mac: %+v", f)
+		}
 	}
 	if !strings.Contains(got["mdm"], "系统设置 → 通用 → 设备管理") {
 		t.Errorf("mdm advice: %q", got["mdm"])

@@ -30,7 +30,7 @@ func purpose(alt int) (string, bool) {
 // join its finding as evidence; other third-party ones are listed so the
 // user knows what runs below every app, Trafend included.
 func kernelFindings(hooks []Hook, info func(string) (string, string, string), found func(vendor, string, string) bool) []apitypes.PrivacyFinding {
-	var unknown, av []string
+	var unknown, av, nets []string
 	for _, h := range hooks {
 		what := ""
 		watch := true
@@ -84,6 +84,11 @@ func kernelFindings(hooks []Hook, info func(string) (string, string, string), fo
 			av = append(av, fmt.Sprintf("%s：%s", label, what))
 			continue
 		}
+		if h.Kind == "ne" {
+			// every VPN, proxy and firewall on a Mac is one: told, not warned
+			nets = append(nets, fmt.Sprintf("%s：%s", label, what))
+			continue
+		}
 		if company != "" && !strings.Contains(label, company) {
 			label += "（" + company + "）"
 		}
@@ -91,11 +96,18 @@ func kernelFindings(hooks []Hook, info func(string) (string, string, string), fo
 	}
 	var out []apitypes.PrivacyFinding
 	if len(unknown) > 0 {
-		out = append(out, apitypes.PrivacyFinding{ID: "kernel", Group: "monitor", Level: "warn", Kind: "内核驱动",
-			Title: fmt.Sprintf("有 %d 个不认识的第三方组件在内核里监视", len(unknown)), Evidence: unknown,
-			Sees: "内核里的组件比所有应用都早一步，能看到文件读写或网络流量，Trafend 也拦不住它在本机看",
+		out = append(out, apitypes.PrivacyFinding{ID: "kernel", Group: "monitor", Level: "warn", Kind: pick("内核驱动", "系统扩展"),
+			Title: fmt.Sprintf(pick("有 %d 个不认识的第三方组件在内核里监视", "有 %d 个不认识的第三方组件在系统底层监视"), len(unknown)), Evidence: unknown,
+			Sees: pick("内核里的组件比所有应用都早一步，能看到文件读写或网络流量，Trafend 也拦不住它在本机看",
+				"系统底层的组件比所有应用都早一步，能看到程序启动、文件读写或网络流量，Trafend 也拦不住它在本机看"),
 			Advice: pick("很多是正常软件装的：备份、加密盘、虚拟机、VPN、游戏反作弊。挨个搜一下名字；不认识的，到「设置 → 应用」里找对应的软件。",
 				"很多是正常软件装的：VPN、备份、虚拟机。挨个搜一下名字；不认识的，到「系统设置 → 通用 → 登录项与扩展」里看是哪个软件装的。")})
+	}
+	if len(nets) > 0 {
+		out = append(out, apitypes.PrivacyFinding{ID: "sysext-net", Group: "monitor", Level: "info", Kind: "系统扩展",
+			Title: fmt.Sprintf("装了 %d 个网络扩展", len(nets)), Evidence: nets,
+			Sees:   "网络扩展能看到或改走这台电脑的网络连接，VPN、代理和防火墙都靠它工作",
+			Advice: "你自己装的 VPN 或代理就没问题。不认识的，到「系统设置 → 通用 → 登录项与扩展 → 网络扩展」里看是哪个软件装的。"})
 	}
 	if len(av) > 0 {
 		out = append(out, apitypes.PrivacyFinding{ID: "kernel-av", Group: "monitor", Level: "info", Kind: "内核驱动",

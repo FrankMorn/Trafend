@@ -46,6 +46,15 @@ sudo /tmp/trafendctl -data '/Library/Application Support/Trafend' privacy.get
   - 改完 JSON 必须跑 `cd core && go run ./cmd/catalogtool manifest`，否则内置名单校验失败会 panic。
   - 再跑 `go test ./internal/privacy/`，其中 `TestMacMarksMissOrdinarySoftware` 是 Mac 常见软件的误报语料。在真 Mac 上看到的常见软件路径和签名，可以补进这份语料。
 
+**结果（2026-12-11，Apple Silicon，macOS 27，个人 Mac）**：
+
+- 能跑完：读系统 0.28 秒，连同对 188 个程序跑 `codesign` 共约 3.3 秒（以普通用户跑 `TRAFEND_LIVE_PRIVACY=1 go test -run LiveSystem`；它现在和引擎一样在 Mac 上用 `CodeSign`）。
+- 二进制 plist 不是问题：`readPlist` 读不了时已经用 `plutil` 转。跳过的只有 Google 停用后留下的空 plist（`<dict/>`），以及只有 root 能读的 LaunchDaemon（引擎以 root 运行，能读到）。
+- 误报 1 条，已改：Tailscale 的网络扩展被报成「有 1 个不认识的第三方组件在内核里监视」（warn）。Mac 上的 VPN、代理、防火墙都是网络扩展，现在单列为 info「装了 N 个网络扩展」（`sysext-net`）；端点安全扩展和内核扩展仍是 warn，用词改成「系统底层」「系统扩展」。
+- Trafend 自己的扩展没出现在发现里；系统钥匙串里没有多出的根证书；没登记 MDM，也没加域。
+- 没验证：装了名单里的远程控制软件时能否认出、MDM 登记过的 Mac。手头没有。
+- 小缺口：用 `/bin/bash -c …` 跑脚本的 launchd 任务，程序路径取到的是 `/bin/bash`，按 Apple 程序跳过了。
+
 ### 2. 智能体网控在 Mac 上是空的（要实现）
 
 - Windows 上，`core/internal/platform/windivert/proc_windows.go` 会沿父进程链往上找，填 `Process.Agent`：是哪个 AI 编程工具的哪次运行、项目目录、从哪个程序启动的。它也会填 `Process.Responsible`，用于工具链归因（go、npm、python 是被谁启动的）。
