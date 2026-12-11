@@ -97,14 +97,24 @@ func (st *state) fetchIcon(key string, a apitypes.App) {
 	// outside a regular .app bundle (a temporary copy, as Chrome runs from
 	// /var/folders/…/Google Chrome.app.bundle) the installed app of that
 	// name comes first. Command-line tools have none and keep "exec".
+	cli := goruntime.GOOS == "darwin" && strings.HasPrefix(a.Path, "/") && !strings.Contains(a.Path, ".app")
+	if cli {
+		// a command-line program: matching it by name finds the wrong app
+		// (claude → a placeholder), and its own icon is the generic exec
+		st.postUI(func() {
+			ic := &st.icons
+			ic.mu.Lock()
+			ic.bitmaps[key] = nil
+			delete(ic.pending, key)
+			ic.mu.Unlock()
+		})
+		return
+	}
 	if goruntime.GOOS == "darwin" && !inAppBundle(a.Path) {
 		if p := st.installedMatch(a.Name); p != "" {
 			if data, err := mygo.Shell.FileIcon(p, px); err == nil {
 				bm, _ = ui.DecodeBitmap(data)
 			}
-		}
-		if bm == nil && !strings.Contains(a.Path, ".app") {
-			path = "" // the generic exec icon, or a blank page: the terminal mark says more
 		}
 	}
 	if bm == nil && path != "" {
@@ -222,6 +232,15 @@ func (st *state) appIcon(c *ui.Context, a apitypes.App, size float32) {
 			ui.Icon(c, logo).FontSize(size * 0.55).TextColor(tk.Text)
 		})
 		return
+	}
+	// an AI coding agent's command-line program: its logo
+	if isCommandLine(a.Path) {
+		if logo := agentLogo(strings.ToLower(a.Name)); logo != nil {
+			ui.Row(c).Size(size, size).Shrink(0).Center().Radius(tk.BorderRadius).Background(tk.FillTertiary).Children(func() {
+				ui.Icon(c, logo).FontSize(size * 0.55).TextColor(tk.Text)
+			})
+			return
+		}
 	}
 	if bm := st.iconFor(a); bm != nil {
 		ui.Image(c, bm).Size(size, size).Shrink(0)
