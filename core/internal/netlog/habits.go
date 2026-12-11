@@ -9,49 +9,63 @@ import (
 
 // Habit is how an app used the network lately, for the privacy check.
 type Habit struct {
-	App       apitypes.App
-	In, Out   int64 // bytes down, up
-	NightOut  int64 // bytes up between midnight and six
-	Conns     int
-	Beacon    string        // a destination it calls at a steady beat
-	BeaconGap time.Duration // the beat
-	BeaconN   int
+	App      apitypes.App
+	In, Out  int64 // bytes down, up
+	NightOut int64 // bytes up between midnight and six
+	Conns    int
+	// The steadiest beat: a destination it calls at nearly equal
+	// intervals, from one process run (an agent session) when known.
+	Beacon              string
+	BeaconGap           time.Duration
+	BeaconN             int
+	BeaconIn, BeaconOut int64   // bytes of the beat's own connections
+	BeaconHours         [24]int // its connections per hour, oldest first
+	BeaconAgent         string  // the coding agent whose session it is
 }
 
 // Habits sums each app's allowed connections since from and looks for a
 // steady beat: many connections to one place at nearly equal intervals,
 // as monitoring software reporting in.
+//
+// DNS lookups are left out of the beat: a program asks again whenever its
+// cache runs out (Claude Code every 40 s), which says nothing about what
+// it sends. Sessions of an agent are looked at one by one, since several
+// running at once blur each other's rhythm.
 func (l *Log) Habits(from time.Time) ([]Habit, error) {
 	if err := l.prepare(); err != nil {
 		return nil, err
 	}
-	rows, err := l.db.Query(`SELECT app_id, app_name, CASE WHEN domain != '' THEN domain ELSE remote_ip END, start, bytes_in, bytes_out
-		FROM connections WHERE start >= ? AND verdict != 'block' AND kind = 'flow' ORDER BY app_id, 3, start`, from.UnixMilli())
+	rows, err := l.db.Query(`SELECT app_id, app_name, CASE WHEN domain != '' THEN domain ELSE remote_ip END, session, agent, remote_port, start, bytes_in, bytes_out
+		FROM connections WHERE start >= ? AND verdict != 'block' AND kind = 'flow' ORDER BY app_id, 3, session, start`, from.UnixMilli())
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	byApp := map[string]*Habit{}
 	var order []string
-	var lastApp, lastDest string
+	var lastApp, lastDest, lastSession, lastAgent string
 	var starts []int64
+	var gIn, gOut int64
+	var hours [24]int
 	flush := func() {
 		if h := byApp[lastApp]; h != nil {
 			if gap, n := beat(starts); n > h.BeaconN {
 				h.Beacon, h.BeaconGap, h.BeaconN = lastDest, gap, n
+				h.BeaconIn, h.BeaconOut, h.BeaconHours, h.BeaconAgent = gIn, gOut, hours, lastAgent
 			}
 		}
-		starts = starts[:0]
+		starts, gIn, gOut, hours, lastAgent = starts[:0], 0, 0, [24]int{}, ""
 	}
 	for rows.Next() {
-		var id, name, dest string
+		var id, name, dest, session, agent string
+		var port int
 		var start, in, out int64
-		if err := rows.Scan(&id, &name, &dest, &start, &in, &out); err != nil {
+		if err := rows.Scan(&id, &name, &dest, &session, &agent, &port, &start, &in, &out); err != nil {
 			return nil, err
 		}
-		if id != lastApp || dest != lastDest {
+		if id != lastApp || dest != lastDest || session != lastSession {
 			flush()
-			lastApp, lastDest = id, dest
+			lastApp, lastDest, lastSession = id, dest, session
 		}
 		h := byApp[id]
 		if h == nil {
@@ -65,7 +79,16 @@ func (l *Log) Habits(from time.Time) ([]Habit, error) {
 		if t := time.UnixMilli(start); t.Hour() < 6 {
 			h.NightOut += out
 		}
+		if port == 53 || port == 853 {
+			continue // a lookup, not a call
+		}
 		starts = append(starts, start)
+		gIn += in
+		gOut += out
+		if agent != "" {
+			lastAgent = agent
+		}
+		hours[min(23, max(0, int((start-from.UnixMilli())/3600_000)))]++
 	}
 	flush()
 	out := make([]Habit, 0, len(order))

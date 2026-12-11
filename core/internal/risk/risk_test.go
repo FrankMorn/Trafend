@@ -33,11 +33,12 @@ func find(o Output, id string) (apitypes.RiskFinding, bool) {
 
 func TestBeacon(t *testing.T) {
 	h := func(id string) netlog.Habit {
-		return netlog.Habit{App: apps[id], Out: 5 * mb, In: mb, Beacon: "report.example", BeaconGap: 5 * time.Minute, BeaconN: 30}
+		return netlog.Habit{App: apps[id], Out: 5 * mb, In: mb, Beacon: "report.example", BeaconGap: 5 * time.Minute, BeaconN: 30,
+			BeaconOut: 5 * mb, BeaconIn: mb, BeaconHours: [24]int{23: 12}}
 	}
 	o := Analyze(Inputs{Now: now, Apps: apps, Habits: []netlog.Habit{h("tool"), h("signed"), h("sync"), h("sys")}})
 	f, ok := find(o, "beacon:tool")
-	if !ok || f.Level != "notice" || !strings.Contains(f.Title, "每 5 分钟") || f.Chart != "beats" {
+	if !ok || f.Level != "notice" || !strings.Contains(f.Title, "每 5 分钟") || f.Chart != "hours" || len(f.Series) != 24 || f.Series[23] != 12 {
 		t.Fatalf("unsigned beacon: %+v %v", f, ok)
 	}
 	if f, ok := find(o, "beacon:signed"); !ok || f.Level != "info" {
@@ -53,6 +54,29 @@ func TestBeacon(t *testing.T) {
 	}
 	if len(o.Flags) == 0 || o.Flags[0].Flag != apitypes.FlagBeat {
 		t.Errorf("flags: %+v", o.Flags)
+	}
+	// a busy app whose beat itself sends little: not an upload on a beat
+	busy := h("tool")
+	busy.Out, busy.BeaconOut, busy.BeaconIn = 500*mb, 30<<10, 10<<10
+	if _, ok := find(Analyze(Inputs{Now: now, Apps: apps, Habits: []netlog.Habit{busy}}), "beacon:tool"); ok {
+		t.Error("beat bytes taken from the whole app")
+	}
+	// a coding agent calling its model API: how it works
+	agent := h("tool")
+	agent.Beacon, agent.BeaconAgent = "api.anthropic.com", "claude"
+	if _, ok := find(Analyze(Inputs{Now: now, Apps: apps, Habits: []netlog.Habit{agent}}), "beacon:tool"); ok {
+		t.Error("agent's model API reported")
+	}
+	claude := apitypes.App{ID: "claude", Name: "claude", Path: "/Users/a/.local/share/claude/versions/2.1.341"}
+	own := h("tool")
+	own.App, own.Beacon = claude, "api.anthropic.com"
+	withClaude := map[string]apitypes.App{"claude": claude}
+	if _, ok := find(Analyze(Inputs{Now: now, Apps: withClaude, Habits: []netlog.Habit{own}}), "beacon:claude"); ok {
+		t.Error("agent app (no session) calling its model API reported")
+	}
+	agent.Beacon = "report.example" // elsewhere: still told
+	if _, ok := find(Analyze(Inputs{Now: now, Apps: apps, Habits: []netlog.Habit{agent}}), "beacon:tool"); !ok {
+		t.Error("agent's beat elsewhere not reported")
 	}
 	// "few" drops what is only for reference
 	if _, ok := find(Analyze(Inputs{Now: now, Apps: apps, Alerts: "few", Habits: []netlog.Habit{h("signed")}}), "beacon:signed"); ok {

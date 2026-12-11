@@ -196,12 +196,17 @@ func Analyze(in Inputs) Output {
 		if quiet(a) || known.Ordinary(a.Name, a.Path) {
 			continue
 		}
-		if !(float64(h.BeaconN) >= 24*m && h.Out >= mb && h.Out > h.In) {
+		// what the beat itself sent, not all the app's traffic: a busy app
+		// with one tiny regular call is not uploading on a beat
+		if !(float64(h.BeaconN) >= 24*m && h.BeaconOut >= mb && h.BeaconOut > h.BeaconIn) {
+			continue
+		}
+		if agentsOwn(h, a) {
 			continue
 		}
 		level := "info"
 		ev := []string{"去向：" + h.Beacon,
-			fmt.Sprintf("过去 24 小时上传 %s，下载 %s", Size(h.Out), Size(h.In))}
+			fmt.Sprintf("这些连接过去 24 小时上传 %s，下载 %s", Size(h.BeaconOut), Size(h.BeaconIn))}
 		if h.NightOut >= 20*mb {
 			ev = append(ev, fmt.Sprintf("深夜 0–6 点还上传了 %s", Size(h.NightOut)))
 			level = "notice"
@@ -212,7 +217,7 @@ func Analyze(in Inputs) Output {
 		}
 		add(apitypes.RiskFinding{ID: "beacon:" + a.ID, Kind: "beacon", Level: level, AppID: a.ID, AppName: a.Name, Path: a.Path,
 			Title:  fmt.Sprintf("每 %s往同一个地址发一次数据", Every(h.BeaconGap)),
-			Detail: fmt.Sprintf("%s · 过去 24 小时 %d 次", h.Beacon, h.BeaconN), Evidence: ev, Chart: "beats",
+			Detail: fmt.Sprintf("%s · 过去 24 小时 %d 次", h.Beacon, h.BeaconN), Evidence: ev, Chart: "hours", Series: hourly(h.BeaconHours),
 			Advice: "很多软件会定时检查更新、同步状态，这本身正常。认识它就点「没问题」；不认识，可以关掉它的联网，看看有没有东西坏掉。"})
 		out.Flags = append(out.Flags, Flag{App: a.ID, Dests: []string{h.Beacon}, Flag: apitypes.FlagBeat, From: in.Now.Add(-24 * time.Hour)})
 	}
@@ -456,4 +461,31 @@ func Every(d time.Duration) string {
 		return fmt.Sprintf("%d 分钟", int((d+30*time.Second)/time.Minute))
 	}
 	return fmt.Sprintf("%d 秒", int(d.Seconds()))
+}
+
+// agentsOwn: a coding agent calling its model API or its own services
+// (Claude Code → api.anthropic.com) is how it works, not a report home.
+// The agent is the session's, or the app's own program.
+func agentsOwn(h netlog.Habit, a apitypes.App) bool {
+	kind := h.BeaconAgent
+	if kind == "" {
+		kind, _ = known.AgentOf(a.Path, "")
+	}
+	if kind == "" {
+		return false
+	}
+	switch known.PlaceOf(kind, h.Beacon) {
+	case known.PlaceModel, known.PlaceOwn:
+		return true
+	}
+	return false
+}
+
+// hourly is a beat's connections per hour, for its chart.
+func hourly(hours [24]int) []float64 {
+	out := make([]float64, len(hours))
+	for i, n := range hours {
+		out[i] = float64(n)
+	}
+	return out
 }

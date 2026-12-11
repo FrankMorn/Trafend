@@ -116,3 +116,72 @@ func TestBehavior(t *testing.T) {
 		t.Errorf("live flow's flags: %+v", page.Items)
 	}
 }
+
+// TestHabitsBeat: a beat is looked for per destination and per agent
+// session, without DNS lookups, and keeps its own bytes and hours.
+func TestHabitsBeat(t *testing.T) {
+	db, err := store.Open(t.TempDir()+"/h.db", Migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	l, err := New(db, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := time.Now().Add(-24 * time.Hour).Truncate(time.Hour)
+	at := from
+	l.now = func() time.Time { return at }
+	id := uint64(0)
+	add := func(app, dest string, port int, session string, when time.Time, out int64) {
+		id++
+		at = when
+		c := apitypes.Connection{Kind: "flow", AppID: app, AppName: app, Verdict: apitypes.Allow, Domain: dest, RemotePort: port, Session: session}
+		if session != "" {
+			c.Agent = "claude"
+		}
+		l.Start(id, c)
+		l.Bytes(id, 0, out)
+		l.End(id)
+	}
+	// "dns" looks it up every 40 s and calls irregularly
+	for i := range 60 {
+		add("dns", "api.example", 53, "", from.Add(time.Duration(i)*40*time.Second), 40)
+		add("dns", "api.example", 443, "", from.Add(time.Duration(i*i)*7*time.Second), 1000)
+	}
+	// "agent": two sessions with a 5 min beat each, offset so that
+	// together they would look like one every 2.5 min
+	for i := range 20 {
+		add("agent", "report.example", 443, "claude-1-1", from.Add(time.Duration(i)*5*time.Minute), 100<<10)
+		add("agent", "report.example", 443, "claude-2-2", from.Add(time.Duration(i)*5*time.Minute+150*time.Second), 1)
+	}
+	at = time.Now()
+	if err := l.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	hs, err := l.Habits(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Habit{}
+	for _, h := range hs {
+		got[h.App.ID] = h
+	}
+	if h := got["dns"]; h.Beacon != "" || h.Conns != 120 {
+		t.Errorf("DNS lookups made a beat: %+v", h)
+	}
+	h := got["agent"]
+	if h.Beacon != "report.example" || h.BeaconGap < 4*time.Minute || h.BeaconGap > 6*time.Minute || h.BeaconAgent != "claude" {
+		t.Fatalf("session beat: %q %v %q", h.Beacon, h.BeaconGap, h.BeaconAgent)
+	}
+	if h.BeaconOut != 20*100<<10 || h.Out != 20*100<<10+20 {
+		t.Errorf("beat bytes %d of %d", h.BeaconOut, h.Out)
+	}
+	sum := 0
+	for _, n := range h.BeaconHours {
+		sum += n
+	}
+	if sum != 20 || h.BeaconHours[0] != 12 || h.BeaconHours[1] != 8 {
+		t.Errorf("hours: %v", h.BeaconHours)
+	}
+}

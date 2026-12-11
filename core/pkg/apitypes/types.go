@@ -201,7 +201,7 @@ type RiskFinding struct {
 	Detail   string    `json:"detail,omitempty"` // compared with usual: 平时一天约 20 MB
 	Evidence []string  `json:"evidence,omitempty"`
 	Advice   string    `json:"advice,omitempty"`
-	Chart    string    `json:"chart,omitempty"` // "beats" (equal bars) or "series" (Series, oldest first)
+	Chart    string    `json:"chart,omitempty"` // "hours" (a beat's connections per hour) or "series" (amounts by day); Series oldest first
 	Series   []float64 `json:"series,omitempty"`
 	Since    time.Time `json:"since,omitzero"`
 	Acked    bool      `json:"acked,omitempty"` // the user said it is fine

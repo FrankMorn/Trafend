@@ -124,7 +124,7 @@ func sampleRisk() apitypes.RiskReport {
 	return apitypes.RiskReport{Updated: time.Now(), Days: 9, Findings: []apitypes.RiskFinding{
 		{ID: "beacon:x", Kind: "beacon", Level: "notice", AppID: "x", AppName: "helper.exe", Path: `C:\Users\a\AppData\Roaming\x\helper.exe`,
 			Title: "每 5 分钟往同一个地址发一次数据", Detail: "report.example-cdn.net · 过去 24 小时 288 次",
-			Evidence: []string{"没有数字签名", "深夜也在上传：92 MB", "上传 310 MB，下载 2 MB"}, Chart: "beats",
+			Evidence: []string{"没有数字签名", "深夜也在上传：92 MB", "上传 310 MB，下载 2 MB"}, Chart: "hours", Series: []float64{12, 12, 12, 11, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 11, 12, 12, 12, 12, 12, 12},
 			Advice: "很多软件会定时检查更新、同步状态，这本身正常。认识它就点「没问题」；不认识，可以关掉它的联网，看看有没有东西坏掉。",
 			Since:  time.Now().Add(-3 * time.Hour)},
 		{ID: "upload:s", Kind: "upload", Level: "notice", AppID: "s", AppName: "Snipaste", Title: "今天上传了 1.2 GB", Detail: "平时一天约 20 MB",

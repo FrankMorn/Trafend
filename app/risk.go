@@ -115,14 +115,26 @@ func (st *state) riskRow(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFinding
 	})
 }
 
-// riskChart is a finding's picture: equal bars for a beat, the last days
-// for an amount (today darkest).
+// riskChart is a finding's picture: a beat's connections per hour over
+// the last 24 hours (a steady beat is the same height all day, night
+// included), or the last days for an amount (today darkest).
 func riskChart(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFinding, w, h float32) {
 	switch f.Chart {
-	case "beats":
-		ui.Row(c).Size(w, h).Gap(3).AlignItems(ui.End).Shrink(0).Children(func() {
-			for range 10 {
-				ui.Box(c).Grow(1).Basis(0).Height(h * 0.7).Radius(1).Background(tk.Text.Alpha(0.7))
+	case "hours":
+		top := 0.0
+		for _, v := range f.Series {
+			top = max(top, v)
+		}
+		if top == 0 {
+			return
+		}
+		ui.Row(c).Size(w, h).Gap(1).AlignItems(ui.End).Shrink(0).Tooltip("过去 24 小时每小时的次数").Children(func() {
+			for _, v := range f.Series {
+				col := tk.Text.Alpha(0.7)
+				if v == 0 {
+					col = tk.Text.Alpha(0.12) // an hour without: a faint line
+				}
+				ui.Box(c).Grow(1).Basis(0).Height(max(1, h*float32(v/top))).Radius(0.5).Background(col)
 			}
 		})
 	case "series":
