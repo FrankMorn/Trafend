@@ -44,7 +44,10 @@ type privacyCatalog struct {
 	} `json:"vendors"`
 	Interceptors   []string `json:"interceptors"`
 	AVInterceptors []string `json:"avInterceptors"` // check HTTPS for viruses: common and usually harmless
-	vendors        []vendor
+	// roots that website plugins (Korean banking) install to talk to web
+	// pages on this computer: they do not decrypt traffic
+	PluginRoots []string `json:"pluginRoots"`
+	vendors     []vendor
 }
 
 var privCat atomic.Pointer[privacyCatalog]

@@ -1,5 +1,5 @@
 {
-  "about": "隐私体检认的软件（kinds：每类能看到什么、给用户的建议）：监控、管控、防泄漏、远程控制等，按程序路径、服务名或签名里的关键字（marks，小写）认。level：alert 提醒、warn 留意、info 仅供参考。interceptors 是会解密 HTTPS 的产品在根证书里的名字，avInterceptors 是查毒用、通常无害的。 marks 按子串匹配程序路径、服务名、显示名、签名公司、产品名和公司名，所以要有辨识度：常见词或太短的片段会误认别的软件。每款写上出处（evidence）。",
+  "about": "隐私体检认的软件（kinds：每类能看到什么、给用户的建议）：监控、管控、防泄漏、远程控制等，按程序路径、服务名或签名里的关键字（marks，小写）认。level：alert 提醒、warn 留意、info 仅供参考。interceptors 是会解密 HTTPS 的产品在根证书里的名字，avInterceptors 是查毒用、通常无害的。 marks 按子串匹配程序路径、服务名、显示名、签名公司、产品名和公司名，所以要有辨识度：常见词或太短的片段会误认别的软件。每款写上出处（evidence）。 pluginRoots 是网站安全插件（韩国网银等）装的根证书：只用于插件和网页在本机通信，不解密流量，但会留在系统的信任列表里。",
   "kinds": {
     "上网行为管理": {
       "sees": "你访问的网站，配合根证书时连 HTTPS 的内容也能看到",
@@ -24,7 +24,15 @@
       "sees": "别人可以远程看到你的屏幕并操作这台电脑",
       "advice": "你自己装来用的就没关系。不记得装过，或者设了「无人值守 / 免密码访问」，别人就能随时连进来：卸载它，或关掉无人值守访问。"
     },
-    "间谍软件": {"sees": "几乎一切：屏幕、键盘、聊天、文件、摄像头和麦克风", "advice": "这类软件专门用来偷偷监视。不是你自己装的，建议卸载，并改掉重要账号的密码。"}
+    "间谍软件": {"sees": "几乎一切：屏幕、键盘、聊天、文件、摄像头和麦克风", "advice": "这类软件专门用来偷偷监视。不是你自己装的，建议卸载，并改掉重要账号的密码。"},
+    "杀毒软件": {
+      "sees": "为了查毒，能看到电脑上运行的每个程序和打开的每个文件；遇到没见过的可疑文件可能上传给厂商分析，访问的网址也常发到云端查安全性；有些还会装自己的根证书，把 HTTPS 网页解开来扫描。",
+      "advice": "你自己装的就没关系，查毒本来就要看到这些。不记得装过的，多半是电脑厂商或宽带运营商预装的；不想要可以在「设置 → 应用」里卸载，Windows 自带的 Defender 会自动接手。"
+    },
+    "网站安全插件": {
+      "sees": "银行、政府等网站要求装的：加密你在网页里的键盘输入、查木马、做电子签名；有的会把你的 IP、MAC、硬盘序列号和正在运行的程序报给网站；很多会装自己的根证书。",
+      "advice": "用韩国网银或政府网站时需要它，平时不用可以在「设置 → 应用」里卸载；卸载后它装的根证书常常还留着，可以在证书管理里删掉。"
+    }
   },
   "vendors": [
     {
@@ -492,6 +500,954 @@
       "marks": ["easyconnect", "ssl vpn", "sslvpn", "svpn"]
     },
     {
+      "name": "SKYSEA Client View",
+      "maker": "Sky株式会社",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["\\sky product\\skysea", "skysea client view", "skyseahs.exe", "logagtsv.exe", "astexagt.exe"],
+      "evidence": ["https://success.trendmicro.com/ja-JP/solution/KA-0001250"],
+      "note": "操作日志、截屏、网页访问、文件操作、外设和应用使用"
+    },
+    {
+      "name": "LanScope An",
+      "maker": "エムオーテックス MOTEX",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["lanscopeanclient", "anclientmonitor.exe", "anclienttray.exe"],
+      "evidence": [
+        "https://www.advanceduninstaller.com/LanScope-An-Client-8664f1b59e6ca90130c01825f9157a68-application.htm"
+      ],
+      "note": "资产、操作日志、应用和设备使用上报"
+    },
+    {
+      "name": "LanScope Cat / LANSCOPE Endpoint Manager",
+      "maker": "エムオーテックス MOTEX",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["lanscope", "\\motex\\", "lspcmr.exe", "lspsrvany.exe", "motex inc"],
+      "evidence": [
+        "https://www.processlibrary.com/en/directory/files/lspcmr/418930/",
+        "https://www.processlibrary.com/en/directory/files/lspsrvany/423419/",
+        "https://www.advanceduninstaller.com/LanScope-Cat-MR-7a1cb6390a72b71b91c3897a1ea8ed05-application.htm"
+      ],
+      "note": "操作日志、应用使用、网页访问、文件操作、外设使用，可远程控制"
+    },
+    {
+      "name": "MaLion",
+      "maker": "インターコム",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["\\intercom\\malion", "isvpagent.exe"],
+      "evidence": ["http://www.herdprotect.com/isvpagent.exe-a3b4df0a8aef4351c1bcb191c298f065723c61b3.aspx"],
+      "note": "操作日志、网页访问、邮件发送、USB 使用；装有拦截网络流量的组件"
+    },
+    {
+      "name": "AssetView",
+      "maker": "ハンモック",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["\\hammock\\", "hammock corporation", "\\assetview web\\"],
+      "evidence": [
+        "https://www.advanceduninstaller.com/AssetView--3b0863c1d8698a517bf02908ed59a5f5-application.htm",
+        "https://www.advanceduninstaller.com/AssetView-WEB-Client-e9dfeb5f6a69e095fd54a669185aea81-application.htm"
+      ],
+      "note": "资产、操作日志、网页访问、外设和文件操作"
+    },
+    {
+      "name": "ISM CloudOne",
+      "maker": "クオリティソフト",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["\\quality\\ismc", "ismccservice.exe", "ismccuser.exe", "ismcalertkicker.exe"],
+      "evidence": [
+        "https://www.advanceduninstaller.com/ISM-CloudOne-Client-6702812855ebaed05285255956d7c061-application.htm"
+      ],
+      "note": "资产和补丁管理、操作日志、外设控制"
+    },
+    {
+      "name": "QND / QND ClientLog",
+      "maker": "クオリティソフト",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["\\qndplus", "qndcon.exe", "\\quality\\qoh", "qnmoninst.exe", "qualitysoft corporation"],
+      "evidence": [
+        "https://www.advanceduninstaller.com/Quality-Network-Distributor-for-64bit-edition-5abf47437092dec1cc6c2fdc33244574-application.htm",
+        "https://www.advanceduninstaller.com/QND-ClientLog-Client-75ef98e97ba521c2a92567bb782a7aa6-application.htm"
+      ],
+      "note": "资产、软件分发、登录和操作日志"
+    },
+    {
+      "name": "InterSafe",
+      "maker": "アルプス システム インテグレーション ALSI",
+      "kind": "上网行为管理",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["\\alsi\\intersafe", "spfsvc.exe", "spfgui.exe", "alsi co.,ltd"],
+      "evidence": ["https://www.advanceduninstaller.com/InterSafe-CATS-b70e62a6a0a4e18bffb00fd739167d58-application.htm"],
+      "note": "网页过滤，可记录网页访问"
+    },
+    {
+      "name": "i-フィルター",
+      "maker": "デジタルアーツ",
+      "kind": "家长控制",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["i-フィルター"],
+      "evidence": ["https://www.chukai.co.jp/corporate/wp-content/uploads/2025/04/Iフィルターアンインストール.pdf"],
+      "note": "家用网页过滤，按家长的设置拦网站并记录"
+    },
+    {
+      "name": "i-FILTER / m-FILTER / FinalCode",
+      "maker": "デジタルアーツ",
+      "kind": "上网行为管理",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["\\digital arts\\", "digital arts inc"],
+      "evidence": [
+        "https://www.pa-solution.net/daj/bs/faq/detail.aspx?id=3062&isCrawler=1",
+        "https://www.finalcode.com/jp/support/client_en/"
+      ],
+      "note": "网页过滤和访问日志，可解密 HTTPS；FinalCode 记录文件打开"
+    },
+    {
+      "name": "Optimal Biz",
+      "maker": "オプティム OPTiM",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["optimal biz", "optim biz"],
+      "evidence": ["https://biz3.optim.co.jp/dist/Manual/ja/Windows_ClientReference.pdf"],
+      "note": "设备管理、资产和位置信息，可远程操作"
+    },
+    {
+      "name": "RemoteView",
+      "maker": "RSUPPORT",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["rvagent.exe", "rvagtray.exe"],
+      "evidence": [
+        "http://www.freefixer.com/library/file/rvagent.exe-124477/",
+        "https://www.freefixer.com/library/file/rvagtray.exe-180992"
+      ]
+    },
+    {
+      "name": "RemoteCall",
+      "maker": "RSUPPORT",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["\\rsupport\\remotecall", "rcreportu.exe", "supporteru.exe"],
+      "evidence": ["https://www.advanceduninstaller.com/RemoteCall-5210142526fbff8e7c98cf0087067e17-application.htm"]
+    },
+    {
+      "name": "ISL Online",
+      "maker": "ISL Online",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["\\isl online\\", "islalwayson", "isllight"],
+      "evidence": [
+        "https://www.advanceduninstaller.com/ISL-AlwaysOn-4_4_1950_35-c6178e0ae379500246b0d09e1eb391d3-application.htm",
+        "https://help.islonline.com/19809/165928"
+      ]
+    },
+    {
+      "name": "Norton Family",
+      "maker": "Gen Digital",
+      "kind": "家长控制",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["\\norton family\\", "norton family"],
+      "evidence": ["https://www.advanceduninstaller.com/Norton-Family-2f59d58672d031511b2da1fc59e40554-application.htm"],
+      "note": "网页访问、搜索词、使用时间，报告给家长"
+    },
+    {
+      "name": "FFRI yarai",
+      "maker": "FFRIセキュリティ",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["\\ffr\\yarai", "\\ffri\\yarai", "\\ffri\\amc", "ffriamcc.exe"],
+      "evidence": ["https://ismcloudone.com/ismwp/wp-content/uploads/2024/03/Non_Conflict_AVS_2403.pdf"]
+    },
+    {
+      "name": "Trend Micro Apex One / ウイルスバスター コーポレートエディション",
+      "maker": "Trend Micro",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["tmlisten.exe", "ntrtscan.exe", "tmbmsrv.exe"],
+      "evidence": [
+        "https://docs.trendmicro.com/en-us/documentation/article/trend-micro-apex-one-patch-6-online-help-trend-client-program_016"
+      ]
+    },
+    {
+      "name": "CylancePROTECT",
+      "maker": "Cylance",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["\\cylance\\", "cylancesvc.exe", "cylanceui.exe"],
+      "evidence": [
+        "https://sonicwall.com/support/knowledge-base/cylance-directories-files-and-processes-to-exclude/241216190829313"
+      ]
+    },
+    {
+      "name": "AhnLab Policy Center",
+      "maker": "AhnLab",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["ahnlab\\apc2", "policy agent\\amagent"],
+      "evidence": ["https://www.processlibrary.com/en/directory/files/amagent/493770/"],
+      "note": "下发安全策略、结束进程、收集软件资产"
+    },
+    {
+      "name": "AhnLab EPP",
+      "maker": "AhnLab",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["ahnlab\\epp agent", "ahnlab\\esa agent"],
+      "evidence": [
+        "https://advanceduninstaller.com/AhnLab-Security-Agent-EPP--ee7e2ef411fe3ad56c665886d94880c0-application.htm"
+      ],
+      "note": "资产和补丁信息、下发策略、远程管理"
+    },
+    {
+      "name": "Somansa Privacy-i",
+      "maker": "Somansa",
+      "kind": "数据防泄漏",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["\\privacy-i\\", "pisupervisor", "somansa"],
+      "evidence": [
+        "https://www.advanceduninstaller.com/Privacy-i-v6_0_8627_796-SSO-582c01cff453b1a3b83cfa325fdbe701-application.htm"
+      ],
+      "note": "扫描文件里的个人信息，管控 U 盘和外发，记录文件外传"
+    },
+    {
+      "name": "Fasoo DRM",
+      "maker": "Fasoo",
+      "kind": "数据防泄漏",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["fasoo drm", "fasoo.com"],
+      "evidence": ["https://extrememanual.net/61161"],
+      "note": "文档加密，记录打开、打印、外发"
+    },
+    {
+      "name": "SoftCamp Document Security",
+      "maker": "SoftCamp",
+      "kind": "数据防泄漏",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["softcamp"],
+      "evidence": [
+        "https://www.advanceduninstaller.com/SoftCamp-Document-Security-Client-62e46ab1d9af865c3bb207ce2868d6de-application.htm"
+      ]
+    },
+    {
+      "name": "Genian NAC",
+      "maker": "Genians",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["geni\\genian", "gnagent.exe", "genians"],
+      "evidence": ["https://www.advanceduninstaller.com/Genian-Agent-960b20dae867e8c199cded42f6990aa8-application.htm"],
+      "note": "向公司上报软硬件、补丁和杀毒状态，不合规可断网"
+    },
+    {
+      "name": "AhnLab Safe Transaction (ASTx)",
+      "maker": "AhnLab",
+      "kind": "网站安全插件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["ahnlab\\safe transaction", "stsess.exe"],
+      "evidence": [
+        "https://www.advanceduninstaller.com/AhnLab-Safe-Transaction-27fc6596d6fcd781a1081097969971ff-application.htm",
+        "https://palant.info/2023/02/06/weakening-tls-protection-south-korean-style/"
+      ],
+      "note": "访问银行网站时查木马；装根证书 ASTxRoot2"
+    },
+    {
+      "name": "nProtect Online Security",
+      "maker": "INCA Internet",
+      "kind": "网站安全插件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["nprotect online security", "nosstarter.npe", "npkcmsvc"],
+      "evidence": [
+        "https://freefixer.com/library/file/nosstarter.npe-220469",
+        "https://freefixer.com/library/file/npkcmsvc.exe-57089"
+      ],
+      "note": "键盘加密和反木马"
+    },
+    {
+      "name": "TouchEn nxKey",
+      "maker": "RaonSecure",
+      "kind": "网站安全插件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["touchen nxkey", "ckagentnxe"],
+      "evidence": ["https://palant.info/2023/01/09/touchen-nxkey-the-keylogging-anti-keylogger-solution/"],
+      "note": "键盘加密；研究发现它本身能截获全部键盘输入且有漏洞，要保持最新"
+    },
+    {
+      "name": "iniLINE CrossEX",
+      "maker": "iniLINE",
+      "kind": "网站安全插件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["iniline\\crossex", "crossexservice"],
+      "evidence": [
+        "https://jab-guyver.co.kr/3326",
+        "https://palant.info/2023/02/06/weakening-tls-protection-south-korean-style/"
+      ],
+      "note": "给网站调用安全模块的桥接服务；装根证书"
+    },
+    {
+      "name": "KeySharp CertRelay",
+      "maker": "RaonSecure",
+      "kind": "网站安全插件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["keysharp", "kscertrelay"],
+      "evidence": [
+        "https://jab-guyver.co.kr/3326",
+        "https://palant.info/2023/02/06/weakening-tls-protection-south-korean-style/"
+      ],
+      "note": "证书迁移工具；装根证书 LumenSoft CA"
+    },
+    {
+      "name": "Wizvera Veraport / Delfino",
+      "maker": "Wizvera",
+      "kind": "网站安全插件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["wizvera", "veraport"],
+      "evidence": ["https://palant.info/2023/03/06/veraport-inside-koreas-dysfunctional-application-management/"],
+      "note": "网银模块的安装管理器和电子签名；装根证书 WIZVERA-CA"
+    },
+    {
+      "name": "AnySign4PC",
+      "maker": "Hancom WITH",
+      "kind": "网站安全插件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["anysign4pc", "softforum\\xecureweb"],
+      "evidence": ["https://www.freefixer.com/library/file/AnySign4PC.exe-238160"],
+      "note": "电子签名"
+    },
+    {
+      "name": "IPinside LWS Agent",
+      "maker": "Interezen",
+      "kind": "网站安全插件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["ipinside", "i3gsvcmanager", "interezen"],
+      "evidence": [
+        "https://jab-guyver.co.kr/2440",
+        "https://palant.info/2023/02/06/weakening-tls-protection-south-korean-style/"
+      ],
+      "note": "向银行网站报告真实 IP、MAC、硬盘序列号、正在运行的程序"
+    },
+    {
+      "name": "MarkAny WebDRM",
+      "maker": "MarkAny",
+      "kind": "网站安全插件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["mawebdrmsvc", "markany\\webdrmnoax"],
+      "evidence": [
+        "https://www.advanceduninstaller.com/MarkAny-WebDRM-NoAX-SVC-67b71e24dec8275d1455fb2216dc09ce-application.htm"
+      ],
+      "note": "在特定网站上禁止截屏和打印"
+    },
+    {
+      "name": "Tanium",
+      "maker": "Tanium",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["tanium client", "taniumclient", "taniumcx", "tanium inc"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/tanium.yaml"
+      ],
+      "note": "实时查询文件、进程、软件和网络连接，远程执行脚本"
+    },
+    {
+      "name": "Ivanti Endpoint Manager (LANDesk)",
+      "maker": "Ivanti",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["\\landesk\\", "ldinv32", "lumension\\lemssagent", "heat software\\emssagent", "ivantiremotecontrol"],
+      "evidence": [
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/landesk.yaml",
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/ivanti_remote_control.yaml"
+      ],
+      "note": "清点软件和使用情况、下发补丁和脚本，可远程看屏幕"
+    },
+    {
+      "name": "ManageEngine Endpoint Central",
+      "maker": "Zoho ManageEngine",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["desktopcentral_agent", "uems_agent", "dcagentservice"],
+      "evidence": [
+        "https://manageengine.com/desktop-management-msp/desktop_agent_symantec_endpoint.html",
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/manage_engine_(desktop_central).yaml"
+      ],
+      "note": "远程看屏幕、清点软件、管控 U 盘和应用、执行脚本"
+    },
+    {
+      "name": "NinjaOne",
+      "maker": "NinjaOne",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["ninjarmmagent", "ncstreamer", "ninjarmm, llc", "ninjaone, llc"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631",
+        "https://www.ninjaone.com/docs/integrations/antivirus/sentinelone/fix-sentinelone-false-positive-detection/"
+      ],
+      "note": "远程看屏幕、执行脚本、清点软件"
+    },
+    {
+      "name": "Kaseya VSA",
+      "maker": "Kaseya",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["\\kaseya\\", "kaseyaremotecontrolhost", "kausrtsk"],
+      "evidence": ["https://helpdesk.kaseya.com/hc/en-gb/articles/229014948-Anti-Virus-Exclusions-Trusted-Apps"],
+      "note": "远程看屏幕、执行脚本、清点软件"
+    },
+    {
+      "name": "Datto RMM",
+      "maker": "Kaseya / Datto",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["centrastage", "aemagent", "cagservice"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/centrastage_(now_datto).yaml"],
+      "note": "远程看屏幕、执行脚本、清点软件"
+    },
+    {
+      "name": "N-able N-central / N-sight",
+      "maker": "N-able",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["n-able technologies", "msp-agent-core", "basupsrvc", "/library/mspagent"],
+      "evidence": [
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/n-able_n-central.yaml",
+        "https://documentation.n-able.com/N-central/userguide/Content/Modern-agent/exclusions-modern-agent.htm"
+      ],
+      "note": "远程看屏幕、执行脚本、清点软件"
+    },
+    {
+      "name": "Atera",
+      "maker": "Atera Networks",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["atera networks", "ateraagent"],
+      "evidence": [
+        "https://support.atera.com/hc/en-us/articles/18093055354524-Exclude-the-Atera-Agent-from-your-antivirus-and-other-security-programs"
+      ],
+      "note": "远程看屏幕、执行脚本、清点软件"
+    },
+    {
+      "name": "Action1",
+      "maker": "Action1",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["windows\\action1", "a1agent", "action1 corporation"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/action1.yaml"],
+      "note": "远程看屏幕、执行脚本、清点软件"
+    },
+    {
+      "name": "Level",
+      "maker": "Level Software",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["level-windows-amd64", "level-remote-control-ffmpeg", "level software, inc"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/level.yaml"],
+      "note": "远程看屏幕、执行脚本"
+    },
+    {
+      "name": "Pulseway",
+      "maker": "Kaseya (MMSOFT)",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["pcmonitorsrv", "pcmonitormanager"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/pulseway.yaml"],
+      "note": "远程看屏幕、执行脚本"
+    },
+    {
+      "name": "Syncro",
+      "maker": "Servably",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["syncro.service", "syncrolive", "kabuto.service", "servably"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/syncro.yaml"],
+      "note": "远程看屏幕、执行脚本"
+    },
+    {
+      "name": "Quest KACE",
+      "maker": "Quest",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["konea.exe"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/quest_kace_agent_(formerly_dell_kace).yaml"],
+      "note": "清点软件、下发脚本和补丁"
+    },
+    {
+      "name": "baramundi",
+      "maker": "baramundi software",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["bsag\\bma", "baraagnt"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/baramundi.yaml"],
+      "note": "清点软件、下发脚本，可远程访问"
+    },
+    {
+      "name": "Microsoft Intune",
+      "maker": "Microsoft",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["microsoft intune management extension", "intunewindowsagent"],
+      "evidence": ["https://learn.microsoft.com/en-my/intune/intune-service/apps/apps-win32-troubleshoot"],
+      "note": "装删软件、运行脚本、读取设备和软件清单；不能远程看屏幕"
+    },
+    {
+      "name": "Jamf",
+      "maker": "Jamf",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["/usr/local/jamf/", "jamfdaemon", "jamfmanagementservice", "com.jamf.protect"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+      ],
+      "note": "Mac 管理：装软件、跑脚本、收集设备和软件清单"
+    },
+    {
+      "name": "Absolute (Computrace)",
+      "maker": "Absolute Software",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["rpcnet.exe", "rpcnetp", "ctes.exe", "cteshostsvc", "ctespersistence", "absolute software"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/absolute_(computrace).yaml"],
+      "note": "固件里常驻，重装系统也会回来；可定位、远程锁定或擦除"
+    },
+    {
+      "name": "Proofpoint ITM (ObserveIT)",
+      "maker": "Proofpoint",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["it client utility", "it-agent-delegator", "it-servicecontroller"],
+      "evidence": [
+        "https://docs.public.analyze.proofpoint.com/itm_endpoint_dlp_configuration/itm_endpoint_dlp_exclude_processes_from_antivirus_software_windows.htm",
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+      ],
+      "note": "截图或录屏、应用和网页活动、文件外传"
+    },
+    {
+      "name": "Code42 Incydr",
+      "maker": "Code42 (Mimecast)",
+      "kind": "数据防泄漏",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["code42-aat", "com.code42.agent"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+      ],
+      "note": "记录文件上传网盘、拷 U 盘、邮件附件"
+    },
+    {
+      "name": "Symantec DLP",
+      "maker": "Broadcom",
+      "kind": "数据防泄漏",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["manufacturer\\endpoint agent", "edpa.exe"],
+      "evidence": ["https://knowledge.broadcom.com/external/article/160045"],
+      "note": "检查复制、打印、上传、发送的内容，可拦截并上报"
+    },
+    {
+      "name": "Nexthink",
+      "maker": "Nexthink",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["\\nexthink\\", "nexthinkversions"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+      ],
+      "note": "持续记录用了哪些程序、用多久、连了哪里"
+    },
+    {
+      "name": "LanSchool",
+      "maker": "Lenovo",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["\\lanschool\\", "lanschoolstudent", "lskhelper"],
+      "evidence": ["https://techloris.com/library/software/stoneware/lanschool-teacher?page=1"],
+      "note": "老师可实时看屏幕、远程控制、限制网页和程序"
+    },
+    {
+      "name": "NetSupport School / Manager",
+      "maker": "NetSupport",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["netsupport school", "\\netsupport\\", "pcictlui", "netsupport ltd"],
+      "evidence": [
+        "https://kb.netsupportsoftware.com/knowledge-base/netsupport-school-file-and-folder-locations/",
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/netsupport_manager.yaml"
+      ],
+      "note": "看屏幕、远程控制、记录网页和输入"
+    },
+    {
+      "name": "Impero",
+      "maker": "Impero Solutions",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["imperoclient", "imperoguardiansvc", "impero solutions", "nhostsvc"],
+      "evidence": [
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/imperoconnect.yaml",
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/netop_remote_control_(impero_connect).yaml"
+      ],
+      "note": "看屏幕、远程控制、按关键词记录输入和截图"
+    },
+    {
+      "name": "Faronics Insight",
+      "maker": "Faronics",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["faronics\\insight student", "fistudentagent", "fistudentsvc"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/faronics_insight.yaml"],
+      "note": "看屏幕、远程控制、键盘记录"
+    },
+    {
+      "name": "Veyon",
+      "maker": "Veyon Solutions",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["program files\\veyon", "veyon-service", "veyon-server", "tobias junghans"],
+      "evidence": [
+        "https://veyon.readthedocs.io/en/latest/admin/installation.html",
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/veyon.yaml"
+      ],
+      "note": "老师可实时看屏幕、远程控制、锁屏"
+    },
+    {
+      "name": "Lightspeed Smart Agent",
+      "maker": "Lightspeed Systems",
+      "kind": "上网行为管理",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["lightspeed systems", "lssasvc", "smart-agent-js-win"],
+      "evidence": [
+        "https://advanceduninstaller.com/Lightspeed-Smart-Agent-289ab5f187572bca9001b0fae14f9c1d-application.htm"
+      ],
+      "note": "记录并上报访问的网址，可解密 HTTPS"
+    },
+    {
+      "name": "Kaspersky Safe Kids",
+      "maker": "Kaspersky",
+      "kind": "家长控制",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["kaspersky safe kids"],
+      "evidence": ["https://support.kaspersky.com/15400"]
+    },
+    {
+      "name": "LogMeIn",
+      "maker": "GoTo",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["lmiguardiansvc", "logmeinsystray", "logmeinrescue", "lmi_rescue"],
+      "evidence": [
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/logmein.yaml",
+        "https://github.com/magicsword-io/LOLRMM/blob/main/yaml/logmein_rescue.yaml"
+      ]
+    },
+    {
+      "name": "GoTo Resolve",
+      "maker": "GoTo",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["goto resolve unattended", "gotoresolveservice", "gotoresolveremotecontrol"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/gotoassist_(goto_resolve).yaml"]
+    },
+    {
+      "name": "BeyondTrust Remote Support (Bomgar)",
+      "maker": "BeyondTrust",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["bomgar-scc", "bomgar-pac", "bomgar corporation"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/beyondtrust_(bomgar).yaml"]
+    },
+    {
+      "name": "Dameware",
+      "maker": "SolarWinds",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["dwrcs", "dameware mini remote control", "dameware remote support"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/dameware.yaml"]
+    },
+    {
+      "name": "Zoho Assist",
+      "maker": "Zoho",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["zohoursservice", "zohours.exe", "zaservice.exe", "za_connect"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/zohoassist.yaml"]
+    },
+    {
+      "name": "Remote Utilities",
+      "maker": "Remote Utilities",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["rutserv", "rutview", "remote utilities pte"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/remote_utilities.yaml"]
+    },
+    {
+      "name": "Supremo",
+      "maker": "Nanosystems",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["supremoremotedesktop", "supremoservice", "supremosystem", "nanosystems s.r.l"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/supremo.yaml"]
+    },
+    {
+      "name": "Ammyy Admin",
+      "maker": "Ammyy",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["ammyy"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/ammyyadmin.yml"],
+      "note": "常被诈骗利用"
+    },
+    {
+      "name": "AeroAdmin",
+      "maker": "AeroAdmin",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["aeroadmin"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/aeroadmin.yaml"]
+    },
+    {
+      "name": "MeshCentral",
+      "maker": "MeshCentral",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["meshagent", "mesh agent background service"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/meshcentral.yaml"]
+    },
+    {
+      "name": "NoMachine",
+      "maker": "NoMachine",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["nomachine", "nxservice"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/nomachine.yaml"]
+    },
+    {
+      "name": "DWService",
+      "maker": "DWSNET",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["dwagsvc", "dwagent", "dwsnet"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/dw_service.yaml"]
+    },
+    {
+      "name": "Parsec",
+      "maker": "Unity Technologies",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["program files\\parsec", "parsecd.exe", "parsecvirtualds"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/parsec.yaml"]
+    },
+    {
+      "name": "Goverlan Reach",
+      "maker": "EasyVista",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["pj technologies\\govsrv", "goverrmc", "govagentx64"],
+      "evidence": ["https://github.com/magicsword-io/LOLRMM/blob/main/yaml/goverlan.yaml"]
+    },
+    {
+      "name": "Trellix (McAfee) Agent",
+      "maker": "Trellix",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["mcafee\\agent", "masvc.exe", "macmnsvc", "mcafee\\endpoint security"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+      ]
+    },
+    {
+      "name": "Trellix HX (FireEye)",
+      "maker": "Trellix",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["fireeye\\xagt", "xagt.exe"],
+      "evidence": ["https://helpdesk.kaseya.com/hc/en-gb/articles/229014948-Anti-Virus-Exclusions-Trusted-Apps"]
+    },
+    {
+      "name": "Cisco Secure Endpoint",
+      "maker": "Cisco",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["cisco\\amp\\", "amp for endpoints connector", "/opt/cisco/amp"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+      ]
+    },
+    {
+      "name": "Palo Alto Cortex XDR",
+      "maker": "Palo Alto Networks",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["palo alto networks\\traps", "cyserver.exe", "cortex xdr"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+      ]
+    },
+    {
+      "name": "Sophos Endpoint",
+      "maker": "Sophos",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["sophoshealth", "sedservice.exe", "sophosfilescanner", "mcsagent.exe"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+      ]
+    },
+    {
+      "name": "Elastic Agent",
+      "maker": "Elastic",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["elastic\\agent", "elastic-agent"],
+      "evidence": ["https://www.elastic.co/guide/en/fleet/current/installation-layout.html"]
+    },
+    {
+      "name": "Wazuh",
+      "maker": "Wazuh",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["ossec-agent", "wazuh-agent", "/library/ossec"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+      ]
+    },
+    {
+      "name": "Rapid7 Insight Agent",
+      "maker": "Rapid7",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["ir_agent", "rapid7"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+      ]
+    },
+    {
+      "name": "Qualys Cloud Agent",
+      "maker": "Qualys",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["qualysagent", "qualys\\"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+      ]
+    },
+    {
+      "name": "Tenable Nessus Agent",
+      "maker": "Tenable",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["nessus agent", "nessusagent"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+      ]
+    },
+    {
+      "name": "Arctic Wolf",
+      "maker": "Arctic Wolf",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["arctic wolf networks\\agent", "arcticwolfnetworks"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+      ]
+    },
+    {
+      "name": "Huntress",
+      "maker": "Huntress",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["huntressagent", "program files\\huntress"],
+      "evidence": [
+        "https://community.fortinet.com/t5/FortiDLP/Technical-Tip-Common-Security-and-IT-Tool-Exclusions/ta-p/381631"
+      ]
+    },
+    {
       "name": "深信服的管控组件",
       "maker": "深信服 Sangfor",
       "kind": "终端管控",
@@ -506,6 +1462,293 @@
       "group": "monitor",
       "level": "alert",
       "marks": ["topsec"]
+    },
+    {
+      "name": "Webroot SecureAnywhere",
+      "maker": "OpenText (Webroot)",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["webroot", "wrsa.exe", "wrsvc", "wrcoreservice", "wrskyclient"],
+      "evidence": [
+        "https://windowsreport.com/wrsa-exe/",
+        "https://community.opentextcybersecurity.com/got-a-question-10/2-new-processes-343911"
+      ],
+      "note": "主要靠云端查询，会上传未归类的可疑文件；网页防护是浏览器扩展，没找到它装根证书的证据"
+    },
+    {
+      "name": "Norton 360",
+      "maker": "Gen Digital",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["\\norton\\suite\\", "nortonsvc", "nortonui.exe", "nswscsvc", "nortonsecurity.exe"],
+      "evidence": [
+        "https://www.advanceduninstaller.com/Norton-360-a6b311446cc8396a48bccb7311314ed5-application.htm",
+        "https://www.file.net/process/nortonsecurity.exe.html"
+      ],
+      "note": "Safe Web 扫描加密网页要装 Norton 自签名证书"
+    },
+    {
+      "name": "McAfee",
+      "maker": "McAfee",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["mcafee", "mcshield", "mfemms", "modulecoreservice"],
+      "evidence": ["https://www.file.net/process/mcshield.exe.html", "https://www.file.net/process/mfemms.exe.html"],
+      "note": "日本ドコモ、SoftBank、BIGLOBE 等运营商的安全包多是改名的 McAfee"
+    },
+    {
+      "name": "Trend Micro ウイルスバスター",
+      "maker": "Trend Micro",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["trend micro\\amsp", "coreserviceshell", "ptsessionagent", "\\trend micro\\titanium"],
+      "evidence": [
+        "https://success.trendmicro.com/en-US/solution/KA-0002055",
+        "https://helpcenter.trendmicro.com/en-us/article/tmka-14440"
+      ],
+      "note": "NTT 西日本「セキュリティ対策ツール」用趋势科技的技术"
+    },
+    {
+      "name": "Kaspersky",
+      "maker": "Kaspersky",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["kaspersky lab", "\\avp.exe", "avpui.exe"],
+      "evidence": ["https://www.freefixer.com/library/file/avp.exe-305853", "https://support.kaspersky.com/14620"],
+      "note": "装 Kaspersky 根证书解密 HTTPS（保护组件需要时）；KSN 把访问的网址发去查"
+    },
+    {
+      "name": "ESET",
+      "maker": "ESET",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["ekrn", "egui.exe", "\\eset\\eset security", "\\eset\\eset nod32", "\\eset\\eset smart security"],
+      "evidence": ["https://support.eset.com/en/kb2955", "https://www.file.net/process/egui.exe.html"],
+      "note": "默认开 SSL/TLS 过滤（ESET SSL Filter CA）；LiveGrid 默认上传可疑文件"
+    },
+    {
+      "name": "Avast",
+      "maker": "Gen Digital",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["avastsvc", "avastui", "\\avast software\\"],
+      "evidence": [
+        "https://community.avast.com/t/what-is-avastsvc-exe-and-why-does-it-hog-my-system/640180",
+        "https://www.file.net/process/avastui.exe.html"
+      ],
+      "note": "默认开 HTTPS 扫描；CyberCapture 默认上传罕见文件"
+    },
+    {
+      "name": "AVG",
+      "maker": "Gen Digital",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["avg antivirus"],
+      "evidence": ["https://businesshelp.avg.com/Content/Products/AVG_Antivirus/ConfiguringSettings/WebShield.htm"],
+      "note": "有 HTTPS 扫描（AVG Web/Mail Shield Root）"
+    },
+    {
+      "name": "Avira",
+      "maker": "Gen Digital",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["avira.servicehost", "avira.spotlight", "avguard.exe", "\\avira\\"],
+      "evidence": [
+        "https://www.freefixer.com/library/file/avguard.exe-273876",
+        "https://www.file.net/process/avira.spotlight.service.exe.html"
+      ]
+    },
+    {
+      "name": "Bitdefender",
+      "maker": "Bitdefender",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["bitdefender", "bdservicehost", "bdagent.exe", "vsserv.exe"],
+      "evidence": ["https://www.bitdefender.com/consumer/support/answer/90444"],
+      "note": "加密网页扫描（Bitdefender Personal CA）"
+    },
+    {
+      "name": "F-Secure",
+      "maker": "F-Secure",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["f-secure", "fshoster", "fsulhoster", "fsulprothoster"],
+      "evidence": ["https://freefixer.com/library/file/fshoster32.exe-143286"]
+    },
+    {
+      "name": "Sophos Home",
+      "maker": "Sophos",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["sophos home", "hitmanpro.alert"],
+      "evidence": ["https://support.home.sophos.com/hc/en-us/articles/360039617192"],
+      "note": "可开 HTTPS 网站解密"
+    },
+    {
+      "name": "Malwarebytes",
+      "maker": "Malwarebytes",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["malwarebytes", "mbamservice", "mbamtray"],
+      "evidence": ["https://www.file.net/process/mbamservice.exe.html"]
+    },
+    {
+      "name": "Panda Dome",
+      "maker": "Panda Security (WatchGuard)",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["psanhost", "psuaservice", "psuaconsole", "\\panda security\\"],
+      "evidence": [
+        "https://www.file.net/process/psanhost.exe.html",
+        "https://www.advanceduninstaller.com/Panda-Dome-0df5cd4436445a267973ff55b2d5fcb2-application.htm"
+      ]
+    },
+    {
+      "name": "G DATA",
+      "maker": "G DATA CyberDefense",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["avkservice", "avktray", "\\g data\\"],
+      "evidence": [
+        "https://www.processlibrary.com/en/directory/files/avkservice/233459/",
+        "https://www.freefixer.com/library/file/AVKTray.exe-9392/"
+      ]
+    },
+    {
+      "name": "ZoneAlarm",
+      "maker": "Check Point",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["zonealarm", "vsmon.exe", "truevector", "\\zonelabs"],
+      "evidence": ["https://en.wikipedia.org/wiki/ZoneAlarm"]
+    },
+    {
+      "name": "Comodo Internet Security",
+      "maker": "Comodo / Xcitium",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["cmdagent", "cmdvirth", "comodo internet security"],
+      "evidence": ["https://www.file.net/process/cmdagent.exe.html"]
+    },
+    {
+      "name": "Emsisoft Anti-Malware",
+      "maker": "Emsisoft",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["emsisoft", "a2service.exe", "a2guard.exe"],
+      "evidence": ["https://www.file.net/process/a2service.exe.html"]
+    },
+    {
+      "name": "Dr.Web",
+      "maker": "Doctor Web",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["drweb", "spideragent", "doctor web"],
+      "evidence": ["https://www.freefixer.com/library/file/SpIDerAgent.exe-189351/"],
+      "note": "可开加密流量扫描（SpIDer Gate 证书）"
+    },
+    {
+      "name": "K7 Total Security",
+      "maker": "K7 Computing",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["k7 computing", "k7tsecurity", "k7rtscan", "k7tsmngr"],
+      "evidence": ["https://www.file.net/process/k7tsecurity.exe.html"]
+    },
+    {
+      "name": "Quick Heal",
+      "maker": "Quick Heal Technologies",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["quick heal", "scsecsvc"],
+      "evidence": ["https://www.freefixer.com/library/file/ScSecSvc.exe-91611"]
+    },
+    {
+      "name": "火绒安全",
+      "maker": "火绒",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["\\huorong\\", "hipsdaemon", "hipstray", "hrsword"],
+      "evidence": ["https://huorong.cn/Public/Uploads/uploadfile/files/20240715/gerenban5.0changjianwenti.pdf"]
+    },
+    {
+      "name": "腾讯电脑管家",
+      "maker": "腾讯",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["qqpcmgr", "qqpctray", "qqpcrtp"],
+      "evidence": ["https://freefixer.com/library/file/QQPCMgr.exe-63910"]
+    },
+    {
+      "name": "金山毒霸",
+      "maker": "金山",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["kxetray", "kxescore", "kingsoft\\kiscommon"],
+      "evidence": ["https://www.freefixer.com/library/file/kxetray.exe-62950/"]
+    },
+    {
+      "name": "360安全卫士",
+      "maker": "360",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["zhudongfangyu", "360tray", "360safe"],
+      "evidence": [
+        "https://www.freefixer.com/library/file/ZhuDongFangYu.exe-221169",
+        "https://www.freefixer.com/library/file/360Tray.exe-60597"
+      ]
+    },
+    {
+      "name": "AhnLab V3",
+      "maker": "AhnLab",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["ahnlab", "v3lsvc", "v3ltray", "v3lite", "asdsvc.exe"],
+      "evidence": ["https://ask.ahnlab.com/hc/en-us/articles/900003237766"]
+    },
+    {
+      "name": "TotalAV",
+      "maker": "Protected.net",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["totalav", "ss protect limited"],
+      "evidence": ["https://www.file.net/process/totalav.exe.html"]
+    },
+    {
+      "name": "Surfshark Antivirus",
+      "maker": "Surfshark",
+      "kind": "杀毒软件",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["surfshark.antivirusservice", "surfshark antivirus service"],
+      "evidence": ["https://support.surfshark.com/hc/en-us/articles/6087092520338"]
     }
   ],
   "interceptors": [
@@ -514,10 +1757,12 @@
     "checkpoint", "iboss", "barracuda", "mcafee web", "skyhigh", "watchguard", "sonicwall", "untangle",
     "smoothwall", "lightspeed", "securly", "goguardian", "网康", "netentsec", "奇安信", "qianxin", "天融信",
     "topsec", "绿盟", "nsfocus", "网神", "legendsec", "启明星辰", "venustech", "hillstone", "山石", "h3c", "华为",
-    "huawei", "ruijie", "锐捷", "qihoo", "mitmproxy", "charles proxy", "fiddler", "burp", "proxyman"
+    "huawei", "ruijie", "锐捷", "qihoo", "mitmproxy", "charles proxy", "fiddler", "burp", "proxyman",
+    "digital arts inc. ca"
   ],
   "avInterceptors": [
     "kaspersky", "eset", "avast", "avg ", "bitdefender", "norton", "trend micro", "dr.web", "adguard", "火绒",
-    "huorong"
-  ]
+    "huorong", "spider gate", "web/mail shield"
+  ],
+  "pluginRoots": ["astxroot", "iniline crossex", "interezen ca", "lumensoft ca", "wizvera-ca"]
 }

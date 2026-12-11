@@ -52,3 +52,17 @@ func TestMarksMissOrdinarySoftware(t *testing.T) {
 		}
 	}
 }
+
+// TestPluginRoots: a Korean banking plugin's root is told apart from
+// HTTPS inspection.
+func TestPluginRoots(t *testing.T) {
+	if !pluginRoot("WIZVERA-CA-SHA2 WIZVERA") || pluginRoot("ESET SSL Filter CA") {
+		t.Fatal("plugin roots")
+	}
+	if known, _ := interceptor("WIZVERA-CA-SHA2"); known {
+		t.Fatal("a plugin root taken for HTTPS inspection")
+	}
+	if known, av := interceptor("ESET SSL Filter CA"); !known || !av {
+		t.Fatal("ESET is antivirus HTTPS scanning")
+	}
+}

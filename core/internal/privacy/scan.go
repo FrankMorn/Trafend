@@ -164,6 +164,13 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 	var odd []string
 	for _, c := range extra {
 		n := name(c.Subject)
+		if pluginRoot(n + " " + strings.Join(c.Subject.Organization, " ")) {
+			add(apitypes.PrivacyFinding{ID: "root:" + n, Group: "https", Level: "info", Kind: "网站安全插件", Title: "网站安全插件装的根证书「" + n + "」",
+				Sees:     "网银等网站要求装的插件用它和网页在本机通信，不用来解密你的连接。但它留在系统的信任列表里，有研究发现这类证书的私钥可以从插件里取出来，被拿到的话别人能伪造网站",
+				Evidence: []string{fmt.Sprintf("根证书「%s」，有效期到 %s", n, c.NotAfter.Format("2006-01-02"))},
+				Advice:   "还在用这家网银就留着；不用了，卸载插件后在「管理计算机证书 → 受信任的根证书颁发机构」里删掉它（卸载程序常常不删）。"})
+			continue
+		}
 		if known, av := interceptor(n + " " + strings.Join(c.Subject.Organization, " ")); known {
 			f := apitypes.PrivacyFinding{ID: "root:" + n, Group: "https", Level: "warn", Kind: "根证书", Title: "电脑信任了「" + n + "」的根证书",
 				Sees:     "有了它，配套的设备或软件可以解密你的 HTTPS 连接而不报警",
@@ -190,7 +197,7 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 	// usual, and the privacy page shows its findings in this group.
 
 	r.Checks = []apitypes.PrivacyCheck{
-		{Group: "monitor", Text: fmt.Sprintf("核对了 %d 个程序和系统服务、%d 个内核组件，对照 %d 款监控、管控和远程控制软件", len(in.System.Items)+len(in.Apps), len(in.System.Kernel), len(pc().vendors))},
+		{Group: "monitor", Text: fmt.Sprintf("核对了 %d 个程序和系统服务、%d 个内核组件，对照 %d 款监控、管控、远程控制和杀毒软件", len(in.System.Items)+len(in.Apps), len(in.System.Kernel), len(pc().vendors))},
 		{Group: "https", Text: httpsCheck(reached, len(in.System.Roots))},
 		{Group: "behavior", Text: "持续留意各个应用的联网行为：定时上报、上传突增、陌生去处、可疑的 DNS 查询（每 15 分钟看一次）"},
 		{Group: "remote", Text: "检查了远程控制软件、公司域和设备管理（MDM）"},

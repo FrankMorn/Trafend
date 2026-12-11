@@ -150,6 +150,17 @@ func ExtraRoots(roots []*x509.Certificate) []*x509.Certificate {
 	return out
 }
 
+// pluginRoot says whether a certificate name is a website plugin's.
+func pluginRoot(s string) bool {
+	l := strings.ToLower(s)
+	for _, m := range pc().PluginRoots {
+		if strings.Contains(l, m) {
+			return true
+		}
+	}
+	return false
+}
+
 // interceptor says whether a certificate name belongs to an HTTPS
 // inspection product, and whether that is an antivirus's.
 func interceptor(s string) (bool, bool) {
