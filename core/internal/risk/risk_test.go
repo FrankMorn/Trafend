@@ -1,9 +1,9 @@
 package risk
 
 import (
-	"crypto/rand"
 	"encoding/base32"
 	"fmt"
+	"math/rand/v2"
 	"strings"
 	"testing"
 	"time"
@@ -162,9 +162,15 @@ func TestNoDNSAndBrowserLike(t *testing.T) {
 	}
 }
 
+// names is seeded: a run of random names now and then holds one too
+// regular to count as odd, which made the burst count flaky.
+var names = rand.New(rand.NewPCG(1, 2))
+
 func randomName() string {
 	b := make([]byte, 20)
-	rand.Read(b)
+	for i := range b {
+		b[i] = byte(names.UintN(256))
+	}
 	return strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b))
 }
 
