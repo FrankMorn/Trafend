@@ -28,6 +28,8 @@ type remote struct {
 	privacy      apitypes.PrivacyReport
 	privacyAsked bool // asked for a first check
 	risk         apitypes.RiskReport
+	agents       []apitypes.AgentSession
+	agentsSeen   bool                 // an AI agent connected this week: the page shows
 	behavior     apitypes.AppBehavior // of the open app
 	apps         []apitypes.AppStats
 	appsByID     map[string]apitypes.AppStats
@@ -188,6 +190,7 @@ func (st *state) refreshAll() {
 	st.loadPrompts()
 	st.loadPrivacy()
 	st.loadRisk()
+	st.checkAgents()
 	call(st, apitypes.MSimScenarios, nil, func(s []apitypes.SimScenario) { st.r.scenarios = s; st.trayChanged() })
 	st.refreshPage()
 }
@@ -217,6 +220,8 @@ func (st *state) refreshPage() {
 	case "privacy":
 		st.loadPrivacy()
 		st.loadRisk()
+	case "agents":
+		st.loadAgents()
 	}
 	if st.r.apps == nil {
 		st.loadApps()
@@ -270,7 +275,7 @@ func (st *state) loadUsage() {
 
 // logQuery turns the page's filters into an API query.
 func (st *state) logQuery() apitypes.LogQuery {
-	q := apitypes.LogQuery{AppID: st.lq.appID, Domain: st.lq.domain, Reason: st.lq.reason,
+	q := apitypes.LogQuery{AppID: st.lq.appID, Domain: st.lq.domain, Reason: st.lq.reason, Session: st.lq.session,
 		Search: strings.TrimSpace(st.lq.text), Oldest: st.lq.order == "old", Range: st.lq.rng}
 	switch st.lq.kind {
 	case 1:

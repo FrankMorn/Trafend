@@ -70,6 +70,20 @@ type Simulator struct {
 	done  chan struct{}
 
 	inject chan injection
+
+	// agents makes programs part of an AI coding agent's session: path →
+	// agent kind. All of them share one session per kind.
+	agents map[string]string
+}
+
+// SetAgent makes the program at path part of an agent's session.
+func (s *Simulator) SetAgent(path, kind string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.agents == nil {
+		s.agents = map[string]string{}
+	}
+	s.agents[path] = kind
 }
 
 type injection struct {
@@ -132,7 +146,19 @@ func (s *Simulator) proc(i int) *Process {
 		s.start[i] = st
 	}
 	s.mu.Unlock()
-	return &Process{PID: 1000 + i, StartTime: st, Path: a.Path, SigningID: a.SigningID, TeamID: a.TeamID, Platform: a.Platform}
+	p := &Process{PID: 1000 + i, StartTime: st, Path: a.Path, SigningID: a.SigningID, TeamID: a.TeamID, Platform: a.Platform}
+	s.mu.Lock()
+	if kind, ok := s.agents[a.Path]; ok {
+		key := -1 - len(kind) // a start time per agent kind
+		ast, ok := s.start[key]
+		if !ok {
+			ast = time.Now().UnixNano()
+			s.start[key] = ast
+		}
+		p.Agent = &AgentRef{Kind: kind, PID: 900, StartTime: ast}
+	}
+	s.mu.Unlock()
+	return p
 }
 
 func weight(a SimApp) int {

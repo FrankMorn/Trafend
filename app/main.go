@@ -74,6 +74,8 @@ type logQuery struct {
 	text   string
 	order  string // new / old
 	rng    string // today / 7d
+	// session: one AI agent session (from the AI 助手 page)
+	session, sessionName string
 }
 
 func allLogs() logQuery { return logQuery{hour: -1, order: "new", rng: "today"} }
@@ -114,6 +116,8 @@ type state struct {
 	onceFor     string            // the prompt whose 记住我的选择 is unticked
 	quietTest   string            // tests: stands in for quietReason
 	riskToldAt  time.Time         // the last risk notification
+	agRange     int               // AI 助手: 0 today, 1 last 7 days
+	agOpen      map[string]bool   // AI 助手: sessions opened
 	edits       map[string]string // advanced text settings being edited
 	promptLater map[string]bool   // prompts put off in the panel ("稍后决定")
 	panel       *mygo.Window      // the floating prompt window

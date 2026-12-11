@@ -1,0 +1,53 @@
+package known
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestAgentOf(t *testing.T) {
+	for _, c := range []struct {
+		path, cmd, want string
+	}{
+		{`C:\Users\a\.local\bin\claude.exe`, "", "claude"},
+		{`C:\Users\a\.local\bin\claude.exe.old.1796862001606.34360`, "", "claude"},
+		{`C:\Users\a\AppData\Roaming\npm\node_modules\@openai\codex\vendor\x86_64-pc-windows-msvc\codex\codex.exe`, "", "codex"},
+		{`C:\Program Files\nodejs\node.exe`, `node C:\Users\a\AppData\Roaming\npm\node_modules\@google\gemini-cli\dist\index.js`, "gemini"},
+		{"/opt/homebrew/bin/node", "node /opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/cli.js", "claude"},
+		{`C:\Program Files\nodejs\node.exe`, `node server.js`, ""},
+		{`C:\Users\a\Downloads\claude.exe`, "", ""}, // a lookalike outside installed places
+		{"/usr/bin/git", "", ""},
+	} {
+		got, _ := AgentOf(c.path, c.cmd)
+		if got != c.want {
+			t.Errorf("%s %q: %q", c.path, c.cmd, got)
+		}
+	}
+}
+
+func TestPlaceOf(t *testing.T) {
+	for d, want := range map[string]string{
+		"api.anthropic.com": PlaceModel, "open.bigmodel.cn": PlaceModel, "statsig.anthropic.com": PlaceOwn,
+		"registry.npmjs.org": PlaceRegistry, "api.github.com": PlaceCode, "paste.example.net": PlaceOther, "": PlaceOther,
+	} {
+		if got := PlaceOf("claude", d); got != want {
+			t.Errorf("%q: %s", d, got)
+		}
+	}
+	if got := PlaceIn("claude", "relay.example.cn", func(h string) bool { return h == "relay.example.cn" }); got != PlaceModel {
+		t.Errorf("configured relay: %s", got)
+	}
+}
+
+func TestConfiguredModelHosts(t *testing.T) {
+	home := t.TempDir()
+	os.MkdirAll(filepath.Join(home, ".claude"), 0o755)
+	os.MkdirAll(filepath.Join(home, ".codex"), 0o755)
+	os.WriteFile(filepath.Join(home, ".claude", "settings.json"), []byte(`{"env": {"ANTHROPIC_BASE_URL": "https://relay.example.cn/api", "ANTHROPIC_AUTH_TOKEN": "x"}}`), 0o644)
+	os.WriteFile(filepath.Join(home, ".codex", "config.toml"), []byte("[model_providers.r]\nbase_url = \"https://Codex.Relay.example:8443/v1\"\n"), 0o644)
+	got := ConfiguredModelHosts(home)
+	if len(got) != 2 || got[0] != "relay.example.cn" || got[1] != "codex.relay.example" {
+		t.Errorf("%v", got)
+	}
+}

@@ -977,6 +977,10 @@ func (e *Engine) newFlow(f platform.Flow) platform.Decision {
 	conn := apitypes.Connection{Kind: "flow", AppID: app.ID, AppName: app.Name, Domain: s.Domain,
 		RemoteIP: f.Remote.Addr().String(), RemotePort: int(f.Remote.Port()), Protocol: f.Protocol,
 		Direction: map[bool]string{true: "in", false: "out"}[f.Inbound], Verdict: res.Verdict, Reason: res.Reason}
+	if f.Proc != nil && f.Proc.Agent != nil {
+		a := f.Proc.Agent
+		conn.Agent, conn.Session = a.Kind, fmt.Sprintf("%s-%d-%d", a.Kind, a.PID, a.StartTime)
+	}
 	if f.Self || res.Reason.Decider == apitypes.DeciderInternal && s.IP.IsLoopback() {
 		// not worth a log line
 		if res.Verdict == apitypes.Block {

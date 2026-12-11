@@ -21,8 +21,15 @@ import (
 // procCache maps process IDs to what is known about the process; entries
 // are checked against the process's start time, since IDs are reused.
 type procCache struct {
-	mu sync.Mutex
-	m  map[uint32]procCached
+	mu     sync.Mutex
+	m      map[uint32]procCached
+	agents map[uint32]agentCached // ancestors looked at for agentOf
+}
+
+type agentCached struct {
+	start int64
+	ref   *platform.AgentRef
+	seen  time.Time
 }
 
 type procCached struct {
@@ -88,6 +95,7 @@ func (c *procCache) get(pid uint32) *platform.Process {
 	if err == nil && !p.Platform && known.DevBuild(p.Path) {
 		p.Responsible = c.toolchainParent(pid, start)
 	}
+	p.Agent = c.agentOf(pid, start, path, 0)
 	c.mu.Lock()
 	if c.m == nil {
 		c.m = map[uint32]procCached{}
@@ -323,6 +331,81 @@ func (c *procCache) toolchainParent(pid uint32, start int64) *platform.Process {
 		pid, start = ppid, pp.StartTime
 	}
 	return nil
+}
+
+// agentOf finds the AI coding agent that is pid or started it, up to 12
+// generations back (claude → cmd → bash → npm → node → esbuild). Only the
+// path and, for script runtimes, the command line of each ancestor are
+// read; results are cached by PID and start time.
+func (c *procCache) agentOf(pid uint32, start int64, path string, depth int) *platform.AgentRef {
+	if pid == 0 || pid == 4 || depth > 12 {
+		return nil
+	}
+	c.mu.Lock()
+	if e, ok := c.agents[pid]; ok && e.start == start {
+		e.seen = time.Now()
+		c.agents[pid] = e
+		c.mu.Unlock()
+		return e.ref
+	}
+	c.mu.Unlock()
+	if path == "" {
+		path, _ = imagePath(pid)
+	}
+	var ref *platform.AgentRef
+	cmd := ""
+	if path != "" && known.WantsCmdline(path) {
+		cmd = cmdline(pid)
+	}
+	if kind, ok := known.AgentOf(path, cmd); ok {
+		ref = &platform.AgentRef{Kind: kind, PID: int(pid), StartTime: start}
+	} else if ppid := parentPID(pid); ppid != 0 && ppid != pid {
+		// a parent started after the child is a reused PID
+		if pstart := startTime(ppid); pstart != 0 && (start == 0 || pstart <= start) {
+			ref = c.agentOf(ppid, pstart, "", depth+1)
+		}
+	}
+	c.mu.Lock()
+	if c.agents == nil {
+		c.agents = map[uint32]agentCached{}
+	}
+	c.agents[pid] = agentCached{start, ref, time.Now()}
+	if len(c.agents) > 4096 {
+		for k, e := range c.agents {
+			if time.Since(e.seen) > 10*time.Minute {
+				delete(c.agents, k)
+			}
+		}
+	}
+	c.mu.Unlock()
+	return ref
+}
+
+// cmdline is a process's command line ("" when it cannot be read).
+func cmdline(pid uint32) string {
+	h, err := openProc(pid)
+	if err != nil {
+		return ""
+	}
+	defer windows.CloseHandle(h)
+	const processCommandLineInformation = 60 // Windows 8.1 and later
+	buf := make([]byte, 4096)
+	for range 2 {
+		var n uint32
+		err := windows.NtQueryInformationProcess(h, processCommandLineInformation, unsafe.Pointer(&buf[0]), uint32(len(buf)), &n)
+		if err == nil {
+			us := (*windows.NTUnicodeString)(unsafe.Pointer(&buf[0]))
+			if us.Buffer == nil || us.Length == 0 {
+				return ""
+			}
+			return windows.UTF16ToString(unsafe.Slice(us.Buffer, us.Length/2))
+		}
+		if n <= uint32(len(buf)) || n > 1<<20 {
+			return ""
+		}
+		buf = make([]byte, n)
+	}
+	return ""
 }
 
 func parentPID(pid uint32) uint32 {

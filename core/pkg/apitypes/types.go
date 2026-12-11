@@ -121,6 +121,39 @@ type Connection struct {
 	JA4 string `json:"ja4,omitempty"`
 	// Flags are what the behaviour analysis noticed (Flag…).
 	Flags []string `json:"flags,omitempty"`
+	// Agent is the AI coding agent behind the connection (claude, codex…)
+	// and Session its run: everything one agent process started.
+	Agent   string `json:"agent,omitempty"`
+	Session string `json:"session,omitempty"`
+}
+
+// AgentSession is one run of an AI coding agent and where everything it
+// started connected to.
+type AgentSession struct {
+	ID       string       `json:"id"`
+	Agent    string       `json:"agent"` // kind: claude, codex…
+	Name     string       `json:"name"`  // Claude Code
+	Started  time.Time    `json:"started"`
+	Last     time.Time    `json:"last"`
+	Conns    int          `json:"conns"`
+	Blocked  int          `json:"blocked"`
+	BytesIn  int64        `json:"bytesIn"`
+	BytesOut int64        `json:"bytesOut"`
+	Programs []string     `json:"programs"` // programs that connected: node, git, curl…
+	Places   []AgentPlace `json:"places"`   // most used first, at most 60
+	Other    int          `json:"other"`    // places outside the usual (PlaceOther)
+}
+
+// AgentPlace is where an agent session connected to.
+type AgentPlace struct {
+	Dest     string    `json:"dest"`  // domain, else address
+	Place    string    `json:"place"` // model, registry, code, own, other
+	Conns    int       `json:"conns"`
+	Blocked  int       `json:"blocked"`
+	BytesIn  int64     `json:"bytesIn"`
+	BytesOut int64     `json:"bytesOut"`
+	Programs []string  `json:"programs"`
+	First    time.Time `json:"first"`
 }
 
 // What the behaviour analysis notices about a connection.
@@ -398,6 +431,7 @@ type LogQuery struct {
 	Oldest bool   `json:"oldest,omitempty"` // oldest first
 	// Notable: only connections the behaviour analysis flagged.
 	Notable bool   `json:"notable,omitempty"`
+	Session string `json:"session,omitempty"` // one agent session
 	Cursor  string `json:"cursor,omitempty"`
 	Limit   int    `json:"limit,omitempty"` // default 50
 }
@@ -509,15 +543,16 @@ const (
 	MPrompts       = "prompts.list"
 	MPromptAnswer  = "prompts.answer" // {id, decision}
 	MSummary       = "summary.today"
-	MPrivacyGet    = "privacy.get"   // the last report
-	MPrivacyScan   = "privacy.scan"  // check again; the report comes on TPrivacy
-	MPrivacyAck    = "privacy.ack"   // {id, ok}: the user says a finding is fine (or takes that back)
-	MRiskGet       = "risk.get"      // → RiskReport
-	MRiskAck       = "risk.ack"      // {id, ok} → RiskReport
-	MAppBehavior   = "apps.behavior" // {appId} → AppBehavior
-	MFlow          = "flow.get"      // {live}: FlowMap
-	MHourly        = "stats.hourly"  // {from, to, appId?}
-	MLog           = "log.query"     // LogQuery
+	MPrivacyGet    = "privacy.get"     // the last report
+	MPrivacyScan   = "privacy.scan"    // check again; the report comes on TPrivacy
+	MPrivacyAck    = "privacy.ack"     // {id, ok}: the user says a finding is fine (or takes that back)
+	MRiskGet       = "risk.get"        // → RiskReport
+	MRiskAck       = "risk.ack"        // {id, ok} → RiskReport
+	MAppBehavior   = "apps.behavior"   // {appId} → AppBehavior
+	MAgentSessions = "agents.sessions" // {range: today|7d} → []AgentSession, newest first
+	MFlow          = "flow.get"        // {live}: FlowMap
+	MHourly        = "stats.hourly"    // {from, to, appId?}
+	MLog           = "log.query"       // LogQuery
 	MLogClear      = "log.clear"
 	MHistoryUsage  = "history.usage"
 	MListsUpdate   = "lists.update"

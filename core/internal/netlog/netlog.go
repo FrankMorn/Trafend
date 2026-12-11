@@ -64,6 +64,9 @@ var Migrations = []string{
 	// browsers' own secure DNS): the analysis tags them again where due
 	`UPDATE connections SET flags = replace(replace(flags, ',nodns,', ','), ',browserlike,', ',') WHERE flags != '';
 	UPDATE connections SET flags = '' WHERE flags = ',';`,
+	`ALTER TABLE connections ADD COLUMN agent TEXT NOT NULL DEFAULT '';
+	ALTER TABLE connections ADD COLUMN session TEXT NOT NULL DEFAULT '';
+	CREATE INDEX connections_session ON connections(session) WHERE session != '';`,
 }
 
 // AppLookup resolves an app ID to its profile (names for the summary).
@@ -448,8 +451,8 @@ func (l *Log) write() error {
 		return err
 	}
 	st, err := tx.Prepare(`INSERT INTO connections (id, kind, app_id, app_name, domain, remote_ip, remote_port, protocol, direction,
-		verdict, decider, reason, list, matched, start, end, bytes_in, bytes_out, sni, ja4, flags)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		verdict, decider, reason, list, matched, start, end, bytes_in, bytes_out, sni, ja4, flags, agent, session)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET verdict = excluded.verdict, decider = excluded.decider, reason = excluded.reason,
 		list = excluded.list, matched = excluded.matched, end = excluded.end,
 		bytes_in = excluded.bytes_in, bytes_out = excluded.bytes_out, domain = excluded.domain,
@@ -461,7 +464,7 @@ func (l *Log) write() error {
 	for _, c := range rows {
 		if _, err := st.Exec(c.ID, c.Kind, c.AppID, c.AppName, c.Domain, c.RemoteIP, c.RemotePort, c.Protocol, c.Direction,
 			string(c.Verdict), c.Reason.Decider, c.Reason.Text, c.Reason.List, c.Reason.Domain,
-			c.Start.UnixMilli(), ms(c.End), c.BytesIn, c.BytesOut, c.SNI, c.JA4, joinFlags(c.Flags)); err != nil {
+			c.Start.UnixMilli(), ms(c.End), c.BytesIn, c.BytesOut, c.SNI, c.JA4, joinFlags(c.Flags), c.Agent, c.Session); err != nil {
 			st.Close()
 			tx.Rollback()
 			return err
@@ -866,6 +869,10 @@ func (l *Log) Query(q apitypes.LogQuery) (apitypes.LogPage, error) {
 	if q.Notable {
 		where = append(where, "flags != ''")
 	}
+	if q.Session != "" {
+		where = append(where, "session = ?")
+		args = append(args, q.Session)
+	}
 	var page apitypes.LogPage
 	cond := strings.Join(where, " AND ")
 	if err := l.db.QueryRow(`SELECT COUNT(*) FROM connections WHERE `+cond, args...).Scan(&page.Total); err != nil {
@@ -896,7 +903,7 @@ func (l *Log) Query(q apitypes.LogQuery) (apitypes.LogPage, error) {
 	}
 	limit = min(limit, 1000)
 	rows, err := l.db.Query(`SELECT id, kind, app_id, app_name, domain, remote_ip, remote_port, protocol, direction,
-		verdict, decider, reason, list, matched, start, end, bytes_in, bytes_out, sni, ja4, flags FROM connections WHERE `+cond+
+		verdict, decider, reason, list, matched, start, end, bytes_in, bytes_out, sni, ja4, flags, agent, session FROM connections WHERE `+cond+
 		` ORDER BY start `+order+`, id `+order+` LIMIT ?`, append(args, limit+1)...)
 	if err != nil {
 		return page, err
@@ -908,7 +915,7 @@ func (l *Log) Query(q apitypes.LogQuery) (apitypes.LogPage, error) {
 		var start, end int64
 		if err := rows.Scan(&c.ID, &c.Kind, &c.AppID, &c.AppName, &c.Domain, &c.RemoteIP, &c.RemotePort, &c.Protocol, &c.Direction,
 			&v, &c.Reason.Decider, &c.Reason.Text, &c.Reason.List, &c.Reason.Domain, &start, &end, &c.BytesIn, &c.BytesOut,
-			&c.SNI, &c.JA4, &flags); err != nil {
+			&c.SNI, &c.JA4, &flags, &c.Agent, &c.Session); err != nil {
 			return page, err
 		}
 		c.Flags = splitFlags(flags)

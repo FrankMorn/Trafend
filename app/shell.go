@@ -26,6 +26,7 @@ var navItems = []navEntry{
 	{"home", "概览", lucide.House},
 	{"apps", "应用", lucide.LayoutGrid},
 	{"log", "记录", lucide.ScrollText},
+	{"agents", "AI 助手", lucide.Bot},
 	{"privacy", "隐私体检", lucide.ScanEye},
 	{"settings", "设置", lucide.Settings},
 }
@@ -101,6 +102,9 @@ func (st *state) sidebar(c *ui.Context, tk *theme.Tokens) {
 	navItems := func(collapse float32) []display.ListItem {
 		items := make([]display.ListItem, 0, len(navItems))
 		for _, n := range navItems {
+			if n.key == "agents" && !st.r.agentsSeen && st.route.page != "agents" {
+				continue // shown once an AI agent connected this week
+			}
 			it := display.ListItem{Key: n.key, Label: n.label, Icon: n.icon()}
 			pending := 0
 			switch n.key {
@@ -203,6 +207,8 @@ func (st *state) content(c *ui.Context, tk *theme.Tokens) {
 						st.settingsPage(c, tk)
 					case "privacy":
 						st.privacyPage(c, tk)
+					case "agents":
+						st.agentsPage(c, tk)
 					default:
 						st.homePage(c, tk)
 					}
@@ -234,6 +240,12 @@ func (st *state) header(c *ui.Context, tk *theme.Tokens) {
 		dotTabs(c, tk, &st.aq.tab, map[int]int{3: len(st.r.prompts)}, "全部", "已允许", "已阻止", "待决定")
 	case "log":
 		dotTabs(c, tk, &st.lq.kind, nil, "全部", "仅拦截", "已放行", "值得留意")
+	case "agents":
+		before := st.agRange
+		dotTabs(c, tk, &st.agRange, nil, "今天", "最近 7 天")
+		if st.agRange != before {
+			st.loadAgents()
+		}
 	case "app":
 		name := st.r.detail.Name
 		if name == "" {

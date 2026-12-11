@@ -20,6 +20,22 @@ var simScenarios = []apitypes.SimScenario{
 	{Key: "malware", Label: "Safari 打开恶意网站"},
 	{Key: "adult", Label: "Safari 打开成人网站"},
 	{Key: "bypass", Label: "应用绕过 DNS 直连 IP"},
+	{Key: "agent", Label: "Claude Code 干了一轮活"},
+}
+
+// simAgent is the "agent" scenario: Claude Code and what it starts, and
+// where each goes. The last one is outside the usual places.
+var simAgent = []struct {
+	app    platform.SimApp
+	domain string
+}{
+	{platform.SimApp{Path: "/Users/me/.local/bin/claude"}, "api.anthropic.com"},
+	{platform.SimApp{Path: "/Users/me/.local/bin/claude"}, "api.anthropic.com"},
+	{platform.SimApp{Path: "/Users/me/.local/bin/claude"}, "statsig.anthropic.com"},
+	{platform.SimApp{Path: "/opt/homebrew/bin/node"}, "registry.npmjs.org"},
+	{platform.SimApp{Path: "/opt/homebrew/bin/node"}, "registry.npmjs.org"},
+	{platform.SimApp{Path: "/usr/bin/git"}, "github.com"},
+	{platform.SimApp{Path: "/usr/bin/curl"}, "paste.example.net"},
 }
 
 var simSeq atomic.Int32
@@ -70,6 +86,14 @@ func (e *Engine) simulate(key string) (string, error) {
 		app, domain = safari, listed(apitypes.ListAdult, "pornhub.com")
 	case "bypass":
 		app, domain = chrome, "8.8.8.8"
+	case "agent":
+		for _, x := range simAgent {
+			s.SetAgent(x.app.Path, "claude")
+		}
+		for _, x := range simAgent {
+			s.Inject(x.app, x.domain)
+		}
+		return "paste.example.net", nil
 	default:
 		return "", apiError("bad_params", "unknown scenario %q", key)
 	}

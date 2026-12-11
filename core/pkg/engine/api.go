@@ -264,6 +264,23 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 			return nil, err
 		}
 		return e.ackRisk(p.ID, p.OK), nil
+	case apitypes.MAgentSessions:
+		p, err := decode[struct {
+			Range string `json:"range"`
+		}](params)
+		if err != nil {
+			return nil, err
+		}
+		now := time.Now()
+		from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+		if p.Range == "7d" {
+			from = from.AddDate(0, 0, -6)
+		}
+		s, err := e.netlog.Sessions(from, e.modelHost)
+		if err != nil {
+			return nil, apiError("internal", "%v", err)
+		}
+		return s, nil
 	case apitypes.MAppBehavior:
 		p, err := decode[struct {
 			AppID string `json:"appId"`

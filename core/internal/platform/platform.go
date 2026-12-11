@@ -24,6 +24,17 @@ type Process struct {
 	// Responsible is the app a helper works for (WebKit's networking
 	// process → Safari), when the platform knows it.
 	Responsible *Process `json:"responsible,omitempty"`
+	// Agent is the AI coding agent this process is, or was started by
+	// (claude → bash → npm → node), when the platform can tell.
+	Agent *AgentRef `json:"agent,omitempty"`
+}
+
+// AgentRef names one run of an AI coding agent: which agent, and its
+// process (a session).
+type AgentRef struct {
+	Kind      string `json:"kind"` // known.Agents key: claude, codex…
+	PID       int    `json:"pid"`
+	StartTime int64  `json:"startTime"`
 }
 
 // Flow is a new connection.

@@ -568,6 +568,17 @@ func TestSnapshots(t *testing.T) {
 			s.Notable = 3
 		}
 		shot(mode + "-log-flags")
+		st.simulate("agent")
+		h.until(15*time.Second, func() bool { st.checkAgents(); h.settle(); return st.r.agentsSeen })
+		st.goTo(route{page: "agents"})
+		h.until(10*time.Second, func() bool { return len(st.r.agents) > 0 && len(st.r.agents[0].Places) >= 5 })
+		if len(st.r.agents) > 0 {
+			st.agOpen = map[string]bool{st.r.agents[0].ID: true}
+		}
+		h.tt.SetSize(1120, 1000)
+		shot(mode + "-agents")
+		h.tt.SetSize(1120, 760)
+		st.agOpen = nil
 		st.r.risk = apitypes.RiskReport{}
 		st.goTo(route{page: "home"})
 		st.r.privacy = savedPriv
@@ -813,5 +824,37 @@ func TestWeeklyText(t *testing.T) {
 	}
 	if weeklyText(nil, nil) != "" {
 		t.Error("nothing to tell")
+	}
+}
+
+// TestAgentsPage: an agent's run shows up as one session, its odd place
+// first, and opens the log of that session.
+func TestAgentsPage(t *testing.T) {
+	h := newHarness(t, true)
+	st := h.st
+	st.simulate("agent")
+	h.until(15*time.Second, func() bool { st.checkAgents(); h.settle(); return st.r.agentsSeen })
+	if !st.r.agentsSeen {
+		t.Fatal("no agent session")
+	}
+	h.must("AI 助手")
+	st.goTo(route{page: "agents"})
+	h.until(10*time.Second, func() bool { return len(st.r.agents) > 0 && len(st.r.agents[0].Places) >= 5 })
+	h.settle()
+	h.must("Claude Code")
+	h.must("1 个其他地方")
+	h.tt.SetSize(1120, 1400)
+	h.click("Claude Code")
+	h.settle()
+	h.must("paste.example.net")
+	h.must("其他地方")
+	h.click("看这次的全部记录")
+	h.settle()
+	if st.route.page != "log" || st.lq.session == "" {
+		t.Fatalf("log not opened for the session: %+v", st.lq)
+	}
+	h.until(5*time.Second, func() bool { return st.r.logPage.Total >= 7 })
+	if st.r.logPage.Total != 7 {
+		t.Errorf("session log: %d records", st.r.logPage.Total)
 	}
 }
