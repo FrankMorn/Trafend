@@ -210,7 +210,7 @@ func (e *Engine) loadCatalog() {
 	load := func(b catalog.Bundle) error {
 		return errors.Join(known.Load(b.Files["agents.json"]), lists.LoadCatalog(b.Files["lists.json"]),
 			privacy.LoadCatalog(b.Files["privacy.json"]), dns.LoadCatalog(b.Files["dns.json"]),
-			verdict.LoadCatalog(b.Files["dns.json"]))
+			verdict.LoadCatalog(b.Files["dns.json"]), known.LoadApps(b.Files["apps.json"]))
 	}
 	if err := load(b); err != nil {
 		e.log.Warn("catalog: using the built-in one", "from", b.Source, "err", err)

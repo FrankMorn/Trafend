@@ -32,13 +32,6 @@ var Migrations = []string{
 	 CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
 }
 
-// systemServices act for other apps (DNS, background downloads).
-var systemServices = map[string]bool{
-	"mDNSResponder": true, "nsurlsessiond": true, "networkserviceproxy": true,
-	"trustd": true, "apsd": true, "softwareupdated": true, "timed": true,
-	"svchost.exe": true, "System": true, "lsass.exe": true,
-}
-
 // Store holds app profiles in memory, backed by trafend.db.
 type Store struct {
 	mu    sync.RWMutex
@@ -196,7 +189,7 @@ func (s *Store) Resolve(p *platform.Process) (app apitypes.App, created bool) {
 		s.mu.Unlock()
 	}
 	id := s.Fingerprint(p)
-	if p != nil && systemServices[exeName(p.Path)] {
+	if p != nil && known.SystemService(exeName(p.Path)) {
 		id = SystemID
 	}
 	s.mu.Lock()

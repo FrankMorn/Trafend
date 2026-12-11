@@ -10,23 +10,6 @@ import (
 
 // vpnExes are executables of VPN and proxy clients, by lower-case file
 // name (Windows) or binary name (macOS).
-var vpnExes = map[string]bool{}
-
-func init() {
-	for _, n := range strings.Fields(`
-		clash clash-verge clash-verge-service verge-mihomo verge-mihomo-alpha mihomo clash-meta clash-win64 clash-premium cfw clash-for-windows
-		sing-box sing-box-service hiddify hiddifycli hiddify-service nekoray nekobox
-		v2ray v2rayn v2rayw v2ctl xray wv2ray qv2ray
-		shadowsocks sslocal ss-local shadowsocksr ssr-local trojan trojan-go hysteria hysteria2 tuic-client naive brook
-		wireguard wg wireguard-go tailscaled tailscale tailscale-ipn zerotier-one zerotier-one_x64 openvpn openvpn-gui openvpnserv openvpnserv2 openvpnconnect
-		easyconnect sangforcsclient svpnservice ecagent sangforpromoteservice atrustagent atrusttray atrustcore atrust
-		forticlient fortisslvpndaemon fortitray vpnagent vpnui csc_ui pangps pangpa globalprotect
-		expressvpn expressvpnd nordvpn nordvpn-service surfshark surfshark.service protonvpn protonvpnservice astrill astrillvpn
-		mullvad-daemon mullvad-vpn windscribe windscribeservice lantern psiphon3 shadowrocket surge stash quantumult loon
-		letsvpn lightsail ikev2 warp-svc cloudflare-warp`) {
-		vpnExes[n] = true
-	}
-}
 
 // VPN reports whether path is a known VPN or proxy client.
 func VPN(path string) bool {
@@ -35,7 +18,7 @@ func VPN(path string) bool {
 	}
 	name := strings.ToLower(filepath.Base(filepath.FromSlash(strings.ReplaceAll(path, "\\", "/"))))
 	name = strings.TrimSuffix(name, ".exe")
-	return vpnExes[name]
+	return ac().vpn[name]
 }
 
 // Trusted says path is where installed software lives, not a temporary

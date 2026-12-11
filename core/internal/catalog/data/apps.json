@@ -1,0 +1,125 @@
+{
+  "about": "认软件用的名单，都按程序名（小写、不带 .exe）认。toolchains：开发工具链，它们的联网按工具链归类；registries：软件源和镜像（按域名后缀）；vpn：VPN 和代理客户端；browsers：浏览器；ordinary：大量上传或到处连是正常的软件（网盘、会议、开发工具），ordinaryNames 按显示名认；desktop：启动后自成一体的桌面软件，智能体打开它们不算智能体的连接（浏览器自动算在内）。systemServices：替别的程序联网的系统服务（DNS、后台下载），按进程文件名原样认（区分大小写）。",
+  "toolchains": [
+    {
+      "key": "go",
+      "name": "Go",
+      "exes": ["dlv", "go", "gopls"]
+    },
+    {
+      "key": "rust",
+      "name": "Rust（cargo）",
+      "exes": ["cargo", "rust-analyzer", "rustc", "rustup"]
+    },
+    {
+      "key": "python",
+      "name": "Python",
+      "exes": ["conda", "mamba", "micromamba", "pip", "pip3", "pipx", "poetry", "py", "uv", "uvx"]
+    },
+    {
+      "key": "node",
+      "name": "Node.js",
+      "exes": ["corepack", "node", "npm", "npx", "pnpm", "yarn"]
+    },
+    {
+      "key": "bun",
+      "name": "Bun",
+      "exes": ["bun", "bunx"]
+    },
+    {
+      "key": "deno",
+      "name": "Deno",
+      "exes": ["deno"]
+    },
+    {
+      "key": "dotnet",
+      "name": ".NET",
+      "exes": ["dotnet", "nuget"]
+    },
+    {
+      "key": "java",
+      "name": "Java",
+      "exes": ["gradle", "java", "javaw", "mvn"]
+    },
+    {
+      "key": "ruby",
+      "name": "Ruby",
+      "exes": ["bundle", "bundler", "gem", "ruby"]
+    },
+    {
+      "key": "php",
+      "name": "PHP",
+      "exes": ["composer", "php"]
+    },
+    {
+      "key": "zig",
+      "name": "Zig",
+      "exes": ["zig"]
+    },
+    {
+      "key": "swift",
+      "name": "Swift",
+      "exes": ["swift", "swift-build", "swift-frontend"]
+    },
+    {
+      "key": "flutter",
+      "name": "Flutter / Dart",
+      "exes": ["dart", "dartaotruntime", "flutter"]
+    }
+  ],
+  "registries": [
+    "proxy.golang.org", "sum.golang.org", "index.golang.org", "storage.googleapis.com", "go.dev",
+    "golang.org", "dl.google.com", "goproxy.cn", "goproxy.io", "goproxy.bj.bcebos.com",
+    "sum.golang.google.cn", "golang.google.cn", "pypi.org", "files.pythonhosted.org", "pythonhosted.org",
+    "python.org", "astral.sh", "anaconda.org", "anaconda.com", "conda.anaconda.org", "prefix.dev",
+    "pypi.tuna.tsinghua.edu.cn", "mirrors.tuna.tsinghua.edu.cn", "mirrors.aliyun.com",
+    "mirrors.cloud.tencent.com", "mirrors.ustc.edu.cn", "repo.huaweicloud.com", "mirrors.bfsu.edu.cn",
+    "pypi.douban.com", "registry.npmjs.org", "npmjs.org", "npmjs.com", "nodejs.org", "registry.yarnpkg.com",
+    "yarnpkg.com", "repo.yarnpkg.com", "registry.npmmirror.com", "npmmirror.com", "cdn.npmmirror.com",
+    "jsr.io", "deno.land", "bun.sh", "crates.io", "index.crates.io", "static.crates.io",
+    "static.rust-lang.org", "rust-lang.org", "rsproxy.cn", "nuget.org", "api.nuget.org",
+    "repo.maven.apache.org", "repo1.maven.org", "maven.org", "plugins.gradle.org", "services.gradle.org",
+    "gradle.org", "maven.aliyun.com", "rubygems.org", "gems.ruby-china.com", "packagist.org",
+    "repo.packagist.org", "pub.dev", "pub.flutter-io.cn", "storage.flutter-io.cn", "github.com",
+    "codeload.github.com", "objects.githubusercontent.com", "raw.githubusercontent.com",
+    "release-assets.githubusercontent.com", "gitlab.com", "bitbucket.org", "gitee.com"
+  ],
+  "vpn": [
+    "astrill", "astrillvpn", "atrust", "atrustagent", "atrustcore", "atrusttray", "brook", "cfw", "clash",
+    "clash-for-windows", "clash-meta", "clash-premium", "clash-verge", "clash-verge-service", "clash-win64",
+    "cloudflare-warp", "csc_ui", "easyconnect", "ecagent", "expressvpn", "expressvpnd", "forticlient",
+    "fortisslvpndaemon", "fortitray", "globalprotect", "hiddify", "hiddify-service", "hiddifycli",
+    "hysteria", "hysteria2", "ikev2", "lantern", "letsvpn", "lightsail", "loon", "mihomo", "mullvad-daemon",
+    "mullvad-vpn", "naive", "nekobox", "nekoray", "nordvpn", "nordvpn-service", "openvpn", "openvpn-gui",
+    "openvpnconnect", "openvpnserv", "openvpnserv2", "pangpa", "pangps", "protonvpn", "protonvpnservice",
+    "psiphon3", "quantumult", "qv2ray", "sangforcsclient", "sangforpromoteservice", "shadowrocket",
+    "shadowsocks", "shadowsocksr", "sing-box", "sing-box-service", "ss-local", "sslocal", "ssr-local",
+    "stash", "surfshark", "surfshark.service", "surge", "svpnservice", "tailscale", "tailscale-ipn",
+    "tailscaled", "trojan", "trojan-go", "tuic-client", "v2ctl", "v2ray", "v2rayn", "v2rayw", "verge-mihomo",
+    "verge-mihomo-alpha", "vpnagent", "vpnui", "warp-svc", "wg", "windscribe", "windscribeservice",
+    "wireguard", "wireguard-go", "wv2ray", "xray", "zerotier-one", "zerotier-one_x64"
+  ],
+  "browsers": [
+    "360chrome", "360se", "arc", "brave", "brave browser", "chrome", "firefox", "google chrome",
+    "microsoft edge", "msedge", "opera", "qqbrowser", "safari", "sogouexplorer", "vivaldi"
+  ],
+  "ordinary": [
+    "acronis", "aliyundrive", "backblaze", "baidunetdisk", "boxsync", "bztransmit", "claude", "code",
+    "com.docker.backend", "cursor", "dingtalk", "discord", "docker", "dropbox", "feishu", "git",
+    "git-remote-https", "go", "googledrivefs", "icloud", "icloudphotos", "icloudservices", "lark", "line",
+    "macrium", "ms-teams", "node", "nutstore", "obs", "obs64", "onedrive", "python", "pythonw", "qq",
+    "rsync", "scp", "sftp", "slack", "spotify", "ssh", "steam", "steamwebhelper", "synologydrive", "teams",
+    "telegram", "tim", "veeam", "vmmem", "wechat", "wechatappex", "weixin", "wemeetapp", "whatsapp", "zoom"
+  ],
+  "ordinaryNames": ["百度网盘", "坚果云", "阿里云盘", "腾讯会议", "钉钉", "飞书", "微信"],
+  "desktop": [
+    "aliyundrive", "baidunetdisk", "code", "dingtalk", "discord", "dropbox", "explorer", "feishu",
+    "googledrivefs", "icloud", "lark", "line", "ms-teams", "nutstore", "obs", "obs64", "onedrive", "qq",
+    "slack", "spotify", "steam", "teams", "telegram", "tim", "wechat", "weixin", "wemeetapp", "whatsapp",
+    "zoom"
+  ],
+  "systemServices": [
+    "mDNSResponder", "nsurlsessiond", "networkserviceproxy", "trustd", "apsd", "softwareupdated", "timed",
+    "svchost.exe", "System", "lsass.exe"
+  ]
+}
