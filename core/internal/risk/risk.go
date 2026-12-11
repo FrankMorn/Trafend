@@ -215,7 +215,7 @@ func Analyze(in Inputs) Output {
 			ev = append(ev, "没有数字签名")
 			level = "notice"
 		}
-		add(apitypes.RiskFinding{ID: "beacon:" + a.ID, Kind: "beacon", Level: level, AppID: a.ID, AppName: a.Name, Path: a.Path,
+		add(apitypes.RiskFinding{ID: "beacon:" + a.ID, Kind: "beacon", Level: level, AppID: a.ID, AppName: a.Name, Path: a.Path, Domain: h.Beacon,
 			Title:  fmt.Sprintf("每 %s往同一个地址发一次数据", Every(h.BeaconGap)),
 			Detail: fmt.Sprintf("%s · 过去 24 小时 %d 次", h.Beacon, h.BeaconN), Evidence: ev, Chart: "hours", Series: hourly(h.BeaconHours),
 			Advice: "很多软件会定时检查更新、同步状态，这本身正常。认识它就点「没问题」；不认识，可以关掉它的联网，看看有没有东西坏掉。"})

@@ -190,6 +190,9 @@ func (st *state) riskFinding(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFin
 			if f.Advice != "" {
 				ui.Text(c, f.Advice).FontSize(13).LineHeight(1.6).TextColor(tk.TextSecondary)
 			}
+			if open && f.AppID != "" {
+				st.riskTimeline(c, tk, f)
+			}
 			if open && (len(f.Evidence) > 0 || f.Path != "") {
 				ui.Column(c).Margin(4, 0, 0, 0).Padding(10, 12).Radius(tk.BorderRadius).Background(tk.FillQuaternary).Gap(2).Children(func() {
 					for _, e := range f.Evidence {
@@ -215,28 +218,117 @@ func (st *state) riskFinding(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFin
 					if action.Button(c, "管理它的联网", action.ButtonProps{Size: theme.Small}).Clicked() {
 						st.openApp(f.AppID)
 					}
-					if action.Button(c, "看它的连接", action.ButtonProps{Size: theme.Small}).Clicked() {
+					if action.Button(c, "在记录里看全部", action.ButtonProps{Size: theme.Small}).Clicked() {
 						q := allLogs()
-						q.appID, q.kind = f.AppID, 3
+						q.appID, q.domain, q.rng = f.AppID, f.Domain, "7d"
+						if f.Domain == "" {
+							q.kind = 3
+						}
 						st.openLog(q)
 					}
 				}
 				ui.Box(c).Grow(1)
-				if n := len(f.Evidence); n > 0 {
-					label := fmt.Sprintf("证据（%d）", n)
+				if n := len(f.Evidence); n > 0 || f.AppID != "" {
+					label := "看它的连接和证据"
+					if f.AppID == "" {
+						label = fmt.Sprintf("证据（%d）", n)
+					}
 					if open {
-						label = "收起证据"
+						label = "收起"
 					}
 					if action.Button(c, label, action.ButtonProps{Variant: action.Text, Size: theme.Small}).Margin(0, -8, 0, 0).Clicked() {
 						if st.privOpen == nil {
 							st.privOpen = map[string]bool{}
 						}
 						st.privOpen[f.ID] = !open
+						delete(st.riskConns, f.ID) // read afresh each time it opens
 					}
 				}
 			})
 		})
 	})
+}
+
+// riskTimeline lists a finding's recent connections, newest first, with
+// the time since the one before: a beat shows as the same gap again and
+// again. Loaded when the finding is opened.
+func (st *state) riskTimeline(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFinding) {
+	if st.riskConns == nil {
+		st.riskConns = map[string]*apitypes.LogPage{}
+	}
+	page, ok := st.riskConns[f.ID]
+	if !ok {
+		st.riskConns[f.ID] = nil
+		q := apitypes.LogQuery{AppID: f.AppID, Domain: f.Domain, Range: "7d", Limit: 12}
+		if f.Domain == "" {
+			q.Notable = true // what the analysis flagged for it
+		}
+		id := f.ID
+		call(st, apitypes.MLog, q, func(p apitypes.LogPage) { st.riskConns[id] = &p })
+	}
+	ui.Column(c).Margin(4, 0, 0, 0).Gap(2).Children(func() {
+		title := "最近的连接"
+		if page != nil && page.Total > len(page.Items) {
+			title += fmt.Sprintf("（7 天内共 %s 次，这里是最新的 %d 次）", num(page.Total), len(page.Items))
+		}
+		ui.Text(c, title).FontSize(12).FontWeight(600).TextColor(tk.TextSecondary).Margin(0, 0, 4, 0)
+		switch {
+		case page == nil:
+			ui.Text(c, "正在读取…").FontSize(12).TextColor(tk.TextTertiary)
+			return
+		case len(page.Items) == 0:
+			ui.Text(c, "7 天内的记录里没有找到。").FontSize(12).TextColor(tk.TextTertiary)
+			return
+		}
+		for i, e := range page.Items {
+			gap := ""
+			if i+1 < len(page.Items) {
+				gap = "+" + shortGap(e.Start.Sub(page.Items[i+1].Start))
+			}
+			b := ui.ButtonBase(c.Key(e.ID)).Label(e.Domain).Row().Gap(10).AlignItems(ui.Center).Padding(3, 6).
+				Margin(0, -6, 0, -6).Radius(tk.BorderRadiusSM).Cursor(ui.CursorPointer)
+			if b.Hovered() {
+				b.Background(tk.FillQuaternary)
+			}
+			b.Children(func() {
+				ui.Text(c, e.Start.Local().Format("01-02 15:04:05")).FontSize(12).FontFeatures("tnum").TextColor(tk.TextTertiary).Width(96).Shrink(0)
+				ui.Text(c, gap).FontSize(12).FontFeatures("tnum").TextColor(tk.TextTertiary).Width(56).Shrink(0)
+				target := e.Domain
+				if target == "" {
+					target = e.RemoteIP
+				}
+				color := tk.Text
+				if e.Verdict == apitypes.Block {
+					color = tk.Error
+				}
+				ui.Text(c, target).FontSize(12).TextColor(color).SingleLine().Grow(1).Basis(0).MinWidth(0)
+				if e.BytesIn+e.BytesOut > 0 {
+					ui.Text(c, "↑"+humanBytes(e.BytesOut)+" ↓"+humanBytes(e.BytesIn)).FontSize(12).FontFeatures("tnum").TextColor(tk.TextSecondary).Shrink(0)
+				} else if e.Verdict == apitypes.Block {
+					ui.Text(c, "已拦截").FontSize(12).TextColor(tk.Error).Shrink(0)
+				}
+			})
+			if b.Clicked() {
+				rec := e
+				st.record, st.moreInfo = &rec, false
+			}
+		}
+	})
+}
+
+// shortGap is a gap between two connections: 31 秒, 4:59 (minutes and
+// seconds, so a steady beat reads as steady), 2 小时.
+func shortGap(d time.Duration) string {
+	d = d.Round(time.Second)
+	switch {
+	case d < time.Minute:
+		return fmt.Sprintf("%d 秒", int(d.Seconds()))
+	case d < time.Hour:
+		return fmt.Sprintf("%d:%02d", int(d.Minutes()), int(d.Seconds())%60)
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%d 小时", int(d.Hours()))
+	}
+	return fmt.Sprintf("%d 天", int(d.Hours()/24))
 }
 
 // behaviorSection is the app page's 它平时什么样: what it sends up each

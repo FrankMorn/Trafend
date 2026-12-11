@@ -87,6 +87,12 @@ func TestSnapshots(t *testing.T) {
 		st.r.risk = sampleRisk()
 		shot(mode + "-privacy")
 		st.privOpen = map[string]bool{"beacon:x": true}
+		beat := &apitypes.LogPage{Total: 2780}
+		for i := range 8 {
+			beat.Items = append(beat.Items, apitypes.Connection{ID: int64(100 - i), AppID: "x", Domain: "t.example-metrics.net",
+				Start: time.Now().Add(-time.Duration(i*300+i%2) * time.Second), BytesOut: 1840 + int64(i*7), BytesIn: 320})
+		}
+		st.riskConns = map[string]*apitypes.LogPage{"beacon:x": beat}
 		h.tt.SetSize(1120, 2400)
 		shot(mode + "-privacy-risk")
 		h.tt.SetSize(1120, 760)

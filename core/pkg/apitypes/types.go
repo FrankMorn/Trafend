@@ -203,6 +203,7 @@ type RiskFinding struct {
 	AppID    string    `json:"appId,omitempty"`
 	AppName  string    `json:"appName"`
 	Path     string    `json:"path,omitempty"`
+	Domain   string    `json:"domain,omitempty"` // the one place it is about (a beat's destination), for its connections
 	Title    string    `json:"title"`            // what it did: 每 5 分钟往同一个地址发一次数据
 	Detail   string    `json:"detail,omitempty"` // compared with usual: 平时一天约 20 MB
 	Evidence []string  `json:"evidence,omitempty"`
@@ -244,9 +245,9 @@ type Prompt struct {
 	Cmdline   string    `json:"cmdline,omitempty"`
 	StartedBy string    `json:"startedBy,omitempty"`
 	Created   time.Time `json:"created"`
-	Expires time.Time `json:"expires"`
-	Waiting int       `json:"waiting"` // connections held for it
-	Expired bool      `json:"expired"` // timed out; still answerable
+	Expires   time.Time `json:"expires"`
+	Waiting   int       `json:"waiting"` // connections held for it
+	Expired   bool      `json:"expired"` // timed out; still answerable
 }
 
 // Prompt decisions.

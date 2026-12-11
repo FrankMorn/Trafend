@@ -92,12 +92,15 @@ type state struct {
 	prefs   prefs
 	prefsAt string // prefs.json
 
-	fl          flowUI          // home's flow picture
-	privOpen    map[string]bool // privacy findings showing their evidence
-	learnChoice int             // welcome page: index into learnChoices
-	weeklyBusy  bool            // a weekly summary is being put together
-	privScanAt  time.Time       // when a privacy check was started from here
-	privDoneAt  time.Time       // when its result shows (after the scan has shown long enough)
+	fl       flowUI          // home's flow picture
+	privOpen map[string]bool // privacy findings showing their evidence
+	// riskConns: the recent connections of an open finding, by its ID
+	// (nil entry: loading)
+	riskConns   map[string]*apitypes.LogPage
+	learnChoice int       // welcome page: index into learnChoices
+	weeklyBusy  bool      // a weekly summary is being put together
+	privScanAt  time.Time // when a privacy check was started from here
+	privDoneAt  time.Time // when its result shows (after the scan has shown long enough)
 
 	aq         appQuery
 	lq         logQuery
