@@ -6,7 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// 品牌素材，原件在仓库根目录 assets/brand/。
+// 品牌素材，原件和许可说明在 brand/ 目录。
 // 应用名 Trafend 不翻译；文字标志是 Satoshi 字体转成的矢量路径（ITF FFL 允许用字体制作文字标志），
 // 程序里不带字体文件。
 

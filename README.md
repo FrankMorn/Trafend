@@ -9,7 +9,6 @@ An app-level firewall for everyday users (macOS first, Windows later). The desig
 | `macos/` | Swift system extension (content filter plus DNS proxy), Xcode project (xcodegen) and signing settings | Built, signed for development and running on macOS. Developer ID and notarization still to do |
 | `scripts/` | `build-macos.sh`: builds Trafend.app with the system extension inside | Works with Apple Development signing |
 | `app/` | MyGo + lobe-mygo main program: overview, apps, log, settings, prompt dialog, record details, welcome page, menu bar, notifications, launch at login | Done. UI end-to-end tests pass against a real core |
-| `prototypes/` | Earlier UI prototypes | Kept for comparison |
 
 ## Running it (development mode, any OS)
 

@@ -370,8 +370,8 @@ netenv 检测到变化 → 清掉 DNS 缓存，重新读取系统 DNS 配置 →
 **技术**：**MyGo**（MIT，`github.com/egoist/mygo`）的原生 `ui` 包，纯 Go 编写，由框架在 GPU 上自绘（macOS 用 Metal，Windows 用 Direct3D 11）。
 - 声明式写法 + Signal 响应式状态，只重绘变化的部分
 - 外观：**Glass 插件**（MyGo 的着色器按 macOS 26 的液态玻璃还原，所有平台效果一致；系统的 NSGlassEffectView 只在网页上方可用，自绘界面上不用）、窗口毛玻璃（vibrancy）、深色模式跟随系统、系统强调色、SF Symbols 插件
-- **当前定稿（2026-12-10）：组件库用 lobe-mygo**（MIT，`github.com/lobehub/lobe-mygo`，LobeHub 出品，把 Lobe UI 设计语言搬到 MyGo 原生 ui），**黑白配色，没有品牌色**；只有“已拦截”等状态用它自带的语义色（红）。页面结构照它的 `examples/desktop`：左侧导航 + 右侧圆角内容卡片。外观设置只有“跟随系统 / 浅色 / 深色”。原型见 `prototypes/ui-lobe/`。此前的 MyGo 默认组件版（`prototypes/ui-spike/`）保留作对比；更早三版自定义视觉（玻璃卡片、青绿主题、浮动玻璃导航）已被否决
-- **品牌**：应用名 Trafend 不翻译；logo 两版（浅色背景 / 深色背景）按深浅色切换；文字标志用 Satoshi Bold 转成矢量路径，不带字体文件。素材和许可说明见 `assets/brand/`
+- **当前定稿（2026-12-10）：组件库用 lobe-mygo**（MIT，`github.com/lobehub/lobe-mygo`，LobeHub 出品，把 Lobe UI 设计语言搬到 MyGo 原生 ui），**黑白配色，没有品牌色**；只有“已拦截”等状态用它自带的语义色（红）。页面结构照它的 `examples/desktop`：左侧导航 + 右侧圆角内容卡片。外观设置只有“跟随系统 / 浅色 / 深色”。原型（`prototypes/ui-lobe/`、MyGo 默认组件版 `prototypes/ui-spike/`）2026-12-11 已删除，需要时从 git 历史找回；更早三版自定义视觉（玻璃卡片、青绿主题、浮动玻璃导航）已被否决
+- **品牌**：应用名 Trafend 不翻译；logo 两版（浅色背景 / 深色背景）按深浅色切换；文字标志用 Satoshi Bold 转成矢量路径，不带字体文件。素材和许可说明见 `app/brand/`
 - **界面语言要标明**：根元素设 `Lang("zh-Hans")`（以后随界面语言切换）。不标的话，日语系统会用日文字体画汉字，缺的简体字再回退到别的字体，同一行粗细不一。Windows 的微软雅黑没有中粗（500），中粗标题会显示成常规
 - **版本约束**：lobe-mygo 目前基于 MyGo **v0.10.0**（即时模式：每帧调用 view，状态是普通变量），不兼容 MyGo 1.0 beta（Signal 写法、颜色移到 style 包）。所以界面先锁定 MyGo v0.10.0 + lobe-mygo `301314e`（2026-12-04）；等 lobe-mygo 适配 1.0 再一起升级。lobe-mygo 额外依赖 gozxing（Apache-2.0）和 rsc.io/qr（BSD-3），都在许可白名单内
 - 要用的控件：Switch、List（虚拟滚动）、Charts（柱状、折线、环形）、Tabs、Search field、Dialog、Toast、Form、Segmented
