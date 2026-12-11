@@ -980,6 +980,7 @@ func (e *Engine) newFlow(f platform.Flow) platform.Decision {
 	if f.Proc != nil && f.Proc.Agent != nil {
 		a := f.Proc.Agent
 		conn.Agent, conn.Session = a.Kind, fmt.Sprintf("%s-%d-%d", a.Kind, a.PID, a.StartTime)
+		conn.AgentDir, conn.AgentVia = a.Dir, a.Via
 	}
 	if f.Self || res.Reason.Decider == apitypes.DeciderInternal && s.IP.IsLoopback() {
 		// not worth a log line

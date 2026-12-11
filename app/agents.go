@@ -176,7 +176,7 @@ func (st *state) agentsTimeline(c *ui.Context, tk *theme.Tokens, ss []apitypes.A
 							}
 							b := ui.Box(c.Key("run" + s.ID)).Grow(float32(end.Sub(start))).Basis(0).MinWidth(4).Height(10).Radius(2).
 								Background(col).Cursor(ui.CursorPointer).
-								Tooltip(fmt.Sprintf("%s · %d 个地方", sessionWhen(s), len(s.Places)))
+								Tooltip(strings.TrimPrefix(fmt.Sprintf("%s · %s · %d 个地方", runWhere(s), sessionWhen(s), len(s.Places)), " · "))
 							if b.Hovered() {
 								b.Opacity(0.7)
 							}
@@ -246,7 +246,11 @@ func (st *state) agentsOther(c *ui.Context, tk *theme.Tokens, ss []apitypes.Agen
 					riskDot(c, tk, "notice")
 					ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
 						ui.Text(c, h.p.Dest).FontSize(14).SingleLine()
-						ui.Text(c, fmt.Sprintf("%s · %s · %s", h.s.Name, joinShort(h.p.Programs, 2), clock(h.p.First))).
+						who := h.s.Name
+						if p := projectName(h.s.Dir); p != "" {
+							who += " · 在 " + p
+						}
+						ui.Text(c, fmt.Sprintf("%s · %s · %s", who, joinShort(h.p.Programs, 2), clock(h.p.First))).
 							FontSize(12).TextColor(tk.TextTertiary).SingleLine()
 					})
 					up := "上传 " + humanBytes(h.p.BytesOut)
@@ -346,17 +350,126 @@ func (st *state) agentsModels(c *ui.Context, tk *theme.Tokens, ss []apitypes.Age
 
 // agentsList is every run, one line each; a run opens into its places.
 func (st *state) agentsList(c *ui.Context, tk *theme.Tokens, ss []apitypes.AgentSession) {
+	// runs that barely did anything (a version check, a tool calling the
+	// agent for one answer) fold into one line
+	var main, brief []apitypes.AgentSession
+	for _, s := range ss {
+		if briefRun(s) {
+			brief = append(brief, s)
+		} else {
+			main = append(main, s)
+		}
+	}
 	ui.Column(c).Gap(8).Children(func() {
 		section(c, tk, "每次运行", fmt.Sprint(len(ss)), nil)
 		layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Column().Padding(4, 0).Children(func() {
-			for i, s := range ss {
+			for i, s := range main {
 				if i > 0 {
 					ui.Box(c).Height(1).Margin(0, 16).Background(tk.BorderSecondary)
 				}
 				st.agentRun(c.Key(s.ID), tk, s)
 			}
+			if len(brief) == 0 {
+				return
+			}
+			if len(main) > 0 {
+				ui.Box(c).Height(1).Margin(0, 16).Background(tk.BorderSecondary)
+			}
+			open := st.agOpen["brief"]
+			row := ui.ButtonBase(c.Key("brief")).Label("很短的运行").Row().Padding(10, 16).Gap(12).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+			row.Children(func() {
+				ui.Icon(c, lucide.Ellipsis()).FontSize(16).TextColor(tk.TextTertiary).Shrink(0)
+				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
+					ui.Text(c, fmt.Sprintf("另有 %d 次很短的运行", len(brief))).FontSize(14).TextColor(tk.TextSecondary)
+					ui.Text(c, "各连了一两次，没去常见范围以外的地方。多半是别的程序调用它回答一句话，或检查版本").
+						FontSize(12).TextColor(tk.TextTertiary).SingleLine()
+				})
+				icon := lucide.ChevronDown()
+				if open {
+					icon = lucide.ChevronUp()
+				}
+				ui.Icon(c, icon).FontSize(14).TextColor(tk.TextQuaternary).Shrink(0)
+			})
+			if row.Hovered() {
+				row.Background(tk.FillQuaternary)
+			}
+			if row.Clicked() {
+				if st.agOpen == nil {
+					st.agOpen = map[string]bool{}
+				}
+				st.agOpen["brief"] = !open
+			}
+			if open {
+				for _, s := range brief {
+					ui.Box(c).Height(1).Margin(0, 16).Background(tk.BorderSecondary)
+					st.agentRun(c.Key(s.ID), tk, s)
+				}
+			}
 		})
 	})
+}
+
+// briefRun is a run that connected once or twice, briefly, to the usual
+// places only.
+func briefRun(s apitypes.AgentSession) bool {
+	return s.Conns <= 2 && s.Other == 0 && s.Last.Sub(s.Started) < 2*time.Minute && time.Since(s.Last) > 2*time.Minute
+}
+
+// projectName is the last folder of an agent's working folder.
+func projectName(dir string) string {
+	d := strings.TrimRight(strings.ReplaceAll(dir, "\\", "/"), "/")
+	if i := strings.LastIndex(d, "/"); i >= 0 {
+		d = d[i+1:]
+	}
+	if d == "" || strings.HasSuffix(d, ":") {
+		return ""
+	}
+	return d
+}
+
+// viaLabel names the program that started an agent.
+func viaLabel(via string) string {
+	switch strings.ToLower(via) {
+	case "":
+		return ""
+	case "windowsterminal":
+		return "Windows Terminal"
+	case "code", "code - insiders":
+		return "VS Code"
+	case "powershell", "pwsh":
+		return "PowerShell"
+	case "cmd":
+		return "命令提示符"
+	case "terminal":
+		return "终端"
+	case "iterm2":
+		return "iTerm"
+	case "explorer", "finder":
+		return ""
+	}
+	return via
+}
+
+// fromVia is 从 VS Code 启动, or 从终端启动 for a Chinese name.
+func fromVia(v string) string {
+	for _, r := range v {
+		if r > 0x2E80 {
+			return "从" + v + "启动"
+		}
+	}
+	return "从 " + v + " 启动"
+}
+
+// runWhere is where a run worked and what started it: 在 Trafend · 从 VS Code 启动.
+func runWhere(s apitypes.AgentSession) string {
+	var parts []string
+	if p := projectName(s.Dir); p != "" {
+		parts = append(parts, "在 "+p)
+	}
+	if v := viaLabel(s.Via); v != "" {
+		parts = append(parts, fromVia(v))
+	}
+	return strings.Join(parts, " · ")
 }
 
 func (st *state) agentRun(c *ui.Context, tk *theme.Tokens, s apitypes.AgentSession) {
@@ -367,10 +480,20 @@ func (st *state) agentRun(c *ui.Context, tk *theme.Tokens, s apitypes.AgentSessi
 			ui.Icon(c, lucide.SquareTerminal()).FontSize(16).TextColor(tk.TextSecondary).Shrink(0)
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, s.Name).FontSize(14).FontWeight(500)
-					ui.Text(c, sessionWhen(s)).FontSize(12).TextColor(tk.TextTertiary)
+					ui.Text(c, s.Name).FontSize(14).FontWeight(500).Shrink(0)
+					if p := projectName(s.Dir); p != "" {
+						ui.Row(c).Height(20).PaddingX(6).Radius(5).Background(tk.FillTertiary).Center().Shrink(1).MinWidth(0).
+							Tooltip(s.Dir).Children(func() {
+							ui.Icon(c, lucide.Folder()).FontSize(12).TextColor(tk.TextSecondary).Margin(0, 4, 0, 0)
+							ui.Text(c, p).FontSize(12).TextColor(tk.TextSecondary).SingleLine()
+						})
+					}
+					ui.Text(c, sessionWhen(s)).FontSize(12).TextColor(tk.TextTertiary).Shrink(0)
 				})
 				line := fmt.Sprintf("%d 个地方 · %s 次连接", len(s.Places), num(s.Conns))
+				if v := viaLabel(s.Via); v != "" {
+					line = fromVia(v) + " · " + line
+				}
 				if s.BytesOut > 0 {
 					line += " · 上传 " + humanBytes(s.BytesOut)
 				}

@@ -155,7 +155,7 @@ func (s *Simulator) proc(i int) *Process {
 			ast = time.Now().UnixNano()
 			s.start[key] = ast
 		}
-		p.Agent = &AgentRef{Kind: kind, PID: 900, StartTime: ast}
+		p.Agent = &AgentRef{Kind: kind, PID: 900, StartTime: ast, Dir: "/Users/me/code/shop", Via: "Terminal"}
 	}
 	s.mu.Unlock()
 	return p

@@ -67,6 +67,8 @@ var Migrations = []string{
 	`ALTER TABLE connections ADD COLUMN agent TEXT NOT NULL DEFAULT '';
 	ALTER TABLE connections ADD COLUMN session TEXT NOT NULL DEFAULT '';
 	CREATE INDEX connections_session ON connections(session) WHERE session != '';`,
+	`ALTER TABLE connections ADD COLUMN agent_dir TEXT NOT NULL DEFAULT '';
+	ALTER TABLE connections ADD COLUMN agent_via TEXT NOT NULL DEFAULT '';`,
 }
 
 // AppLookup resolves an app ID to its profile (names for the summary).
@@ -451,8 +453,8 @@ func (l *Log) write() error {
 		return err
 	}
 	st, err := tx.Prepare(`INSERT INTO connections (id, kind, app_id, app_name, domain, remote_ip, remote_port, protocol, direction,
-		verdict, decider, reason, list, matched, start, end, bytes_in, bytes_out, sni, ja4, flags, agent, session)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		verdict, decider, reason, list, matched, start, end, bytes_in, bytes_out, sni, ja4, flags, agent, session, agent_dir, agent_via)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET verdict = excluded.verdict, decider = excluded.decider, reason = excluded.reason,
 		list = excluded.list, matched = excluded.matched, end = excluded.end,
 		bytes_in = excluded.bytes_in, bytes_out = excluded.bytes_out, domain = excluded.domain,
@@ -464,7 +466,7 @@ func (l *Log) write() error {
 	for _, c := range rows {
 		if _, err := st.Exec(c.ID, c.Kind, c.AppID, c.AppName, c.Domain, c.RemoteIP, c.RemotePort, c.Protocol, c.Direction,
 			string(c.Verdict), c.Reason.Decider, c.Reason.Text, c.Reason.List, c.Reason.Domain,
-			c.Start.UnixMilli(), ms(c.End), c.BytesIn, c.BytesOut, c.SNI, c.JA4, joinFlags(c.Flags), c.Agent, c.Session); err != nil {
+			c.Start.UnixMilli(), ms(c.End), c.BytesIn, c.BytesOut, c.SNI, c.JA4, joinFlags(c.Flags), c.Agent, c.Session, c.AgentDir, c.AgentVia); err != nil {
 			st.Close()
 			tx.Rollback()
 			return err

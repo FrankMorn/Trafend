@@ -358,7 +358,16 @@ func (c *procCache) agentOf(pid uint32, start int64, path string, depth int) *pl
 		cmd = cmdline(pid)
 	}
 	if kind, ok := known.AgentOf(path, cmd); ok {
-		ref = &platform.AgentRef{Kind: kind, PID: int(pid), StartTime: start}
+		ref = &platform.AgentRef{Kind: kind, PID: int(pid), StartTime: start, Dir: procDir(pid), Via: launcher(pid)}
+		// an agent the same agent started (a subagent, a helper run) is
+		// part of the outer run
+		if ppid := parentPID(pid); ppid != 0 && ppid != pid {
+			if pstart := startTime(ppid); pstart != 0 && (start == 0 || pstart <= start) {
+				if outer := c.agentOf(ppid, pstart, "", depth+1); outer != nil && outer.Kind == kind {
+					ref = outer
+				}
+			}
+		}
 	} else if ppid := parentPID(pid); ppid != 0 && ppid != pid {
 		// a parent started after the child is a reused PID
 		if pstart := startTime(ppid); pstart != 0 && (start == 0 || pstart <= start) {
@@ -379,6 +388,85 @@ func (c *procCache) agentOf(pid uint32, start int64, path string, depth int) *pl
 	}
 	c.mu.Unlock()
 	return ref
+}
+
+// launcher names the program that started pid, past shells and console
+// hosts: an agent run from PowerShell in Windows Terminal → WindowsTerminal.
+func launcher(pid uint32) string {
+	shell := ""
+	for range 4 {
+		ppid := parentPID(pid)
+		if ppid == 0 || ppid == 4 || ppid == pid {
+			break
+		}
+		path, err := imagePath(ppid)
+		if err != nil {
+			break
+		}
+		name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+		switch strings.ToLower(name) {
+		case "cmd", "powershell", "pwsh", "bash", "sh", "zsh", "fish", "nu", "conhost", "openconsole", "wsl", "wslhost", "node", "bun", "npx":
+			if shell == "" {
+				shell = name
+			}
+			pid = ppid
+			continue
+		case "explorer", "services", "svchost", "wininit":
+			return shell
+		}
+		return name
+	}
+	return shell
+}
+
+// procDir reads a process's current folder from its parameters block.
+// 64-bit processes only (agents are): offsets are those of x64 Windows.
+func procDir(pid uint32) string {
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_VM_READ, false, pid)
+	if err != nil {
+		return ""
+	}
+	defer windows.CloseHandle(h)
+	var wow bool
+	if windows.IsWow64Process(h, &wow) != nil || wow || unsafe.Sizeof(uintptr(0)) != 8 {
+		return ""
+	}
+	// raw words, never Go pointers: these addresses are the other process's
+	var pbi [6]uintptr
+	var n uint32
+	if windows.NtQueryInformationProcess(h, windows.ProcessBasicInformation, unsafe.Pointer(&pbi[0]), uint32(unsafe.Sizeof(pbi)), &n) != nil {
+		return ""
+	}
+	read := func(addr uintptr, buf []byte) bool {
+		var got uintptr
+		return addr != 0 && windows.ReadProcessMemory(h, addr, &buf[0], uintptr(len(buf)), &got) == nil && got == uintptr(len(buf))
+	}
+	word := make([]byte, 8)
+	if !read(pbi[1]+0x20, word) { // PEB.ProcessParameters
+		return ""
+	}
+	params := uintptr(binary.LittleEndian.Uint64(word))
+	us := make([]byte, 16)
+	if !read(params+0x38, us) { // RTL_USER_PROCESS_PARAMETERS.CurrentDirectory.DosPath
+		return ""
+	}
+	size := int(binary.LittleEndian.Uint16(us[0:]))
+	if size == 0 || size > 4096 {
+		return ""
+	}
+	raw := make([]byte, size)
+	if !read(uintptr(binary.LittleEndian.Uint64(us[8:])), raw) {
+		return ""
+	}
+	u := make([]uint16, size/2)
+	for i := range u {
+		u[i] = binary.LittleEndian.Uint16(raw[2*i:])
+	}
+	d := windows.UTF16ToString(u)
+	if len(d) > 3 {
+		d = strings.TrimSuffix(d, `\`)
+	}
+	return d
 }
 
 // cmdline is a process's command line ("" when it cannot be read).

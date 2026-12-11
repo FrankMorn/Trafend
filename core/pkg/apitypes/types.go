@@ -125,6 +125,10 @@ type Connection struct {
 	// and Session its run: everything one agent process started.
 	Agent   string `json:"agent,omitempty"`
 	Session string `json:"session,omitempty"`
+	// AgentDir is the agent's working folder (the project), AgentVia the
+	// program that started it (WindowsTerminal, Code…).
+	AgentDir string `json:"agentDir,omitempty"`
+	AgentVia string `json:"agentVia,omitempty"`
 }
 
 // AgentSession is one run of an AI coding agent and where everything it
@@ -133,6 +137,8 @@ type AgentSession struct {
 	ID       string       `json:"id"`
 	Agent    string       `json:"agent"` // kind: claude, codex…
 	Name     string       `json:"name"`  // Claude Code
+	Dir      string       `json:"dir,omitempty"` // its working folder: the project
+	Via      string       `json:"via,omitempty"` // what started it: WindowsTerminal, Code…
 	Started  time.Time    `json:"started"`
 	Last     time.Time    `json:"last"`
 	Conns    int          `json:"conns"`

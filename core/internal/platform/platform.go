@@ -35,6 +35,8 @@ type AgentRef struct {
 	Kind      string `json:"kind"` // known.Agents key: claude, codex…
 	PID       int    `json:"pid"`
 	StartTime int64  `json:"startTime"`
+	Dir       string `json:"dir,omitempty"` // its working folder: the project
+	Via       string `json:"via,omitempty"` // the program that started it, past shells: WindowsTerminal, Code…
 }
 
 // Flow is a new connection.
