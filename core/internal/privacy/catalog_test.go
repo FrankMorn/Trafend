@@ -97,9 +97,9 @@ func TestMacMarksMissOrdinarySoftware(t *testing.T) {
 	// and the listed ones are found by their bundle ID or team ID
 	for s, want := range map[string]string{
 		"Developer ID Application: CrowdStrike Inc. (X9E956P446)": "CrowdStrike Falcon",
-		"com.teamviewer.TeamViewer":                                "TeamViewer",
+		"com.teamviewer.TeamViewer":                               "TeamViewer",
 		"/Library/Application Support/JAMF/bin/jamf":              "Jamf",
-		"/usr/local/teramind/agent":                                "Teramind",
+		"/usr/local/teramind/agent":                               "Teramind",
 	} {
 		if v, ok := match(s); !ok || v.name != want {
 			t.Errorf("%q: got %q, want %s", s, v.name, want)
