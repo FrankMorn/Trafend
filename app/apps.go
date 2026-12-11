@@ -74,7 +74,10 @@ func (st *state) filterApps() {
 				continue
 			}
 		case 3:
-			if a.State != apitypes.Undecided {
+			// 待决定: the apps with a question open, as many as its badge
+			// says. Undecided apps nobody was asked about (the preset let
+			// them through, 认不出来的程序) are under 全部 as 还没决定.
+			if !a.Pending {
 				continue
 			}
 		}
@@ -130,6 +133,9 @@ func (st *state) appsPage(c *ui.Context, tk *theme.Tokens) {
 		if len(st.appRows) == 0 {
 			if st.r.apps == nil {
 				return emptyState(c, "正在读取…", "")
+			}
+			if st.aq.tab == 3 && st.aq.text == "" {
+				return emptyState(c, "没有在等你决定的应用", "有应用第一次联网时，会在这里和右下角问你。")
 			}
 			return emptyState(c, "没有找到应用", "换个关键词或筛选试试")
 		}
