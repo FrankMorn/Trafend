@@ -1,7 +1,8 @@
 {
-  "version": 3,
+  "version": 4,
   "files": {
     "agents.json": "a9735b86822d6aa9fdc5c817ef51ac38227cf7fcf6a3944303b633ffa87b3881",
-    "lists.json": "f1048bb1380d33afd439350e3d734ad224f9d302fe9f073ee9e335a5ffdfa5b1"
+    "lists.json": "f1048bb1380d33afd439350e3d734ad224f9d302fe9f073ee9e335a5ffdfa5b1",
+    "privacy.json": "eb45c2dc65f73d8bc1d9f1c934c7cc1c421d40518e79668302643922e3112914"
   }
 }

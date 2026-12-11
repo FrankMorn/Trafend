@@ -2,6 +2,7 @@ package privacy
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"trafend.local/core/pkg/apitypes"
@@ -126,7 +127,7 @@ func npcap(h Hook) bool {
 
 func isAV(s string) bool {
 	l := strings.ToLower(s)
-	for _, m := range append(avInterceptors, "huorong", "火绒", "hrwfp", "sysdiag", "360", "qihoo", "tencent", "腾讯", "kingsoft", "金山", "mcafee", "sophos", "malwarebytes") {
+	for _, m := range append(slices.Clone(pc().AVInterceptors), "huorong", "火绒", "hrwfp", "sysdiag", "360", "qihoo", "tencent", "腾讯", "kingsoft", "金山", "mcafee", "sophos", "malwarebytes") {
 		if strings.Contains(l, m) {
 			return true
 		}

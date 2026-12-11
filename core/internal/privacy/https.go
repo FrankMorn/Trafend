@@ -154,12 +154,12 @@ func ExtraRoots(roots []*x509.Certificate) []*x509.Certificate {
 // inspection product, and whether that is an antivirus's.
 func interceptor(s string) (bool, bool) {
 	l := strings.ToLower(s)
-	for _, m := range avInterceptors {
+	for _, m := range pc().AVInterceptors {
 		if strings.Contains(l, m) {
 			return true, true
 		}
 	}
-	for _, m := range interceptors {
+	for _, m := range pc().Interceptors {
 		if strings.Contains(l, m) {
 			return true, false
 		}

@@ -1,0 +1,508 @@
+{
+  "about": "隐私体检认的软件：监控、管控、防泄漏、远程控制等，按程序路径、服务名或签名里的关键字（marks，小写）认。level：alert 提醒、warn 留意、info 仅供参考。interceptors 是会解密 HTTPS 的产品在根证书里的名字，avInterceptors 是查毒用、通常无害的。",
+  "sees": {
+    "上网行为管理": "你访问的网站，配合根证书时连 HTTPS 的内容也能看到",
+    "企业安全": "运行的程序、文件和网络连接，用于发现病毒和攻击，管理员能看到",
+    "公司 VPN": "连着 VPN 时经过公司网络的流量",
+    "员工监控": "屏幕（通常定时截屏上传）、键盘输入、打开的网站和应用、使用时长",
+    "家长控制": "打开的网站和应用、使用时长，有的还能看到聊天和位置",
+    "数据防泄漏": "文件的复制、外发、打印和上传；可能会自动加密你的文件",
+    "终端管控": "运行的程序、文件、网络连接；管理员可以远程查看、安装或删除软件",
+    "远程控制": "别人可以远程看到你的屏幕并操作这台电脑",
+    "间谍软件": "几乎一切：屏幕、键盘、聊天、文件、摄像头和麦克风"
+  },
+  "vendors": [
+    {
+      "name": "深信服 EDR / aES",
+      "maker": "深信服 Sangfor",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["sangfor\\edr", "sangfor/edr", "edr_agent", "sangfor endpoint", "aes agent", "sangforaes"]
+    },
+    {
+      "name": "深信服 aTrust",
+      "maker": "深信服 Sangfor",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["atrustagent", "atrustcore", "atrust"]
+    },
+    {
+      "name": "深信服上网行为管理客户端",
+      "maker": "深信服 Sangfor",
+      "kind": "上网行为管理",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["sangfor ac", "sangforac"]
+    },
+    {
+      "name": "奇安信天擎",
+      "maker": "奇安信",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["qianxin", "奇安信", "天擎", "skylar", "qaxsafe"]
+    },
+    {
+      "name": "360 企业版 / 360 终端安全",
+      "maker": "360",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["360entclient", "360企业", "360epp", "360safe\\ent", "360skylar"]
+    },
+    {
+      "name": "联软 LeagView",
+      "maker": "联软科技",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["leagsoft", "leagview", "联软", "uniaccess"]
+    },
+    {
+      "name": "IP-guard",
+      "maker": "溢信科技",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["ip-guard", "ipguard", "tec solutions", "溢信"]
+    },
+    {
+      "name": "天锐绿盾",
+      "maker": "天锐",
+      "kind": "数据防泄漏",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["tipray", "天锐", "绿盾"]
+    },
+    {
+      "name": "亿赛通",
+      "maker": "亿赛通",
+      "kind": "数据防泄漏",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["esafenet", "亿赛通", "cdgagent"]
+    },
+    {
+      "name": "华途",
+      "maker": "华途软件",
+      "kind": "数据防泄漏",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["huatusoft", "华途", "vamtoo"]
+    },
+    {
+      "name": "安企神",
+      "maker": "安企神",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["anqishen", "安企神"]
+    },
+    {
+      "name": "Ping32",
+      "maker": "Ping32",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["ping32"]
+    },
+    {
+      "name": "超级眼",
+      "maker": "超级眼",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["超级眼", "superye", "chaojiyan"]
+    },
+    {
+      "name": "网络岗",
+      "maker": "网络岗",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["网络岗", "wanglg"]
+    },
+    {
+      "name": "中软防水墙",
+      "maker": "中软",
+      "kind": "数据防泄漏",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["css drm", "防水墙"]
+    },
+    {
+      "name": "天融信终端",
+      "maker": "天融信",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["topsec", "天融信"]
+    },
+    {
+      "name": "绿盟终端",
+      "maker": "绿盟科技",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["nsfocus", "绿盟"]
+    },
+    {
+      "name": "Teramind",
+      "maker": "Teramind",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["teramind"]
+    },
+    {
+      "name": "ActivTrak",
+      "maker": "ActivTrak",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["activtrak", "svctcom"]
+    },
+    {
+      "name": "Hubstaff",
+      "maker": "Netsoft",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["hubstaff"]
+    },
+    {
+      "name": "Veriato",
+      "maker": "Veriato",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["veriato", "cerebral"]
+    },
+    {
+      "name": "Kickidler",
+      "maker": "Kickidler",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["kickidler"]
+    },
+    {
+      "name": "InterGuard",
+      "maker": "Awareness Technologies",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["interguard", "awareness technologies"]
+    },
+    {
+      "name": "CurrentWare",
+      "maker": "CurrentWare",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["currentware", "browsereporter", "bossmonitor"]
+    },
+    {
+      "name": "Controlio",
+      "maker": "Controlio",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["controlio"]
+    },
+    {
+      "name": "StaffCop",
+      "maker": "Atom Security",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["staffcop"]
+    },
+    {
+      "name": "Time Doctor",
+      "maker": "Time Doctor",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["timedoctor", "time doctor"]
+    },
+    {
+      "name": "Insightful",
+      "maker": "Insightful",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["insightful", "workpuls"]
+    },
+    {
+      "name": "DeskTime",
+      "maker": "Draugiem Group",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["desktime"]
+    },
+    {
+      "name": "Monitask",
+      "maker": "Monitask",
+      "kind": "员工监控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["monitask"]
+    },
+    {
+      "name": "SentryPC",
+      "maker": "SentryPC",
+      "kind": "间谍软件",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["sentrypc"]
+    },
+    {
+      "name": "Spyrix",
+      "maker": "Spyrix",
+      "kind": "间谍软件",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["spyrix"]
+    },
+    {
+      "name": "Refog",
+      "maker": "Refog",
+      "kind": "间谍软件",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["refog"]
+    },
+    {
+      "name": "mSpy",
+      "maker": "mSpy",
+      "kind": "间谍软件",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["mspy"]
+    },
+    {
+      "name": "FlexiSPY",
+      "maker": "FlexiSPY",
+      "kind": "间谍软件",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["flexispy"]
+    },
+    {
+      "name": "KidLogger",
+      "maker": "KidLogger",
+      "kind": "家长控制",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["kidlogger"]
+    },
+    {
+      "name": "Qustodio",
+      "maker": "Qustodio",
+      "kind": "家长控制",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["qustodio"]
+    },
+    {
+      "name": "Net Nanny",
+      "maker": "Zift",
+      "kind": "家长控制",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["netnanny", "net nanny"]
+    },
+    {
+      "name": "Forcepoint",
+      "maker": "Forcepoint",
+      "kind": "数据防泄漏",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["forcepoint", "websense"]
+    },
+    {
+      "name": "Digital Guardian",
+      "maker": "Fortra",
+      "kind": "数据防泄漏",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["digital guardian", "dgagent"]
+    },
+    {
+      "name": "Zscaler",
+      "maker": "Zscaler",
+      "kind": "上网行为管理",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["zscaler"]
+    },
+    {
+      "name": "Netskope",
+      "maker": "Netskope",
+      "kind": "上网行为管理",
+      "group": "monitor",
+      "level": "warn",
+      "marks": ["netskope"]
+    },
+    {
+      "name": "CrowdStrike Falcon",
+      "maker": "CrowdStrike",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["crowdstrike", "csfalcon"]
+    },
+    {
+      "name": "SentinelOne",
+      "maker": "SentinelOne",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["sentinelone", "sentinelagent"]
+    },
+    {
+      "name": "Carbon Black",
+      "maker": "Broadcom",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["carbonblack", "carbon black"]
+    },
+    {
+      "name": "Microsoft Defender for Endpoint",
+      "maker": "Microsoft",
+      "kind": "企业安全",
+      "group": "monitor",
+      "level": "info",
+      "marks": ["mssense", "windows defender advanced threat protection"]
+    },
+    {
+      "name": "向日葵",
+      "maker": "贝锐 Oray",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["sunlogin", "oray"]
+    },
+    {
+      "name": "ToDesk",
+      "maker": "ToDesk",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["todesk"]
+    },
+    {
+      "name": "TeamViewer",
+      "maker": "TeamViewer",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["teamviewer"]
+    },
+    {
+      "name": "AnyDesk",
+      "maker": "AnyDesk",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["anydesk"]
+    },
+    {
+      "name": "RustDesk",
+      "maker": "RustDesk",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["rustdesk"]
+    },
+    {
+      "name": "Splashtop",
+      "maker": "Splashtop",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["splashtop"]
+    },
+    {
+      "name": "Chrome 远程桌面",
+      "maker": "Google",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["remoting_host", "chrome remote desktop"]
+    },
+    {
+      "name": "VNC",
+      "maker": "",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["tightvnc", "ultravnc", "realvnc", "tvnserver", "winvnc", "vncserver"]
+    },
+    {
+      "name": "Radmin",
+      "maker": "Famatech",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["radmin", "rserver3"]
+    },
+    {
+      "name": "ConnectWise ScreenConnect",
+      "maker": "ConnectWise",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["screenconnect", "connectwise control"]
+    },
+    {
+      "name": "网易 UU 远程",
+      "maker": "网易",
+      "kind": "远程控制",
+      "group": "remote",
+      "level": "warn",
+      "marks": ["uuremote"]
+    },
+    {
+      "name": "深信服 EasyConnect / SSL VPN",
+      "maker": "深信服 Sangfor",
+      "kind": "公司 VPN",
+      "group": "remote",
+      "level": "info",
+      "marks": ["easyconnect", "ssl vpn", "sslvpn", "svpn"]
+    },
+    {
+      "name": "深信服的管控组件",
+      "maker": "深信服 Sangfor",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["sangfor", "深信服"]
+    },
+    {
+      "name": "天融信的管控组件",
+      "maker": "天融信",
+      "kind": "终端管控",
+      "group": "monitor",
+      "level": "alert",
+      "marks": ["topsec"]
+    }
+  ],
+  "interceptors": [
+    "sangfor", "深信服", "fortinet", "fortigate", "zscaler", "netskope", "palo alto", "blue coat", "bluecoat",
+    "symantec web", "sophos", "cisco umbrella", "opendns", "forcepoint", "websense", "check point",
+    "checkpoint", "iboss", "barracuda", "mcafee web", "skyhigh", "watchguard", "sonicwall", "untangle",
+    "smoothwall", "lightspeed", "securly", "goguardian", "网康", "netentsec", "奇安信", "qianxin", "天融信",
+    "topsec", "绿盟", "nsfocus", "网神", "legendsec", "启明星辰", "venustech", "hillstone", "山石", "h3c", "华为",
+    "huawei", "ruijie", "锐捷", "qihoo", "mitmproxy", "charles proxy", "fiddler", "burp", "proxyman"
+  ],
+  "avInterceptors": [
+    "kaspersky", "eset", "avast", "avg ", "bitdefender", "norton", "trend micro", "dr.web", "adguard", "火绒",
+    "huorong"
+  ]
+}

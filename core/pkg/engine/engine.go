@@ -30,6 +30,7 @@ import (
 	"trafend.local/core/internal/netenv"
 	"trafend.local/core/internal/netlog"
 	"trafend.local/core/internal/platform"
+	"trafend.local/core/internal/privacy"
 	"trafend.local/core/internal/prompt"
 	"trafend.local/core/internal/risk"
 	"trafend.local/core/internal/runtime"
@@ -207,7 +208,8 @@ func (e *Engine) loadCatalog() {
 		}
 	}
 	load := func(b catalog.Bundle) error {
-		return errors.Join(known.Load(b.Files["agents.json"]), lists.LoadCatalog(b.Files["lists.json"]))
+		return errors.Join(known.Load(b.Files["agents.json"]), lists.LoadCatalog(b.Files["lists.json"]),
+			privacy.LoadCatalog(b.Files["privacy.json"]))
 	}
 	if err := load(b); err != nil {
 		e.log.Warn("catalog: using the built-in one", "from", b.Source, "err", err)

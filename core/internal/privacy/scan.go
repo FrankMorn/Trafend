@@ -62,7 +62,7 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 		}
 		f := found[v.name]
 		if f == nil {
-			f = &apitypes.PrivacyFinding{ID: "sw:" + v.name, Group: v.group, Level: v.level, Kind: v.kind, Sees: sees[v.kind],
+			f = &apitypes.PrivacyFinding{ID: "sw:" + v.name, Group: v.group, Level: v.level, Kind: v.kind, Sees: pc().Sees[v.kind],
 				Title: v.name, Advice: advice(v)}
 			if v.maker != "" && !strings.Contains(v.name, v.maker) {
 				f.Title += " · " + v.maker
@@ -103,7 +103,7 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 	kernel := kernelFindings(in.System.Kernel, in.FileInfo, func(v vendor, ev, path string) bool {
 		f := found[v.name]
 		if f == nil {
-			f = &apitypes.PrivacyFinding{ID: "sw:" + v.name, Group: v.group, Level: v.level, Kind: v.kind, Sees: sees[v.kind],
+			f = &apitypes.PrivacyFinding{ID: "sw:" + v.name, Group: v.group, Level: v.level, Kind: v.kind, Sees: pc().Sees[v.kind],
 				Title: v.name, Advice: advice(v), Path: path}
 			if v.maker != "" && !strings.Contains(v.name, v.maker) {
 				f.Title += " · " + v.maker
@@ -190,7 +190,7 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 	// usual, and the privacy page shows its findings in this group.
 
 	r.Checks = []apitypes.PrivacyCheck{
-		{Group: "monitor", Text: fmt.Sprintf("核对了 %d 个程序和系统服务、%d 个内核组件，对照 %d 款监控、管控和远程控制软件", len(in.System.Items)+len(in.Apps), len(in.System.Kernel), len(vendors))},
+		{Group: "monitor", Text: fmt.Sprintf("核对了 %d 个程序和系统服务、%d 个内核组件，对照 %d 款监控、管控和远程控制软件", len(in.System.Items)+len(in.Apps), len(in.System.Kernel), len(pc().vendors))},
 		{Group: "https", Text: httpsCheck(reached, len(in.System.Roots))},
 		{Group: "behavior", Text: "持续留意各个应用的联网行为：定时上报、上传突增、陌生去处、可疑的 DNS 查询（每 15 分钟看一次）"},
 		{Group: "remote", Text: "检查了远程控制软件、公司域和设备管理（MDM）"},
