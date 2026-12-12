@@ -94,7 +94,7 @@ Developer ID 签名、公证和带签名的应用内更新都已接通（`script
 
 - `scripts/build-windows.sh` 现在默认保留符号表（`MYGO_LDFLAGS="-s=false -w=false"`），在 Mac 上交叉编译也一样。程序约 32 MB，安装包约 16 MB。
 - 同一个脚本在 Windows 上找到 signtool 和 eToken 里的代码签名证书时会自动签名（`TRAFEND_SIGN=0` 关掉）。在 Mac 上不签。
-- [ ] **v0.1.0 的 Windows 文件只换了一半：** `trafend-setup-0.1.0-amd64.exe` 已经换成保留符号表、没签名的新包，`SHA256SUMS` 也重新生成了；但 `trafend-0.1.0-windows-amd64.tar.gz` 和 `update-windows-amd64.json` 还是旧的（去掉了符号表）。生成这两个文件要用更新签名私钥，私钥只在 Mac 上。下次在 Mac 上执行 `scripts/build-windows.sh --upload` 会一起换掉。
+- [x] （v0.1.1 已解决：Mac 上重新打了 Windows 包，见 [docs/HANDOFF-windows.md](../docs/HANDOFF-windows.md)）**v0.1.0 的 Windows 文件只换了一半：** `trafend-setup-0.1.0-amd64.exe` 已经换成保留符号表、没签名的新包，`SHA256SUMS` 也重新生成了；但 `trafend-0.1.0-windows-amd64.tar.gz` 和 `update-windows-amd64.json` 还是旧的（去掉了符号表）。生成这两个文件要用更新签名私钥，私钥只在 Mac 上。下次在 Mac 上执行 `scripts/build-windows.sh --upload` 会一起换掉。
 - 给火绒的误报申报材料还没提交。
 
 ## 已知缺口
