@@ -10,9 +10,17 @@
 #     made when the update signing key is there. After an update the app
 #     finds the service outdated and offers to update it (one UAC prompt).
 #
-# Nothing is Authenticode-signed: SmartScreen warns about the installer
-# ("More info" > "Run anyway") until windows.certificate or
-# windows.signCommand in app/mygo.json signs it.
+# Authenticode: on Windows, with signtool (Windows SDK) and a code signing
+# certificate in the user's store (an eToken's shows there while plugged
+# in), the executable, WinDivert.dll and the installer are signed with it;
+# TRAFEND_SIGN_CERT picks one by thumbprint, TRAFEND_SIGN=0 turns signing
+# off. Elsewhere nothing is signed, and SmartScreen warns about the
+# installer ("More info" > "Run anyway").
+#
+# The executable keeps its symbol table (MYGO_LDFLAGS overrides mygo's
+# -s -w): Huorong (火绒) deletes a stripped Go program that runs a network
+# filter as a Windows service, as HackTool/CoinMiner.m or Backdoor/Agent.oi,
+# signed or not. With symbols it does not.
 #
 # Usage: scripts/build-windows.sh [--upload]
 #   --upload  put the installer and the update files in the GitHub release
@@ -76,8 +84,39 @@ trim_release() {
 	echo "    release v$version: $(gh release view "v$version" --repo "$repo" --json assets -q '[.assets[].name]|join(", ")')"
 }
 
+export MYGO_LDFLAGS="${MYGO_LDFLAGS:--s=false -w=false}"
+
+# sign_setup puts windows.signCommand in app/mygo.json for this build only,
+# when this is Windows with signtool and a code signing certificate.
+sign_setup() {
+	[[ "${TRAFEND_SIGN:-1}" == 0 ]] && return
+	[[ "$(uname -s)" == MINGW* || "$(uname -s)" == MSYS* ]] || return
+	local tool thumb
+	tool="$(ls -d "/c/Program Files (x86)/Windows Kits/10/bin/"10.*/x64/signtool.exe 2>/dev/null | sort -V | tail -1)"
+	if [[ -z "$tool" ]]; then
+		echo "==> not signing: no signtool (Windows SDK)"
+		return
+	fi
+	thumb="${TRAFEND_SIGN_CERT:-$(powershell.exe -NoProfile -Command \
+		'Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.HasPrivateKey -and $_.NotAfter -gt (Get-Date) } | Sort-Object NotAfter -Descending | Select-Object -First 1 -ExpandProperty Thumbprint' | tr -d '\r')}"
+	if [[ -z "$thumb" ]]; then
+		echo "==> not signing: no code signing certificate (is the eToken plugged in?)"
+		return
+	fi
+	echo "==> signing with certificate $thumb"
+	export PATH="$(dirname "$tool"):$PATH"
+	cp "$root/app/mygo.json" "$root/app/.mygo.json.orig"
+	trap 'mv -f "$root/app/.mygo.json.orig" "$root/app/mygo.json"' EXIT
+	{
+		sed '$d' "$root/app/.mygo.json.orig"
+		echo "  ,\"windows\": {\"signCommand\": \"signtool sign /sha1 $thumb /fd sha256 /tr http://timestamp.digicert.com /td sha256 %1\"}"
+		echo "}"
+	} > "$root/app/mygo.json"
+}
+
 flags=()
 (( upload )) && flags=(-upload)
+sign_setup
 echo "==> mygo $mygo_version: windows/amd64"
 cd "$root/app"
 rm -rf "$out"
