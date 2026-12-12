@@ -181,7 +181,8 @@ trim_release() {
 		gh release delete-asset "v$version" "$f" --repo "$repo" -y >/dev/null 2>&1 || true
 	done
 	sums="$(mktemp -d)/SHA256SUMS"
-	gh api "repos/$repo/releases/tags/v$version" \
+	# gh release view, not the API by tag: that does not find a draft
+	gh release view "v$version" --repo "$repo" --json assets \
 		-q '.assets[] | select(.name != "SHA256SUMS") | "\(.digest | ltrimstr("sha256:"))  \(.name)"' > "$sums"
 	gh release upload "v$version" "$sums" --repo "$repo" --clobber >/dev/null
 	echo "    release v$version: $(gh release view "v$version" --repo "$repo" --json assets -q '[.assets[].name]|join(", ")')"

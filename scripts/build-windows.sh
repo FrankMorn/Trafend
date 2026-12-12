@@ -78,7 +78,8 @@ trim_release() {
 		gh release delete-asset "v$version" "$f" --repo "$repo" -y >/dev/null 2>&1 || true
 	done
 	sums="$(mktemp -d)/SHA256SUMS"
-	gh api "repos/$repo/releases/tags/v$version" \
+	# gh release view, not the API by tag: that does not find a draft
+	gh release view "v$version" --repo "$repo" --json assets \
 		-q '.assets[] | select(.name != "SHA256SUMS") | "\(.digest | ltrimstr("sha256:"))  \(.name)"' > "$sums"
 	gh release upload "v$version" "$sums" --repo "$repo" --clobber >/dev/null
 	echo "    release v$version: $(gh release view "v$version" --repo "$repo" --json assets -q '[.assets[].name]|join(", ")')"
@@ -89,8 +90,8 @@ export MYGO_LDFLAGS="${MYGO_LDFLAGS:--s=false -w=false}"
 # sign_setup puts windows.signCommand in app/mygo.json for this build only,
 # when this is Windows with signtool and a code signing certificate.
 sign_setup() {
-	[[ "${TRAFEND_SIGN:-1}" == 0 ]] && return
-	[[ "$(uname -s)" == MINGW* || "$(uname -s)" == MSYS* ]] || return
+	[[ "${TRAFEND_SIGN:-1}" == 0 ]] && return 0
+	[[ "$(uname -s)" == MINGW* || "$(uname -s)" == MSYS* ]] || return 0
 	local tool thumb
 	tool="$(ls -d "/c/Program Files (x86)/Windows Kits/10/bin/"10.*/x64/signtool.exe 2>/dev/null | sort -V | tail -1)"
 	if [[ -z "$tool" ]]; then
