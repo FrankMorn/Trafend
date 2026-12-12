@@ -3,7 +3,6 @@ package main
 // System notifications: prompts, blocked connections, denied apps.
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
@@ -13,6 +12,7 @@ import (
 
 	"trafend.local/app/internal/sysicon"
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 func (st *state) notifyPrompt(apitypes.Prompt) {
@@ -39,10 +39,10 @@ func (st *state) notifyBlocked(cs []apitypes.Connection) {
 	c := blocked[0]
 	// the app in the title and the address on a line of its own: a long
 	// address in a sentence wraps at its hyphens
-	title := "已拦截 " + c.AppName
+	title := l10n.Tf("已拦截 %s", c.AppName)
 	body := toastHost(c.Domain) + " · " + c.Reason.Text
 	if len(blocked) > 1 {
-		body += fmt.Sprintf("\n另有 %d 次", len(blocked)-1)
+		body += l10n.Tn(len(blocked)-1, "\n另有 %d 次", len(blocked)-1)
 	}
 	st.notifyApp(c.AppID, title, body)
 }
@@ -101,8 +101,8 @@ func (st *state) watchDenied(cs []apitypes.Connection) {
 		deniedTries[c.AppID] = ts
 		if len(ts) >= 5 && now.Sub(deniedTold[c.AppID]) > 6*time.Hour {
 			deniedTold[c.AppID] = now
-			st.notifyApp(c.AppID, c.AppName+" 一直想联网，但被你拒绝了",
-				"如果它有功能不正常，可能就是这个原因。点这里可以重新允许它联网。")
+			st.notifyApp(c.AppID, l10n.Tf("%s 一直想联网，但被你拒绝了", c.AppName),
+				l10n.T("如果它有功能不正常，可能就是这个原因。点这里可以重新允许它联网。"))
 		}
 	}
 }

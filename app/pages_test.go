@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"trafend.local/core/pkg/apitypes"
 )
 
@@ -140,8 +141,17 @@ func TestPagesAgainstCore(t *testing.T) {
 	if st.settingString("preset") != "relaxed" || st.settingBool("lists.ads") {
 		t.Fatalf("preset not applied: %s ads=%v", st.settingString("preset"), st.settingBool("lists.ads"))
 	}
-	h.click("拦截成人内容")
+	// the switch itself: its label's text is also the field's, which does
+	// not toggle it
+	h.tt.SetSize(1120, 1200) // the lists are below the fold since the language row came
 	h.settle()
+	sw, ok := h.tt.AccessByRole(ui.RoleSwitch, "拦截成人内容")
+	if !ok {
+		t.Fatal("no adult switch")
+	}
+	h.tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, sw.Bounds.Y+sw.Bounds.H/2)
+	h.settle()
+	h.tt.SetSize(1120, 760)
 	if !st.settingBool("lists.adult") {
 		t.Fatal("adult switch not applied")
 	}

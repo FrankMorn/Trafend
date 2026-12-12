@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // TestSnapshots writes PNGs of every page to $SNAP (skipped without it).
@@ -21,6 +22,10 @@ func TestSnapshots(t *testing.T) {
 	dir := os.Getenv("SNAP")
 	if dir == "" {
 		t.Skip("set SNAP=<dir>")
+	}
+	if lang := os.Getenv("README_LANG"); lang != "" {
+		l10n.SetLang(lang)
+		defer l10n.SetLang(l10n.Chinese)
 	}
 	h := newHarness(t, true)
 	st := h.st
@@ -192,7 +197,7 @@ func TestSnapshots(t *testing.T) {
 		dt := ui.NewTester(st.panelView, panelW, st.panelHeight(st.r.prompts[0]))
 		dt.SetDark(dark)
 		dt.Advance(400 * time.Millisecond)
-		if !slices.ContainsFunc(dt.Texts(), func(s string) bool { return strings.Contains(s, "打开开发者模式") }) {
+		if !slices.ContainsFunc(dt.Texts(), func(s string) bool { return strings.Contains(s, l10n.T("打开开发者模式")) }) {
 			t.Errorf("dev panel has no dev-mode hint: %v", dt.Texts())
 		}
 		df, _ := os.Create(filepath.Join(dir, "app-"+mode+"-panel-dev.png"))

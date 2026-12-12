@@ -13,6 +13,7 @@ import (
 
 	"trafend.local/app/internal/sysicon"
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // 应用图标：核心随应用信息给出可执行文件路径（macOS 上是 .app 包里的程序），
@@ -182,13 +183,13 @@ func (st *state) installedMatch(name string) string {
 // appAliases are other names the same app is installed under (another
 // language, another platform's naming).
 var appAliases = map[string][]string{
-	"wechat":       {"微信", "weixin"},
+	"wechat":       {"微信", "weixin"}, // l10n:keep
 	"zoom.us":      {"zoom", "zoom workplace"},
-	"qq":           {"腾讯qq"},
-	"dingtalk":     {"钉钉"},
-	"lark":         {"飞书", "feishu"},
-	"wecom":        {"企业微信", "wxwork"},
-	"neteasemusic": {"网易云音乐"},
+	"qq":           {"腾讯qq"},           // l10n:keep
+	"dingtalk":     {"钉钉"},             // l10n:keep
+	"lark":         {"飞书", "feishu"},   // l10n:keep
+	"wecom":        {"企业微信", "wxwork"}, // l10n:keep
+	"neteasemusic": {"网易云音乐"},          // l10n:keep
 }
 
 // matchApp finds name among installed app names: exact, alias, then
@@ -281,11 +282,11 @@ func (st *state) appBadge(c *ui.Context, tk *theme.Tokens, a apitypes.App, block
 func revealLabel() string {
 	switch goruntime.GOOS {
 	case "darwin":
-		return "在访达中显示"
+		return l10n.T("在访达中显示")
 	case "windows":
-		return "在资源管理器中显示"
+		return l10n.T("在资源管理器中显示")
 	}
-	return "打开所在文件夹"
+	return l10n.T("打开所在文件夹")
 }
 
 // reveal 在访达 / 资源管理器里选中这个程序（macOS 上选中 .app 包）。
@@ -304,11 +305,11 @@ func (st *state) pathLink(c *ui.Context, tk *theme.Tokens, path string, size flo
 	}
 	if !strings.ContainsAny(path, `/\`) {
 		// a bare name (protected system process): nothing to open
-		ui.Text(c, "程序："+path).FontSize(size).TextColor(tk.TextTertiary).MinWidth(0)
+		ui.Text(c, l10n.Tf("程序：%s", path)).FontSize(size).TextColor(tk.TextTertiary).MinWidth(0)
 		return
 	}
 	ui.Row(c.Key("reveal:" + path)).MinWidth(0).Children(func() {
-		b := ui.ButtonBase(c).Label(revealLabel() + "：" + path).Row().Gap(4).AlignItems(ui.Center).
+		b := ui.ButtonBase(c).Label(l10n.Tf("%s：%s", revealLabel(), path)).Row().Gap(4).AlignItems(ui.Center).
 			MinWidth(0).Shrink(1).Cursor(ui.CursorPointer).Tooltip(revealLabel())
 		color := tk.TextTertiary
 		if b.Hovered() {

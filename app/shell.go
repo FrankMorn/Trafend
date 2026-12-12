@@ -12,10 +12,8 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 	"github.com/lobehub/lobe-mygo/pkg/nav"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
+	"trafend.local/core/pkg/l10n"
 )
-
-// uiLang 是界面文字的语言。以后做多语言时，跟着界面语言一起切换。
-const uiLang = "zh-Hans"
 
 type navEntry struct {
 	key, label string
@@ -23,19 +21,19 @@ type navEntry struct {
 }
 
 var navItems = []navEntry{
-	{"home", "概览", lucide.House},
-	{"apps", "应用", lucide.LayoutGrid},
-	{"log", "记录", lucide.ScrollText},
-	{"agents", "智能体网控", lucide.SquareTerminal},
-	{"privacy", "隐私体检", lucide.ScanEye},
-	{"settings", "设置", lucide.Settings},
+	{"home", l10n.N("概览"), lucide.House},
+	{"apps", l10n.N("应用"), lucide.LayoutGrid},
+	{"log", l10n.N("记录"), lucide.ScrollText},
+	{"agents", l10n.N("智能体网控"), lucide.SquareTerminal},
+	{"privacy", l10n.N("隐私体检"), lucide.ScanEye},
+	{"settings", l10n.N("设置"), lucide.Settings},
 }
 
 func (st *state) view(c *ui.Context) {
 	st.applyAppearance(c)
 	tk := theme.TokensOf(c)
-	// 界面文字是简体中文：标明语言，系统才会统一用中文字体画汉字。
-	root := ui.Column(c).Fill().Lang(uiLang)
+	// 标明界面文字的语言，系统才会用这种语言的字形画汉字。
+	root := ui.Column(c).Fill().Lang(uiLang())
 	if !c.Vibrancy() {
 		root.Background(tk.BgLayout)
 	}
@@ -67,14 +65,14 @@ func (st *state) titleBar(c *ui.Context) {
 		if !st.prefs.Onboarded {
 			return
 		}
-		icon, title := lucide.PanelLeftClose(), "收起侧边栏"
+		icon, title := lucide.PanelLeftClose(), l10n.T("收起侧边栏")
 		if !st.navOpen {
-			icon, title = lucide.PanelLeftOpen(), "展开侧边栏"
+			icon, title = lucide.PanelLeftOpen(), l10n.T("展开侧边栏")
 		}
 		if action.ActionIcon(c, icon, action.ActionIconProps{Size: theme.Small, Title: title}).Clicked() {
 			st.navOpen = !st.navOpen
 		}
-		if action.ActionIcon(c, lucide.ArrowLeft(), action.ActionIconProps{Size: theme.Small, Title: "返回"}).
+		if action.ActionIcon(c, lucide.ArrowLeft(), action.ActionIconProps{Size: theme.Small, Title: l10n.T("返回")}).
 			Disabled(len(st.history) == 0).Clicked() {
 			st.back()
 		}
@@ -86,15 +84,15 @@ func (st *state) statusDot(tk *theme.Tokens) (ui.Color, string) {
 	s := st.r.status
 	switch {
 	case !st.r.connected:
-		return tk.TextQuaternary, "未连接"
+		return tk.TextQuaternary, l10n.T("未连接")
 	case s.Paused:
-		return tk.Warning, "已暂停"
+		return tk.Warning, l10n.T("已暂停")
 	case s.Level == "red":
-		return tk.Error, "有问题"
+		return tk.Error, l10n.T("有问题")
 	case s.Level == "yellow":
-		return tk.Warning, "需要注意"
+		return tk.Warning, l10n.T("需要注意")
 	}
-	return tk.Success, "保护中"
+	return tk.Success, l10n.T("保护中")
 }
 
 // sidebar 用 lobe 的 DraggableSideNav：拖右边缘调宽，拖窄到一定程度或点按钮折叠成图标栏。
@@ -105,7 +103,7 @@ func (st *state) sidebar(c *ui.Context, tk *theme.Tokens) {
 			if n.key == "agents" && !st.r.agentsSeen && st.route.page != "agents" {
 				continue // shown once an AI agent connected this week
 			}
-			it := display.ListItem{Key: n.key, Label: n.label, Icon: n.icon()}
+			it := display.ListItem{Key: n.key, Label: l10n.T(n.label), Icon: n.icon()}
 			pending := 0
 			switch n.key {
 			case "apps":
@@ -152,7 +150,7 @@ func (st *state) sidebar(c *ui.Context, tk *theme.Tokens) {
 			ui.Row(c).Padding(8, 8, 12, 20).Gap(10).AlignItems(ui.Center).Children(func() {
 				dot, label := st.statusDot(tk)
 				if st.r.embedded {
-					label += " · 开发模式"
+					label = l10n.Tf("%s · 开发模式", label)
 				}
 				ui.Box(c).Size(8, 8).Radius(4).Shrink(0).Background(dot)
 				if n.Expanded {
@@ -223,12 +221,12 @@ func (st *state) disconnected(c *ui.Context, tk *theme.Tokens) {
 	ui.Column(c).Grow(1).Center().Gap(12).Padding(24).Children(func() {
 		desc := st.r.connErr
 		if desc == "" {
-			desc = "正在连接…"
+			desc = l10n.T("正在连接…")
 		}
-		display.Empty(c, display.EmptyProps{Icon: lucide.Unplug(), Title: "没有连上 Trafend 核心", Description: desc})
-		ui.Text(c, "核心负责过滤网络。它没有运行时，网络照常可用，只是不受保护。").FontSize(13).TextColor(tk.TextTertiary)
-		if action.Button(c, "重新连接", action.ButtonProps{Variant: action.Filled, Size: theme.Small}).Clicked() {
-			st.r.connErr = "正在连接…"
+		display.Empty(c, display.EmptyProps{Icon: lucide.Unplug(), Title: l10n.T("没有连上 Trafend 核心"), Description: desc})
+		ui.Text(c, l10n.T("核心负责过滤网络。它没有运行时，网络照常可用，只是不受保护。")).FontSize(13).TextColor(tk.TextTertiary)
+		if action.Button(c, l10n.T("重新连接"), action.ButtonProps{Variant: action.Filled, Size: theme.Small}).Clicked() {
+			st.r.connErr = l10n.T("正在连接…")
 			go st.connect(false, 0)
 		}
 	})
@@ -238,12 +236,12 @@ func (st *state) disconnected(c *ui.Context, tk *theme.Tokens) {
 func (st *state) header(c *ui.Context, tk *theme.Tokens) {
 	switch st.route.page {
 	case "apps":
-		dotTabs(c, tk, &st.aq.tab, map[int]int{3: len(st.r.prompts)}, "全部", "已允许", "已阻止", "待决定")
+		dotTabs(c, tk, &st.aq.tab, map[int]int{3: len(st.r.prompts)}, l10n.T("全部"), l10n.T("已允许"), l10n.T("已阻止"), l10n.T("待决定"))
 	case "log":
-		dotTabs(c, tk, &st.lq.kind, nil, "全部", "仅拦截", "已放行", "值得留意")
+		dotTabs(c, tk, &st.lq.kind, nil, l10n.T("全部"), l10n.T("仅拦截"), l10n.T("已放行"), l10n.T("值得留意"))
 	case "agents":
 		before := st.agRange
-		dotTabs(c, tk, &st.agRange, nil, "今天", "最近 7 天")
+		dotTabs(c, tk, &st.agRange, nil, l10n.T("今天"), l10n.T("最近 7 天"))
 		if st.agRange != before {
 			st.loadAgents()
 		}
@@ -253,14 +251,14 @@ func (st *state) header(c *ui.Context, tk *theme.Tokens) {
 			name = "…"
 		}
 		nav.Breadcrumb(c, nav.BreadcrumbProps{Items: []nav.BreadcrumbItem{
-			{Title: "应用", OnClick: func() { st.goTo(route{page: "apps"}) }},
+			{Title: l10n.T("应用"), OnClick: func() { st.goTo(route{page: "apps"}) }},
 			{Title: name},
 		}}).PaddingX(4)
 	default:
 		title := ""
 		for _, n := range navItems {
 			if n.key == st.route.page {
-				title = n.label
+				title = l10n.T(n.label)
 			}
 		}
 		ui.Text(c, title).FontWeight(500).PaddingX(4)
@@ -347,9 +345,46 @@ const (
 func plain(s string) []span  { return []span{{s, spanPlain}} }
 func strong(s string) []span { return []span{{s, spanStrong}} }
 
-// connectTitle 是记录行的标题：「**应用** 想连接 网址」。
+// connectTitle 是记录行的标题：「**应用** 想连接 网址」。The words come
+// from a format, so a language can put the app and the address in its own
+// order: each %s (or %[1]s, %[2]s) becomes the app or the address, the rest
+// muted.
 func connectTitle(app, domain string) []span {
-	return []span{{app, spanStrong}, {" 想连接 ", spanMuted}, {domain, spanPlain}}
+	f := l10n.T("%s 想连接 %s")
+	var out []span
+	next := 0
+	for f != "" {
+		i := strings.IndexByte(f, '%')
+		if i < 0 {
+			out = append(out, span{f, spanMuted})
+			break
+		}
+		arg, n := -1, 0
+		switch {
+		case strings.HasPrefix(f[i:], "%s"):
+			arg, n = next, 2
+		case strings.HasPrefix(f[i:], "%[1]s"):
+			arg, n = 0, 5
+		case strings.HasPrefix(f[i:], "%[2]s"):
+			arg, n = 1, 5
+		}
+		if arg < 0 {
+			out = append(out, span{f[:i+1], spanMuted})
+			f = f[i+1:]
+			continue
+		}
+		if i > 0 {
+			out = append(out, span{f[:i], spanMuted})
+		}
+		if arg == 0 {
+			out = append(out, span{app, spanStrong})
+		} else {
+			out = append(out, span{domain, spanPlain})
+		}
+		next = arg + 1
+		f = f[i+n:]
+	}
+	return out
 }
 
 func spanText(title []span) string {

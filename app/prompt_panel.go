@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +11,7 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/choice"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
+	"trafend.local/core/pkg/l10n"
 
 	"trafend.local/app/internal/quiet"
 	"trafend.local/core/pkg/apitypes"
@@ -94,7 +94,7 @@ func background(p apitypes.Prompt) bool {
 // openPanel creates the (hidden) prompt window once; syncPanel shows it.
 func (st *state) openPanel() {
 	st.panel = mygo.NewWindow(mygo.WindowOptions{
-		Title:           appName + " 询问",
+		Title:           panelTitle(),
 		Width:           panelW,
 		Height:          panelH,
 		Hidden:          true,
@@ -205,7 +205,7 @@ func (st *state) panelHeight(p apitypes.Prompt) int {
 func (st *state) panelView(c *ui.Context) {
 	st.applyAppearance(c)
 	tk := theme.TokensOf(c)
-	ui.Column(c).Fill().Lang(uiLang).Background(tk.BgContainer).Children(func() {
+	ui.Column(c).Fill().Lang(uiLang()).Background(tk.BgContainer).Children(func() {
 		if p, ok := st.currentPrompt(); ok {
 			st.promptCard(c, tk, p, time.Now())
 		}
@@ -232,16 +232,16 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(1).Children(func() {
 				ui.Row(c).Children(func() {
 					ui.Text(c, p.AppName).FontSize(14).FontWeight(600).SingleLine()
-					ui.Text(c, " 想要联网").FontSize(14).PreserveSpaces().Shrink(0)
+					ui.Text(c, l10n.T(" 想要联网")).FontSize(14).PreserveSpaces().Shrink(0)
 				})
-				target := "第一次联网"
+				target := l10n.T("第一次联网")
 				if p.Domain != "" {
 					target = p.Domain
 				}
 				ui.Text(c, target).FontSize(12).TextColor(tk.TextTertiary).SingleLine()
 			})
-			close := ui.ButtonBase(c.Key("later")).Label("稍后决定").Size(22, 22).Radius(6).Center().
-				Cursor(ui.CursorPointer).Tooltip("稍后决定（这次先拒绝）").AlignSelf(ui.Start)
+			close := ui.ButtonBase(c.Key("later")).Label(l10n.T("稍后决定")).Size(22, 22).Radius(6).Center().
+				Cursor(ui.CursorPointer).Tooltip(l10n.T("稍后决定（这次先拒绝）")).AlignSelf(ui.Start)
 			if close.Hovered() {
 				close.Background(tk.FillTertiary)
 			}
@@ -251,12 +251,12 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 				st.syncPanel()
 			}
 		})
-		note := fmt.Sprintf("%d 秒内不选，就先拒绝这一次", secs)
+		note := l10n.Tn(secs, "%d 秒内不选，就先拒绝这一次", secs)
 		if p.Expired {
-			note = "你刚才不在，它的连接先被拒绝了。现在决定，它下次联网就照办"
+			note = l10n.T("你刚才不在，它的连接先被拒绝了。现在决定，它下次联网就照办")
 		}
 		if n := len(st.r.prompts) - 1; n > 0 {
-			note += fmt.Sprintf(" · 还有 %d 个在等", n)
+			note += " · " + l10n.Tn(n, "还有 %d 个在等", n)
 		}
 		ui.Column(c).Gap(3).Margin(0, 0, 0, 42).Children(func() {
 			st.pathLink(c, tk, p.AppPath, 12)
@@ -264,14 +264,14 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 				ui.Text(c, p.Cmdline).FontSize(12).TextColor(tk.TextTertiary).MaxLines(2).Selectable()
 			}
 			if background(p) {
-				ui.Text(c, "后台任务：开机或定时自己运行，你不在时也会联网。允许或拒绝后就不再问。").
+				ui.Text(c, l10n.T("后台任务：开机或定时自己运行，你不在时也会联网。允许或拒绝后就不再问。")).
 					FontSize(12).LineHeight(1.5).TextColor(tk.TextSecondary)
 			} else if p.StartedBy != "" {
 				ui.Text(c, fromVia(viaName(p.StartedBy))).FontSize(12).TextColor(tk.TextTertiary)
 			}
 			if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
 				// recognized, but not where installed software lives
-				ui.Text(c, "它的名字像 VPN 或代理软件，但放在下载或临时文件夹里。确认是你自己装的再允许。").
+				ui.Text(c, l10n.T("它的名字像 VPN 或代理软件，但放在下载或临时文件夹里。确认是你自己装的再允许。")).
 					FontSize(12).TextColor(tk.Warning)
 			}
 			if p.Caution != "" {
@@ -279,8 +279,8 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			}
 			if strings.HasPrefix(p.AppID, "dev:") && !st.settingBool("dev.mode") {
 				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "开发工具不想每次都问？").FontSize(12).TextColor(tk.TextTertiary)
-					if action.Button(c, "打开开发者模式", action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
+					ui.Text(c, l10n.T("开发工具不想每次都问？")).FontSize(12).TextColor(tk.TextTertiary)
+					if action.Button(c, l10n.T("打开开发者模式"), action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
 						st.setSetting("dev.mode", true)
 					}
 				})
@@ -290,12 +290,12 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
 					if g, ok := st.groupOf(p); ok {
 						if action.Button(c.Key("group"), g.allowLabel(), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
-							Tooltip("这几个程序都有 " + g.vendor + " 经过验证的签名").Clicked() {
+							Tooltip(l10n.Tf("这几个程序都有 %s 经过验证的签名", g.vendor)).Clicked() {
 							st.answerAll(g.prompts, apitypes.DecideAllow)
 						}
 					}
-					if action.Button(c.Key("deny-all"), fmt.Sprintf("全部拒绝（%d 个）", len(st.r.prompts)), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
-						Tooltip(denyAllNote).Clicked() {
+					if action.Button(c.Key("deny-all"), l10n.Tn(len(st.r.prompts), "全部拒绝（%d 个）", len(st.r.prompts)), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
+						Tooltip(l10n.T(denyAllNote)).Clicked() {
 						st.answerAll(st.r.prompts, apitypes.DecideDeny)
 					}
 				})
@@ -306,8 +306,8 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			// ticked again for every new question: unticking is a
 			// choice about this one, not a setting that sticks
 			remember := st.onceFor != p.ID
-			choice.Checkbox(c, &remember, "记住我的选择", choice.CheckboxProps{}).
-				Tooltip("勾上：以后不再问这个应用。不勾：只对这一次连接有效，下次还会问")
+			choice.Checkbox(c, &remember, l10n.T("记住我的选择"), choice.CheckboxProps{}).
+				Tooltip(l10n.T("勾上：以后不再问这个应用。不勾：只对这一次连接有效，下次还会问"))
 			if remember {
 				st.onceFor = ""
 			} else {
@@ -318,10 +318,10 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			if !remember {
 				deny, allow = apitypes.DecideDenyOnce, apitypes.DecideOnce
 			}
-			if action.Button(c, "拒绝", action.ButtonProps{Size: theme.Small}).Clicked() {
+			if action.Button(c, l10n.T("拒绝"), action.ButtonProps{Size: theme.Small}).Clicked() {
 				st.answerFromPanel(p, deny)
 			}
-			if action.Button(c, "允许", action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Clicked() {
+			if action.Button(c, l10n.T("允许"), action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Clicked() {
 				st.answerFromPanel(p, allow)
 			}
 		})
@@ -357,3 +357,6 @@ func (st *state) quiet() string {
 	}
 	return quiet.Reason()
 }
+
+// panelTitle names the prompt window, as the system's window lists show it.
+func panelTitle() string { return l10n.Tf("%s 询问", appName) }

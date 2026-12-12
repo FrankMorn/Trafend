@@ -16,6 +16,7 @@ import (
 
 	"trafend.local/core/internal/known"
 	"trafend.local/core/internal/platform"
+	"trafend.local/core/pkg/l10n"
 )
 
 // procCache maps process IDs to what is known about the process; entries
@@ -63,7 +64,7 @@ func (c *procCache) get(pid uint32) *platform.Process {
 		if name := snapshotName(pid); name != "" {
 			path, err = name, nil
 			// Only Microsoft- or antimalware-signed code runs protected.
-			p.Platform, p.SigningID, p.Vendor = true, strings.ToLower(name), "受保护的系统进程"
+			p.Platform, p.SigningID, p.Vendor = true, strings.ToLower(name), l10n.N("受保护的系统进程")
 		}
 	}
 	if err == nil && !p.Platform {

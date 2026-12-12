@@ -7,6 +7,7 @@ import (
 
 	"trafend.local/core/internal/known"
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // Sessions sums up the AI coding agent sessions with connections since
@@ -62,7 +63,7 @@ func (l *Log) Sessions(from time.Time, model func(host string) bool) ([]apitypes
 			case known.PlaceModel:
 				p.Vendor = known.Vendor(kind, dest)
 			case known.PlaceReport:
-				p.Note = known.ReportNote(kind, dest)
+				p.Note = l10n.T(known.ReportNote(kind, dest)) // catalog data, translated in data-catalog.json
 			}
 			places[id][dest] = p
 		}

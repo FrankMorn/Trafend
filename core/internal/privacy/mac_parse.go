@@ -11,6 +11,8 @@ import (
 	"io"
 	"net/url"
 	"strings"
+
+	"trafend.local/core/pkg/l10n"
 )
 
 // plistInfo reads the top-level string values of an XML property list,
@@ -159,10 +161,10 @@ func parseEnrollment(out string) string {
 		return ""
 	}
 	if server == "" {
-		server = "一个设备管理（MDM）服务器"
+		server = l10n.T("一个设备管理（MDM）服务器")
 	}
 	if dep {
-		server += "（Apple 自动设备注册：开机时就登记了）"
+		server += l10n.T("（Apple 自动设备注册：开机时就登记了）")
 	}
 	return server
 }

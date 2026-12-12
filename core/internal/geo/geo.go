@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/oschwald/maxminddb-golang/v2"
+	"trafend.local/core/pkg/l10n"
 )
 
 // Attribution must be shown where countries are (the licence asks it).
@@ -35,12 +36,13 @@ type DB struct {
 	mu    sync.RWMutex
 	r     *maxminddb.Reader
 	cache map[netip.Addr]Country
+	lang  string // the language of the names in cache
 }
 
 // Country is where an address is.
 type Country struct {
 	Code string `maxminddb:"iso_code"`
-	Name string // in Chinese when the database has it
+	Name string // in the language in use when the database has it
 }
 
 // New returns a DB keeping its file in dir.
@@ -84,9 +86,11 @@ func (d *DB) Lookup(ip string) Country {
 		return Country{}
 	}
 	a = a.Unmap()
+	lang := l10n.Lang()
 	d.mu.RLock()
 	r := d.r
 	c, ok := d.cache[a]
+	ok = ok && d.lang == lang
 	d.mu.RUnlock()
 	if r == nil || ok {
 		return c
@@ -101,8 +105,9 @@ func (d *DB) Lookup(ip string) Country {
 		c = Country{Code: rec.Country.Code, Name: nameOf(rec.Country.Code, rec.Country.Names)}
 	}
 	d.mu.Lock()
-	if len(d.cache) > 50000 {
+	if len(d.cache) > 50000 || d.lang != lang {
 		clear(d.cache)
+		d.lang = lang
 	}
 	d.cache[a] = c
 	d.mu.Unlock()
@@ -111,15 +116,22 @@ func (d *DB) Lookup(ip string) Country {
 
 // Short Chinese names people use, where the database's are long.
 var short = map[string]string{
-	"US": "美国", "GB": "英国", "KR": "韩国", "KP": "朝鲜", "RU": "俄罗斯", "HK": "中国香港", "MO": "中国澳门", "TW": "中国台湾",
-	"CN": "中国大陆", "JP": "日本", "SG": "新加坡", "DE": "德国", "FR": "法国", "NL": "荷兰", "IE": "爱尔兰", "CA": "加拿大", "AU": "澳大利亚",
+	"US": l10n.N("美国"), "GB": l10n.N("英国"), "KR": l10n.N("韩国"), "KP": l10n.N("朝鲜"), "RU": l10n.N("俄罗斯"), "HK": l10n.N("中国香港"), "MO": l10n.N("中国澳门"), "TW": l10n.N("中国台湾"),
+	"CN": l10n.N("中国大陆"), "JP": l10n.N("日本"), "SG": l10n.N("新加坡"), "DE": l10n.N("德国"), "FR": l10n.N("法国"), "NL": l10n.N("荷兰"), "IE": l10n.N("爱尔兰"), "CA": l10n.N("加拿大"), "AU": l10n.N("澳大利亚"),
 }
 
 func nameOf(code string, names map[string]string) string {
 	if n, ok := short[code]; ok {
-		return n
+		return l10n.T(n)
 	}
-	if n := names["zh-CN"]; n != "" {
+	key := "en"
+	switch l10n.Lang() {
+	case l10n.Chinese:
+		key = "zh-CN"
+	case l10n.Japanese:
+		key = "ja"
+	}
+	if n := names[key]; n != "" {
 		return n
 	}
 	if n := names["en"]; n != "" {

@@ -20,6 +20,7 @@ import (
 	"trafend.local/app/internal/restart"
 	"trafend.local/app/modules/sysext"
 	"trafend.local/core/pkg/client"
+	"trafend.local/core/pkg/l10n"
 )
 
 var (
@@ -124,9 +125,9 @@ func (st *state) enableSysext() {
 			msg := err.Error()
 			switch {
 			case errors.Is(err, sysext.ErrNotInApplications):
-				msg = "请先把 Trafend 拖进「应用程序」文件夹，从那里打开，再开启。"
+				msg = l10n.T("请先把 Trafend 拖进「应用程序」文件夹，从那里打开，再开启。")
 			case errors.Is(err, sysext.ErrDenied):
-				msg = "你没有允许 Trafend 过滤网络内容。再点一次「开启真实拦截」，在弹出的对话框里点「允许」。"
+				msg = l10n.T("你没有允许 Trafend 过滤网络内容。再点一次「开启真实拦截」，在弹出的对话框里点「允许」。")
 			}
 			st.postUI(func() { st.r.sysextStep, st.r.sysextErr = "", msg })
 		}
@@ -154,7 +155,7 @@ func (st *state) enableSysext() {
 			}
 			time.Sleep(time.Second)
 		}
-		fail(errors.New("系统扩展装好了，但它的核心没有响应。可以重启电脑后再打开 Trafend。"))
+		fail(errors.New(l10n.T("系统扩展装好了，但它的核心没有响应。可以重启电脑后再打开 Trafend。")))
 	}()
 }
 
@@ -176,7 +177,7 @@ func (st *state) disableSysext() {
 		st.postUI(func() {
 			st.r.sysextStep = ""
 			if err != nil {
-				st.toast("没能卸载系统扩展", err.Error())
+				st.toast(l10n.T("没能卸载系统扩展"), err.Error())
 				return
 			}
 			if restart.Self() == nil {

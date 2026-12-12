@@ -11,6 +11,7 @@ import (
 	"trafend.local/core/internal/config"
 	"trafend.local/core/internal/lists"
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // apiError is returned to clients with a code.
@@ -66,12 +67,21 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 	case apitypes.MResume:
 		e.Resume()
 		if err := e.StartInterception(); err != nil {
-			return nil, apiError("restart_failed", "没能重新开始拦截：%v", err)
+			return nil, apiError("restart_failed", "%s", l10n.Tf("没能重新开始拦截：%v", err))
 		}
 		return e.Status(), nil
 	case apitypes.MLearnStop:
 		e.StopLearning()
 		return e.Status(), nil
+	case apitypes.MLang:
+		p, err := decode[struct {
+			Lang string `json:"lang"`
+		}](params)
+		if err != nil {
+			return nil, err
+		}
+		e.SetLang(p.Lang)
+		return nil, nil
 	case apitypes.MLearnSet:
 		p, err := decode[struct {
 			Minutes int `json:"minutes"`
@@ -223,7 +233,7 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 		}
 		site := lists.Normalize(p.Domain)
 		if site == "" {
-			return nil, apiError("bad_params", "网址不对：%q", p.Domain)
+			return nil, apiError("bad_params", "%s", l10n.Tf("网址不对：%q", p.Domain))
 		}
 		a, ok := e.apps.Update(p.ID, func(a *apitypes.App) {
 			a.BlockedSites = slices.DeleteFunc(a.BlockedSites, func(s string) bool { return s == site })
@@ -386,7 +396,7 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 		if _, err := e.simulator(); err != nil {
 			return []apitypes.SimScenario{}, nil
 		}
-		return simScenarios, nil
+		return sayScenarios(), nil
 	case apitypes.MSimulate:
 		p, err := decode[struct {
 			Key string `json:"key"`

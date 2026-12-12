@@ -33,6 +33,7 @@ import (
 	"golang.org/x/sys/windows/svc/mgr"
 
 	"trafend.local/core/pkg/engine"
+	"trafend.local/core/pkg/l10n"
 )
 
 const serviceName = "TrafendCore"
@@ -223,7 +224,7 @@ func installService() error {
 	}
 	m, err := mgr.Connect()
 	if err != nil {
-		return fmt.Errorf("连接服务管理器：%w", err)
+		return fmt.Errorf(l10n.T("连接服务管理器：%w"), err)
 	}
 	defer m.Disconnect()
 	// stop a running copy so its files can be replaced
@@ -238,7 +239,7 @@ func installService() error {
 	src := filepath.Dir(exe)
 	wd := WinDivertDir()
 	if err := copyFile(exe, filepath.Join(dir, "Trafend.exe")); err != nil {
-		return fmt.Errorf("复制程序：%w", err)
+		return fmt.Errorf(l10n.T("复制程序：%w"), err)
 	}
 	for _, f := range serviceFiles {
 		from := filepath.Join(wd, f)
@@ -246,19 +247,19 @@ func installService() error {
 			from = filepath.Join(src, f)
 		}
 		if err := copyFile(from, filepath.Join(dir, f)); err != nil {
-			return fmt.Errorf("复制 %s：%w（可能被杀毒软件隔离了）", f, err)
+			return fmt.Errorf(l10n.T("复制 %s：%w（可能被杀毒软件隔离了）"), f, err)
 		}
 	}
 	bin := filepath.Join(dir, "Trafend.exe")
 	s, err := m.OpenService(serviceName)
 	if err != nil {
 		s, err = m.CreateService(serviceName, bin, mgr.Config{
-			DisplayName: "Trafend 防火墙",
-			Description: "Trafend 的拦截核心：开机就开始保护，不需要打开 Trafend 窗口。",
+			DisplayName: l10n.T("Trafend 防火墙"),
+			Description: l10n.T("Trafend 的拦截核心：开机就开始保护，不需要打开 Trafend 窗口。"),
 			StartType:   mgr.StartAutomatic,
 		}, "-service")
 		if err != nil {
-			return fmt.Errorf("创建服务：%w", err)
+			return fmt.Errorf(l10n.T("创建服务：%w"), err)
 		}
 		eventlog.InstallAsEventCreate(serviceName, eventlog.Error|eventlog.Warning|eventlog.Info)
 	}
@@ -273,7 +274,7 @@ func installService() error {
 	Hidden("sc.exe", "sdset", serviceName,
 		"D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWRPLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)")
 	if err := s.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
-		return fmt.Errorf("启动服务：%w", err)
+		return fmt.Errorf(l10n.T("启动服务：%w"), err)
 	}
 	return waitRunning(s)
 }
@@ -317,11 +318,11 @@ func waitRunning(s *mgr.Service) error {
 				return nil
 			}
 		case svc.Stopped:
-			return fmt.Errorf("服务启动后马上停了（退出码 %d），详情见 %s", st.ServiceSpecificExitCode, filepath.Join(DataDir(), "core.log"))
+			return fmt.Errorf(l10n.T("服务启动后马上停了（退出码 %d），详情见 %s"), st.ServiceSpecificExitCode, filepath.Join(DataDir(), "core.log"))
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	return errors.New("服务启动超时")
+	return errors.New(l10n.T("服务启动超时"))
 }
 
 // copyFile replaces to with a copy of from. A file already the same is
@@ -393,6 +394,9 @@ func RunElevated(args ...string) error {
 	}
 	res := filepath.Join(os.TempDir(), fmt.Sprintf("trafend-%d-%d.txt", os.Getpid(), time.Now().UnixNano()))
 	defer os.Remove(res)
+	// The elevated run is a new process with no window: it learns the
+	// language to say its errors in from the result file.
+	os.WriteFile(res, []byte(langPrefix+l10n.Lang()), 0o644)
 	args = append(args, "-result", res)
 	for i, a := range args {
 		args[i] = syscall.EscapeArg(a)
@@ -404,7 +408,7 @@ func RunElevated(args ...string) error {
 	info.size = uint32(unsafe.Sizeof(info))
 	if r, _, e := procShellExecuteEx.Call(uintptr(unsafe.Pointer(&info))); r == 0 {
 		if errors.Is(e, windows.ERROR_CANCELLED) {
-			return errors.New("你取消了管理员授权")
+			return errors.New(l10n.T("你取消了管理员授权"))
 		}
 		return e
 	}
@@ -414,16 +418,25 @@ func RunElevated(args ...string) error {
 	windows.GetExitCodeProcess(info.process, &code)
 	if code != 0 {
 		msg, _ := os.ReadFile(res)
-		if len(msg) == 0 {
-			msg = []byte(fmt.Sprintf("出错了（退出码 %d）", code))
+		if len(msg) == 0 || strings.HasPrefix(string(msg), langPrefix) {
+			msg = []byte(l10n.Tf("出错了（退出码 %d）", code))
 		}
 		return errors.New(strings.TrimSpace(string(msg)))
 	}
 	return nil
 }
 
+// langPrefix starts the result file RunElevated hands the elevated run,
+// before the run writes an error over it: the language of the UI.
+const langPrefix = "lang:"
+
 // ElevatedTask runs -install-service / -uninstall-service and exits.
 func ElevatedTask(install, uninstall bool, result string) {
+	if result != "" {
+		if b, err := os.ReadFile(result); err == nil && strings.HasPrefix(string(b), langPrefix) {
+			l10n.SetLang(strings.TrimPrefix(string(b), langPrefix))
+		}
+	}
 	var err error
 	switch {
 	case install:

@@ -10,6 +10,7 @@ import (
 	mdns "github.com/miekg/dns"
 
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // Server is the local DNS server of development mode: it listens on UDP
@@ -31,7 +32,7 @@ func (s *Server) Start() error {
 	h := mdns.HandlerFunc(func(w mdns.ResponseWriter, m *mdns.Msg) {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
-		app := apitypes.App{ID: "system", Name: "系统服务", State: apitypes.Allowed, System: true}
+		app := apitypes.App{ID: "system", Name: l10n.T("系统服务"), State: apitypes.Allowed, System: true}
 		if s.App != nil {
 			app = s.App()
 		}

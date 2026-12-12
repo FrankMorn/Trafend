@@ -21,6 +21,7 @@ import (
 	"trafend.local/core/internal/known"
 	"trafend.local/core/internal/platform"
 	"trafend.local/core/internal/tlsmeta"
+	"trafend.local/core/pkg/l10n"
 )
 
 // WinDivert API constants (windivert.h).
@@ -103,22 +104,22 @@ type dll struct {
 
 // ErrFilesMissing means WinDivert.dll or WinDivert64.sys is not where it
 // should be: usually an antivirus moved it to quarantine.
-var ErrFilesMissing = errors.New("WinDivert 文件不见了")
+var ErrFilesMissing error = msgError(l10n.N("WinDivert 文件不见了"))
 
 // ErrDriverBlocked means Windows or an antivirus refused to load the driver.
-var ErrDriverBlocked = errors.New("拦截驱动被阻止加载")
+var ErrDriverBlocked error = msgError(l10n.N("拦截驱动被阻止加载"))
 
 func loadDLL(dir string) (*dll, error) {
 	path := filepath.Join(dir, "WinDivert.dll")
 	for _, f := range []string{path, filepath.Join(dir, "WinDivert64.sys")} {
 		if _, err := os.Stat(f); err != nil {
-			return nil, fmt.Errorf("%w：%s（%v）", ErrFilesMissing, filepath.Base(f), err)
+			return nil, fmt.Errorf(l10n.T("%w：%s（%v）"), ErrFilesMissing, filepath.Base(f), err)
 		}
 	}
 	l := windows.NewLazyDLL(path)
 	if err := l.Load(); err != nil {
 		if errors.Is(err, windows.ERROR_ACCESS_DENIED) || errors.Is(err, windows.ERROR_VIRUS_INFECTED) || errors.Is(err, windows.ERROR_VIRUS_DELETED) {
-			return nil, fmt.Errorf("%w：WinDivert.dll（%v）", ErrDriverBlocked, err)
+			return nil, fmt.Errorf(l10n.T("%w：WinDivert.dll（%v）"), ErrDriverBlocked, err)
 		}
 		return nil, err
 	}
@@ -133,7 +134,7 @@ type handle struct {
 
 // ErrNeedAdmin is returned when the driver cannot be loaded because the
 // program is not running as administrator.
-var ErrNeedAdmin = errors.New("需要以管理员身份运行才能加载 WinDivert 驱动")
+var ErrNeedAdmin error = msgError(l10n.N("需要以管理员身份运行才能加载 WinDivert 驱动"))
 
 func (d *dll) openHandle(filter string, layer int, priority int16, flags uint64) (*handle, error) {
 	f, err := windows.BytePtrFromString(filter)
@@ -147,11 +148,11 @@ func (d *dll) openHandle(filter string, layer int, priority int16, flags uint64)
 		}
 		switch {
 		case errors.Is(e, windows.ERROR_FILE_NOT_FOUND):
-			return nil, fmt.Errorf("%w：加载时找不到 WinDivert64.sys（%v）", ErrFilesMissing, e)
+			return nil, fmt.Errorf(l10n.T("%w：加载时找不到 WinDivert64.sys（%v）"), ErrFilesMissing, e)
 		case errors.Is(e, windows.ERROR_INVALID_IMAGE_HASH), errors.Is(e, windows.ERROR_DRIVER_BLOCKED),
 			errors.Is(e, windows.ERROR_VIRUS_INFECTED), errors.Is(e, windows.ERROR_VIRUS_DELETED),
 			errors.Is(e, windows.ERROR_SERVICE_DISABLED):
-			return nil, fmt.Errorf("%w（%v）", ErrDriverBlocked, e)
+			return nil, fmt.Errorf(l10n.T("%w（%v）"), ErrDriverBlocked, e)
 		}
 		return nil, fmt.Errorf("WinDivertOpen(%q): %w", filter, e)
 	}
@@ -287,7 +288,7 @@ func (w *Interceptor) call(fn func()) {
 // Problem says why interception is off, if the watchdog switched it off.
 func (w *Interceptor) Problem() string {
 	if w.failedOpen.Load() {
-		return "Trafend 的核心卡住了，为了不断网已暂时放行全部连接"
+		return l10n.N("Trafend 的核心卡住了，为了不断网已暂时放行全部连接")
 	}
 	return ""
 }

@@ -602,6 +602,7 @@ const (
 	MLearnStop     = "learn.stop"    // end the first-run learning period now → Status
 	MLearnSet      = "learn.set"     // {minutes}: learn for this long from now (0 ends it) → Status
 	MSimulate      = "dev.simulate"  // {key} → domain
+	MLang          = "ui.lang"       // {lang}: the language the UI shows; the core's texts follow it
 	MSubscribe     = "subscribe"     // {topic}
 	MUnsubscribe   = "unsubscribe"   // {topic}
 	MAllowDomain   = "rules.allowDomain"

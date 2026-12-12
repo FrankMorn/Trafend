@@ -16,6 +16,7 @@ import (
 	"trafend.local/app/internal/service"
 	"trafend.local/core/pkg/client"
 	"trafend.local/core/pkg/engine"
+	"trafend.local/core/pkg/l10n"
 )
 
 // connect finds the core: the macOS socket, a running development core,
@@ -41,11 +42,11 @@ func (st *state) connect(embed bool, simulate time.Duration) {
 		}
 	}
 	if !embed {
-		st.postUI(func() { st.r.connErr = "找不到正在运行的 Trafend 核心" })
+		st.postUI(func() { st.r.connErr = l10n.T("找不到正在运行的 Trafend 核心") })
 		return
 	}
 	if err := st.startEmbedded(simulate); err != nil {
-		st.postUI(func() { st.r.connErr = "内置核心启动失败：" + err.Error() })
+		st.postUI(func() { st.r.connErr = l10n.Tf("内置核心启动失败：%s", err.Error()) })
 	}
 }
 
@@ -95,11 +96,11 @@ func (st *state) enableService() {
 		st.postUI(func() {
 			st.r.serviceBusy = false
 			if err != nil {
-				st.toast("没能开启后台服务", err.Error())
+				st.toast(l10n.T("没能开启后台服务"), err.Error())
 				return
 			}
 			if err := restart.Self(); err != nil {
-				st.toast("后台服务已开启", "请重新打开 Trafend")
+				st.toast(l10n.T("后台服务已开启"), l10n.T("请重新打开 Trafend"))
 				return
 			}
 			mygo.App.Quit()
@@ -115,7 +116,7 @@ func (st *state) disableService() {
 		st.postUI(func() {
 			st.r.serviceBusy = false
 			if err != nil {
-				st.toast("没能卸载后台服务", err.Error())
+				st.toast(l10n.T("没能卸载后台服务"), err.Error())
 				return
 			}
 			if restart.Self() == nil {

@@ -1,0 +1,9 @@
+{
+  "%s 询问": "%s asks",
+  "应用#field": "App",
+  "拦截#chart": "Blocked",
+  "拦截#group": "Blocking",
+  "语言": "Language",
+  "跟随系统": "System",
+  "跟随系统时，用系统首选语言里 Trafend 会说的那种，都不会就用英文": "System uses the first of your preferred languages that Trafend speaks, else English"
+}

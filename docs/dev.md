@@ -37,6 +37,14 @@ cd app && SNAP=<dir> go test -run TestSnapshots .   # screenshots of every page 
 
 The README's pictures come from the headless renderer too. `cd app && README_MEDIA=../docs/media go test -run TestReadmeMedia .` (on a Mac) writes `home-*`, `prompt-*` and `flow-*`: it simulates apps installed on that Mac (`readmeApps`: Safari, Chrome, WeChat, 腾讯会议, VS Code, Edge, Music, Docker) and shows their real icons. `agents-*` and `privacy-*` are `SNAP` shots (`agents` cropped to 720 px high, `privacy-risk` cropped to the first behaviour finding).
 
+## Translations
+
+The UI and the core speak Simplified Chinese, English and Japanese. The code is written in Chinese, and the Chinese text is its own key: `l10n.T("已放行")`, `l10n.Tf("过去 24 小时上传了 %s", size)`, `l10n.Tn(n, "%d 个应用", n)` (English singular and plural as an array), `l10n.C("group", "拦截")` where one Chinese word needs different translations, and `l10n.N("…")` to mark a text in a table that is said with `T` where it is shown (package `core/pkg/l10n`). Translations are JSON files from Chinese to the translation: the core's in `core/pkg/l10n/catalog/<lang>/`, the UI's in `app/l10n/<lang>/`; the texts of the built-in catalog's data (`core/internal/catalog/data`) are in the core's `data-*.json`. A downloaded catalog may bring `l10n-en.json` and `l10n-ja.json` for its new texts.
+
+The UI follows the system's languages, or the one chosen in Settings, and tells the core (`ui.lang`), which says reasons, findings and settings in it and keeps it.
+
+`cd app/internal/l10ncheck && go test .` fails on a text without an English or Japanese translation, a translation whose format verbs differ, two files translating one text apart, and a Chinese literal left outside `l10n.T/Tf/Tn/C/N` (a line that must keep its Chinese says `l10n:keep`). `L10N_ONLY=settings.go,…` narrows the report. Tests run in Chinese; `README_LANG=en|ja` renders the README's pictures (and `SNAP` shots) in another language: the English and Japanese READMEs use `docs/media/en/` and `docs/media/ja/`.
+
 ## Code layout
 
 | Path | What it is |

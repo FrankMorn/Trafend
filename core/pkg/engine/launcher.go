@@ -7,6 +7,7 @@ import (
 	"trafend.local/core/internal/known"
 	"trafend.local/core/internal/platform"
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // allowedLauncher names the app that started p, when the user has allowed
@@ -32,7 +33,7 @@ func (e *Engine) allowedLauncher(p *platform.Process) string {
 }
 
 func launcherReason(by string) apitypes.Reason {
-	return apitypes.Reason{Decider: apitypes.DeciderLauncher, Text: "没等到你的回答；它跟着 " + by + " 一起装、由它启动，先放行"}
+	return apitypes.Reason{Decider: apitypes.DeciderLauncher, Text: l10n.Tf("没等到你的回答；它跟着 %s 一起装、由它启动，先放行", by)}
 }
 
 // slashed is a path in lower case with forward slashes, the same on every

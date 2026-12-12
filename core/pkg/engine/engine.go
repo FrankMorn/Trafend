@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -38,6 +39,7 @@ import (
 	"trafend.local/core/internal/store"
 	"trafend.local/core/internal/verdict"
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // Version of the core.
@@ -221,6 +223,16 @@ func (e *Engine) loadCatalog() {
 		b = catalog.Builtin()
 		load(b)
 	}
+	// A downloaded bundle may bring translations of its own texts (new
+	// agents, reports, lists): l10n-en.json, l10n-ja.json, signed with
+	// the rest. The built-in ones are in the program's own catalogs.
+	for _, lang := range l10n.Languages {
+		if data := b.Files["l10n-"+lang+".json"]; data != nil {
+			if err := l10n.Add(lang, data); err != nil {
+				e.log.Warn("catalog: translations", "lang", lang, "err", err)
+			}
+		}
+	}
 	e.log.Info("catalog", "version", b.Version, "from", b.Source)
 }
 
@@ -261,6 +273,9 @@ func (e *Engine) startApps(context.Context) error {
 	}
 	if e.opts.Self != nil {
 		e.apps.SetSelf(e.opts.Self)
+	}
+	if lang := e.apps.KV("lang"); lang != "" {
+		l10n.SetLang(lang)
 	}
 	e.prompts = prompt.New(e.bus)
 	e.prompts.Remember = func(id string, allow bool) {
@@ -466,7 +481,7 @@ func (e *Engine) startDNS(context.Context) error {
 // dnsSummary is safe DNS at a glance, for the home page.
 func (e *Engine) dnsSummary() apitypes.DNSSummary {
 	name, ok := e.upstreams().Healthy()
-	name = e.autoName(name)
+	name = e.autoName(l10n.T(name))
 	if e.opts.NoNetwork {
 		ok = true
 	}
@@ -566,9 +581,9 @@ func (e *Engine) autoName(name string) string {
 	l := e.autoLatency
 	e.mu.Unlock()
 	if l > 0 {
-		return fmt.Sprintf("%s（自动选的，%d 毫秒）", name, l.Milliseconds())
+		return l10n.Tf("%s（自动选的，%d 毫秒）", name, l.Milliseconds())
 	}
-	return name + "（自动）"
+	return l10n.Tf("%s（自动）", name)
 }
 
 func (e *Engine) stopDNS(context.Context) error {
@@ -618,7 +633,7 @@ func (e *Engine) upstreams() *dns.Group {
 	switch provider {
 	case "system":
 		for _, s := range e.sysDNS.Servers() {
-			if u, err := dns.ParseUpstream("dns://" + netip.AddrPortFrom(netip.MustParseAddr(s), 53).String() + "?name=系统默认"); err == nil {
+			if u, err := dns.ParseUpstream("dns://" + netip.AddrPortFrom(netip.MustParseAddr(s), 53).String() + "?name=" + l10n.N("系统默认")); err == nil {
 				ups = append(ups, u)
 			}
 		}
@@ -753,7 +768,7 @@ func (e *Engine) Status() apitypes.Status {
 		problem = w.Problem()
 	}
 	name, ok := e.upstreams().Healthy()
-	name = e.autoName(name)
+	name = e.autoName(l10n.T(name))
 	if e.opts.NoNetwork {
 		ok = true
 	}
@@ -824,6 +839,33 @@ func (e *Engine) Learn(d time.Duration) {
 	e.publishStatus()
 }
 
+// SetLang says the core's texts (reasons, findings, settings) in the
+// language the UI shows, from now on and after a restart.
+func (e *Engine) SetLang(tag string) {
+	tag = l10n.Normalize(tag)
+	if tag == l10n.Lang() && e.apps.KV("lang") == tag {
+		return
+	}
+	prev := cmp.Or(e.apps.KV("lang"), l10n.Chinese)
+	l10n.SetLang(tag)
+	e.apps.SetKV("lang", tag)
+	e.publishStatus()
+	if prev == tag {
+		return
+	}
+	// The reports are stored as text: make them again in the new
+	// language (the privacy check only when there was one).
+	if !e.privacyReport().At.IsZero() {
+		e.ScanPrivacy()
+	}
+	if e.tasks != nil {
+		e.tasks.Go("risk.lang", func(ctx context.Context) error {
+			e.runRisk(ctx)
+			return nil
+		})
+	}
+}
+
 // StopLearning ends the learning period.
 func (e *Engine) StopLearning() {
 	e.mu.Lock()
@@ -880,7 +922,7 @@ func (e *Engine) learn(app apitypes.App) verdict.Result {
 			a.State, a.Learned = apitypes.Allowed, true
 		}
 	})
-	return verdict.Result{Verdict: apitypes.Allow, Reason: apitypes.Reason{Decider: apitypes.DeciderLearned, Text: "刚安装 Trafend 时自动允许"}}
+	return verdict.Result{Verdict: apitypes.Allow, Reason: apitypes.Reason{Decider: apitypes.DeciderLearned, Text: l10n.T("刚安装 Trafend 时自动允许")}}
 }
 
 // ---- game mode ----
@@ -891,7 +933,7 @@ func (e *Engine) learn(app apitypes.App) verdict.Result {
 // restartable interceptors can.
 func (e *Engine) StopInterception(d time.Duration) error {
 	if _, ok := e.icpt.(platform.Restartable); !ok {
-		return apiError("unsupported", "这个平台不能完全停止拦截，请用暂停")
+		return apiError("unsupported", "%s", l10n.T("这个平台不能完全停止拦截，请用暂停"))
 	}
 	e.mu.Lock()
 	if e.stopTimer != nil {
@@ -1019,7 +1061,7 @@ func (e *Engine) newFlow(f platform.Flow) platform.Decision {
 	}
 	var res verdict.Result
 	if e.isPaused() {
-		res = verdict.Result{Verdict: apitypes.Allow, Reason: apitypes.Reason{Decider: apitypes.DeciderPaused, Text: "保护已暂停"}}
+		res = verdict.Result{Verdict: apitypes.Allow, Reason: apitypes.Reason{Decider: apitypes.DeciderPaused, Text: l10n.T("保护已暂停")}}
 	} else {
 		res = e.pipe.Decide(&s)
 	}
@@ -1118,27 +1160,27 @@ func (e *Engine) ask(f platform.Flow, s verdict.Subject, conn apitypes.Connectio
 		e.netlog.SetVerdict(f.ID, apitypes.Allow, launcherReason(by))
 		return platform.Allow
 	}
-	e.netlog.SetVerdict(f.ID, apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPromptMiss, Text: "等你决定，这次先拦下"})
+	e.netlog.SetVerdict(f.ID, apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPromptMiss, Text: l10n.T("等你决定，这次先拦下")})
 	return platform.Drop
 }
 
 func outcomeVerdict(o prompt.Outcome) (apitypes.Verdict, apitypes.Reason) {
 	switch o.Decision {
 	case apitypes.DecideAllow:
-		return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "你允许了它"}
+		return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: l10n.T("你允许了它")}
 	case apitypes.DecideOnce:
-		return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "你允许了这一次"}
+		return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: l10n.T("你允许了这一次")}
 	case apitypes.DecideDeny:
-		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderAppOff, Text: "你拒绝了它"}
+		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderAppOff, Text: l10n.T("你拒绝了它")}
 	case apitypes.DecideDenyOnce:
-		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "你拒绝了这一次"}
+		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: l10n.T("你拒绝了这一次")}
 	case "switch":
 		if o.Allow {
-			return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderDefault, Text: "已放行"}
+			return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderDefault, Text: l10n.T("已放行")}
 		}
-		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderAppOff, Text: "你关闭了它的联网"}
+		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderAppOff, Text: l10n.T("你关闭了它的联网")}
 	}
-	return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPromptMiss, Text: "没等到你的回答，这次先拦下"}
+	return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPromptMiss, Text: l10n.T("没等到你的回答，这次先拦下")}
 }
 
 // appChanged closes the app's prompt and re-judges its live connections.
@@ -1232,7 +1274,7 @@ func init() {
 	config.Validators[config.DNSCustom] = func(s string) error {
 		for _, raw := range strings.Fields(s) {
 			if _, err := dns.ParseUpstream(raw); err != nil {
-				return fmt.Errorf("DNS 地址 %q 不对：%v", raw, err)
+				return errors.New(l10n.Tf("DNS 地址 %q 不对：%v", raw, err))
 			}
 		}
 		return nil

@@ -28,6 +28,7 @@ import (
 
 	"trafend.local/core/internal/catalog"
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // Source is one list to download. Licences are recorded in
@@ -398,14 +399,15 @@ func (l *Lists) Problem(now time.Time) string {
 	var oldest time.Time
 	for _, i := range l.Info() {
 		if errors.Is(errorOf(i.Error), errShrank) {
-			return "「" + i.Source + "」这次下载到的内容少了一大半，可能是坏的，先继续用上一版"
+			return l10n.Tf("「%s」这次下载到的内容少了一大半，可能是坏的，先继续用上一版", i.Source)
 		}
 		if i.Domains > 0 && !i.Updated.IsZero() && (oldest.IsZero() || i.Updated.Before(oldest)) {
 			oldest = i.Updated
 		}
 	}
 	if l.updated.Load() && !oldest.IsZero() && now.Sub(oldest) > StaleAfter {
-		return fmt.Sprintf("拦截列表已经 %d 天没更新成功，新出现的恶意网站可能拦不住", int(now.Sub(oldest).Hours()/24))
+		days := int(now.Sub(oldest).Hours() / 24)
+		return l10n.Tn(days, "拦截列表已经 %d 天没更新成功，新出现的恶意网站可能拦不住", days)
 	}
 	return ""
 }

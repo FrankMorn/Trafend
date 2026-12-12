@@ -1,29 +1,41 @@
 package main
 
 import (
-	"fmt"
-
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/display"
 	"github.com/lobehub/lobe-mygo/pkg/layout"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
-// reasonOptions are the reasons the log can be filtered by.
+// reasonOptions are the reasons the log can be filtered by: a key, then
+// its label (said with l10n.T where shown; see reasonOpts).
 var reasonOptions = []string{
-	"", "全部原因",
-	apitypes.ListAds, "广告与追踪列表",
-	apitypes.ListMalware, "恶意网站列表",
-	apitypes.ListAdult, "成人内容列表",
-	apitypes.DeciderAppOff, "你关闭了它的联网",
-	apitypes.DeciderBypass, "绕过 DNS",
-	apitypes.DeciderScope, "超出允许的范围",
-	apitypes.DeciderPromptMiss, "等你决定时拦下",
-	apitypes.DeciderUpstream, "DNS 服务商拦截",
-	apitypes.DeciderRebind, "指向局域网",
-	apitypes.DeciderUnknown, "认不出的程序",
+	"", l10n.N("全部原因"),
+	apitypes.ListAds, l10n.N("广告与追踪列表"),
+	apitypes.ListMalware, l10n.N("恶意网站列表"),
+	apitypes.ListAdult, l10n.N("成人内容列表"),
+	apitypes.DeciderAppOff, l10n.N("你关闭了它的联网"),
+	apitypes.DeciderBypass, l10n.N("绕过 DNS"),
+	apitypes.DeciderScope, l10n.N("超出允许的范围"),
+	apitypes.DeciderPromptMiss, l10n.N("等你决定时拦下"),
+	apitypes.DeciderUpstream, l10n.N("DNS 服务商拦截"),
+	apitypes.DeciderRebind, l10n.N("指向局域网"),
+	apitypes.DeciderUnknown, l10n.N("认不出的程序"),
+}
+
+// reasonOpts is reasonOptions with the labels in the language in use.
+func reasonOpts() []string {
+	out := make([]string, len(reasonOptions))
+	for i, s := range reasonOptions {
+		if i%2 == 1 {
+			s = l10n.T(s)
+		}
+		out[i] = s
+	}
+	return out
 }
 
 func (st *state) logPage(c *ui.Context, tk *theme.Tokens) {
@@ -32,10 +44,10 @@ func (st *state) logPage(c *ui.Context, tk *theme.Tokens) {
 	// the rows of the last query fade while the new one loads
 	stale := st.r.logLoading && !sameQuery(st.logQuery(), st.r.logLoaded)
 	listPage(c, func() {
-		toolbar(c, &st.lq.text, "搜索应用、网站或地址", func() {
-			selectBox(c, &st.lq.reason, 160, reasonOptions...)
-			selectBox(c, &st.lq.rng, 100, "today", "今天", "7d", "最近 7 天")
-			selectBox(c, &st.lq.order, 120, "new", "最新在前", "old", "最早在前")
+		toolbar(c, &st.lq.text, l10n.T("搜索应用、网站或地址"), func() {
+			selectBox(c, &st.lq.reason, 160, reasonOpts()...)
+			selectBox(c, &st.lq.rng, 100, "today", l10n.T("今天"), "7d", l10n.T("最近 7 天"))
+			selectBox(c, &st.lq.order, 120, "new", l10n.T("最新在前"), "old", l10n.T("最早在前"))
 		})
 		// 从别的页面带进来的筛选条件，以可关闭的标签显示
 		var chips []func()
@@ -47,29 +59,29 @@ func (st *state) logPage(c *ui.Context, tk *theme.Tokens) {
 				name = st.r.detail.Name
 			}
 			chips = append(chips, func() {
-				display.Tag(c.Key("app"), "应用："+name, display.TagProps{Closable: true, OnClose: func() { st.lq.appID = "" }})
+				display.Tag(c.Key("app"), l10n.Tf("应用：%s", name), display.TagProps{Closable: true, OnClose: func() { st.lq.appID = "" }})
 			})
 		}
 		if s := st.lq.session; s != "" {
 			chips = append(chips, func() {
-				display.Tag(c.Key("session"), "智能体："+st.lq.sessionName, display.TagProps{Closable: true,
+				display.Tag(c.Key("session"), l10n.Tf("智能体：%s", st.lq.sessionName), display.TagProps{Closable: true,
 					OnClose: func() { st.lq.session, st.lq.sessionName = "", "" }})
 			})
 		}
 		if d := st.lq.agentDir; d != "" {
 			chips = append(chips, func() {
-				display.Tag(c.Key("agentDir"), "项目："+projectName(d), display.TagProps{Closable: true,
+				display.Tag(c.Key("agentDir"), l10n.Tf("项目：%s", projectName(d)), display.TagProps{Closable: true,
 					OnClose: func() { st.lq.agentDir = "" }})
 			})
 		}
 		if d := st.lq.domain; d != "" {
 			chips = append(chips, func() {
-				display.Tag(c.Key("domain"), "网站："+d, display.TagProps{Closable: true, OnClose: func() { st.lq.domain = "" }})
+				display.Tag(c.Key("domain"), l10n.Tf("网站：%s", d), display.TagProps{Closable: true, OnClose: func() { st.lq.domain = "" }})
 			})
 		}
 		if h := st.lq.hour; h >= 0 {
 			chips = append(chips, func() {
-				display.Tag(c.Key("hour"), fmt.Sprintf("时段：%02d:00–%02d:00", h, h+1), display.TagProps{Closable: true, OnClose: func() { st.lq.hour = -1 }})
+				display.Tag(c.Key("hour"), l10n.Tf("时段：%02d:00–%02d:00", h, h+1), display.TagProps{Closable: true, OnClose: func() { st.lq.hour = -1 }})
 			})
 		}
 		if len(chips) > 0 {
@@ -77,25 +89,25 @@ func (st *state) logPage(c *ui.Context, tk *theme.Tokens) {
 				for _, chip := range chips {
 					chip()
 				}
-				more(c, "清除筛选", func() {
+				more(c, l10n.T("清除筛选"), func() {
 					kind, order, rng := st.lq.kind, st.lq.order, st.lq.rng
 					st.lq = allLogs()
 					st.lq.kind, st.lq.order, st.lq.rng = kind, order, rng
 				})
 			})
 		}
-		title := "今天"
+		title := l10n.T("今天")
 		if st.lq.rng == "7d" {
-			title = "最近 7 天"
+			title = l10n.T("最近 7 天")
 		}
 		st.logStats(c, tk, p.Stats)
-		section(c, tk, title, num(p.Total)+" 条", nil)
+		section(c, tk, title, l10n.Tn(p.Total, "%s 条", num(p.Total)), nil)
 	}, func(row func(func())) ui.Element {
 		if len(p.Items) == 0 {
 			if st.r.logLoading {
-				return emptyState(c, "正在读取…", "")
+				return emptyState(c, l10n.T("正在读取…"), "")
 			}
-			return emptyState(c, "没有符合条件的记录", "换个关键词或去掉一些筛选试试")
+			return emptyState(c, l10n.T("没有符合条件的记录"), l10n.T("换个关键词或去掉一些筛选试试"))
 		}
 		l := ui.List(c, &st.logList, len(p.Items), func(i int) {
 			if i >= len(p.Items)-30 && p.Next != "" {
@@ -115,7 +127,7 @@ func (st *state) logPage(c *ui.Context, tk *theme.Tokens) {
 func reasonLabel(key string) string {
 	for i := 0; i+1 < len(reasonOptions); i += 2 {
 		if reasonOptions[i] == key {
-			return reasonOptions[i+1]
+			return l10n.T(reasonOptions[i+1])
 		}
 	}
 	return key
@@ -136,22 +148,22 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 		ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
 			// distinct addresses: one address retried all day is one
 			ui.Text(c, num(s.BlockedSites)).FontSize(20).FontWeight(600).FontFeatures("tnum").LineHeight(1)
-			ui.Text(c, "个地址被拦下 · 共 "+num(s.Blocked)+" 次").FontSize(12).TextColor(tk.TextTertiary)
+			ui.Text(c, l10n.Tn(s.BlockedSites, "个地址被拦下 · 共 %s 次", num(s.Blocked))).FontSize(12).TextColor(tk.TextTertiary)
 			ui.Box(c).Grow(1)
-			ui.Text(c, fmt.Sprintf("共 %s 条 · %d 个应用", num(total), s.Apps)).FontSize(12).TextColor(tk.TextQuaternary)
+			ui.Text(c, l10n.Tn(s.Apps, "共 %s 条 · %d 个应用", num(total), s.Apps)).FontSize(12).TextColor(tk.TextQuaternary)
 			if s.Notable > 0 && st.lq.kind != 3 {
-				n := ui.ButtonBase(c.Key("notable")).Label("只看值得留意的").Cursor(ui.CursorPointer).Children(func() {
-					ui.Text(c, fmt.Sprintf("%s 条值得留意", num(s.Notable))).FontSize(12).TextColor(tk.TextSecondary)
+				n := ui.ButtonBase(c.Key("notable")).Label(l10n.T("只看值得留意的")).Cursor(ui.CursorPointer).Children(func() {
+					ui.Text(c, l10n.Tn(s.Notable, "%s 条值得留意", num(s.Notable))).FontSize(12).TextColor(tk.TextSecondary)
 				})
 				if n.Clicked() {
 					st.lq.kind = 3
 				}
 			}
-			label := "收起"
+			label, a11y := l10n.T("收起"), l10n.T("收起统计")
 			if folded {
-				label = "展开"
+				label, a11y = l10n.T("展开"), l10n.T("展开统计")
 			}
-			t := ui.ButtonBase(c.Key("fold")).Label(label + "统计").Cursor(ui.CursorPointer).Children(func() {
+			t := ui.ButtonBase(c.Key("fold")).Label(a11y).Cursor(ui.CursorPointer).Children(func() {
 				ui.Text(c, label).FontSize(12).TextColor(tk.TextTertiary)
 			})
 			if t.Clicked() {
@@ -171,15 +183,15 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 			rest -= r.Count
 		}
 		if rest > 0 {
-			segs = append(segs, seg{"", "其他原因", rest, shades[len(shades)-1]})
+			segs = append(segs, seg{"", l10n.T("其他原因"), rest, shades[len(shades)-1]})
 		}
 		if s.Allowed > 0 {
-			segs = append(segs, seg{"allowed", "放行", s.Allowed, tk.FillSecondary})
+			segs = append(segs, seg{"allowed", l10n.T("放行"), s.Allowed, tk.FillSecondary})
 		}
 		ui.Row(c).Height(8).Radius(4).Clip().Gap(2).Children(func() {
 			for _, g := range segs {
 				b := ui.Box(c.Key("seg" + g.key)).Grow(float32(g.n)).Basis(0).MinWidth(3).Height(8).Background(g.col).Cursor(ui.CursorPointer).
-					Tooltip(fmt.Sprintf("%s：%s 次", g.label, num(g.n)))
+					Tooltip(l10n.Tn(g.n, "%s：%s 次", g.label, num(g.n)))
 				if b.Clicked() {
 					switch g.key {
 					case "allowed":
@@ -203,9 +215,9 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 			}
 		})
 		// 2. who and where: bars as long as their share
-		what := "拦得最多"
+		appsTitle, sitesTitle := l10n.T("拦得最多的应用"), l10n.T("拦得最多的网站")
 		if s.Blocked == 0 {
-			what = "连得最多"
+			appsTitle, sitesTitle = l10n.T("连得最多的应用"), l10n.T("连得最多的网站")
 		}
 		bars := func(title string, items []apitypes.LogCount, name func(apitypes.LogCount) string, pick func(apitypes.LogCount)) {
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4).Children(func() {
@@ -241,11 +253,11 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 		if showApps || showSites {
 			ui.Row(c).Gap(28).AlignItems(ui.Start).Children(func() {
 				if showApps {
-					bars(what+"的应用", s.TopApps, func(a apitypes.LogCount) string { return a.Name },
+					bars(appsTitle, s.TopApps, func(a apitypes.LogCount) string { return a.Name },
 						func(a apitypes.LogCount) { st.lq.appID = a.Key })
 				}
 				if showSites {
-					bars(what+"的网站", s.TopSites, func(d apitypes.LogCount) string { return d.Key },
+					bars(sitesTitle, s.TopSites, func(d apitypes.LogCount) string { return d.Key },
 						func(d apitypes.LogCount) { st.lq.domain = d.Key })
 				}
 			})

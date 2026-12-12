@@ -53,6 +53,9 @@ type prefs struct {
 	LearnChosen bool      `json:"learnChosen,omitempty"`
 	LearnUntil  time.Time `json:"learnUntil,omitzero"`
 	WeeklyAt    time.Time `json:"weeklyAt,omitzero"`
+	// LangReset: the language MyGo kept from the days the app always chose
+	// Chinese was let go (see setupLang)
+	LangReset bool `json:"langReset,omitempty"`
 }
 
 // route 是当前看的页面；page 为 "app" 时 appID 是哪个应用。
@@ -252,7 +255,7 @@ func main() {
 	def, _ := os.UserConfigDir()
 	dataDir := flag.String("data", filepath.Join(def, "Trafend-dev"), "core data directory (development mode)")
 	embed := flag.Bool("embed", true, "start a built-in core when none is running")
-	simulate := flag.Duration("simulate", 0, "built-in core: random simulated traffic every interval (0: none, only 模拟联网)")
+	simulate := flag.Duration("simulate", 0, "built-in core: random simulated traffic every interval (0: none, only 模拟联网)") // l10n:keep
 	hidden := flag.Bool("hidden", false, "start in the menu bar without a window")
 	forceSim := flag.Bool("simulator", false, "built-in core: use the simulator even where real interception is possible")
 	waitPID := flag.Int("wait-pid", 0, "wait for this process to exit first (relaunch as administrator)")
@@ -281,16 +284,13 @@ func main() {
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
-	// The whole app (modals, toasts, tooltips and the tray menu, not just
-	// the trees that set Lang) speaks Simplified Chinese, so CJK text uses
-	// Chinese glyphs even on a Japanese system (钟 时 动 戏 differ).
-	mygo.App.SetLocale(uiLang)
 	st := newState()
 	st.dataDir = *dataDir
 	flag.Visit(func(f *flag.Flag) { st.dataDirSet = st.dataDirSet || f.Name == "data" })
 	st.loadPrefs(filepath.Join(def, "Trafend", "prefs.json"))
 
 	mygo.App.WhenReady(func() {
+		st.setupLang()
 		win := st.openWindow()
 		st.openPanel()
 		if *hidden || mygo.App.WasOpenedAtLogin() {

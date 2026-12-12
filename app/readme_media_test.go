@@ -19,6 +19,7 @@ import (
 
 	"trafend.local/core/pkg/apitypes"
 	"trafend.local/core/pkg/engine"
+	"trafend.local/core/pkg/l10n"
 )
 
 // readmeApps are apps installed on the Mac that renders the README's
@@ -60,6 +61,11 @@ func TestReadmeMedia(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("needs the Mac's app icons")
 	}
+	// README_LANG=en|ja renders them in that language (default Chinese)
+	if lang := os.Getenv("README_LANG"); lang != "" {
+		l10n.SetLang(lang)
+		defer l10n.SetLang(l10n.Chinese)
+	}
 	h := newHarnessWith(t, true, readmeApps)
 	st := h.st
 	st.icons.bitmaps, st.icons.pending = map[string]*ui.Bitmap{}, map[string]bool{}
@@ -98,7 +104,7 @@ func TestReadmeMedia(t *testing.T) {
 		st.loadFlow()
 		h.settle()
 		st.r.status.Level, st.r.status.Protecting, st.r.status.ListsReady = apitypes.Green, true, true
-		st.r.status.Text = "一切正常。新应用第一次联网时，会先问你。"
+		st.r.status.Text = l10n.T("一切正常。新应用第一次联网时，会先问你。")
 		st.r.status.Pending = 0
 		st.r.summary.DNS = apitypes.DNSSummary{Provider: "Cloudflare", Encrypted: true, Healthy: true, SelfCheck: "ok", Queries: 18342, Blocked: 2107}
 		st.r.prompts = nil

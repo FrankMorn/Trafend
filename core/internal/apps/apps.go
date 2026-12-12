@@ -18,6 +18,7 @@ import (
 	"trafend.local/core/internal/platform"
 	"trafend.local/core/internal/runtime"
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // Special app IDs.
@@ -87,8 +88,8 @@ func Open(db *sql.DB, bus *runtime.Bus) (*Store, error) {
 			return nil, err
 		}
 	}
-	s.ensure(SystemID, "系统服务", "Apple / Microsoft", true, apitypes.Allowed)
-	s.ensure(UnknownID, "认不出来的程序", "", false, apitypes.Undecided)
+	s.ensure(SystemID, l10n.N("系统服务"), "Apple / Microsoft", true, apitypes.Allowed)
+	s.ensure(UnknownID, l10n.N("认不出来的程序"), "", false, apitypes.Undecided)
 	s.ensure(SelfID, "Trafend", "Trafend", true, apitypes.Allowed)
 	return s, nil
 }
@@ -196,7 +197,7 @@ func (s *Store) Resolve(p *platform.Process) (app apitypes.App, created bool) {
 			s.procs[k] = e
 			if a, ok := s.apps[e.id]; ok {
 				s.mu.Unlock()
-				return *a, false
+				return said(*a), false
 			}
 		}
 		s.mu.Unlock()
@@ -215,7 +216,7 @@ func (s *Store) Resolve(p *platform.Process) (app apitypes.App, created bool) {
 	}
 	if a, ok := s.apps[id]; ok {
 		s.follow(a, p)
-		return *a, false
+		return said(*a), false
 	}
 	a := &apitypes.App{ID: id, State: apitypes.Undecided, FirstSeen: s.now()}
 	describe(a, p)
@@ -260,9 +261,9 @@ func (s *Store) Resolve(p *platform.Process) (app apitypes.App, created bool) {
 		}
 	}
 	if s.bus != nil {
-		s.bus.Publish(apitypes.TApps, "added", *a)
+		s.bus.Publish(apitypes.TApps, "added", said(*a))
 	}
-	return *a, true
+	return said(*a), true
 }
 
 // follow moves an app's path to where its program now runs, when the
@@ -302,7 +303,7 @@ func describe(a *apitypes.App, p *platform.Process) {
 	}
 	a.Vendor = p.Vendor
 	if t, ok := known.Toolchain(p.Path); ok {
-		a.Name, a.Kind, a.Vendor = t.Name, "dev", "开发工具"
+		a.Name, a.Kind, a.Vendor = t.Name, "dev", l10n.N("开发工具")
 		if _, project := known.Script(p.Path, p.Cmdline, p.Dir); project != "" {
 			a.Name += " · " + path.Base(filepath.ToSlash(project))
 			a.Meta = map[string]string{"project": project}
@@ -347,7 +348,7 @@ func DisplayName(p string) string {
 		b = b[:len(b)-4]
 	}
 	if b == "." || b == "/" || b == "" {
-		return "认不出来的程序"
+		return l10n.N("认不出来的程序")
 	}
 	return b
 }
@@ -365,6 +366,13 @@ func vendorOf(signingID string) string {
 	return strings.ToUpper(v[:1]) + v[1:]
 }
 
+// said returns a with the built-in names and vendors ("系统服务",
+// "开发工具", …), which are stored in Chinese, in the language in use.
+func said(a apitypes.App) apitypes.App {
+	a.Name, a.Vendor = l10n.T(a.Name), l10n.T(a.Vendor)
+	return a
+}
+
 // Get returns a profile.
 func (s *Store) Get(id string) (apitypes.App, bool) {
 	s.mu.RLock()
@@ -373,7 +381,7 @@ func (s *Store) Get(id string) (apitypes.App, bool) {
 	if !ok {
 		return apitypes.App{}, false
 	}
-	return *a, true
+	return said(*a), true
 }
 
 // List returns every profile sorted by name.
@@ -381,7 +389,7 @@ func (s *Store) List() []apitypes.App {
 	s.mu.RLock()
 	out := make([]apitypes.App, 0, len(s.apps))
 	for _, a := range s.apps {
-		out = append(out, *a)
+		out = append(out, said(*a))
 	}
 	s.mu.RUnlock()
 	slices.SortFunc(out, func(a, b apitypes.App) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
@@ -398,7 +406,7 @@ func (s *Store) Update(id string, fn func(a *apitypes.App)) (apitypes.App, bool)
 	}
 	fn(a)
 	a.Revision++
-	cp := *a
+	cp := said(*a)
 	s.save(a)
 	s.mu.Unlock()
 	if s.bus != nil {

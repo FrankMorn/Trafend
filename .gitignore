@@ -22,3 +22,7 @@ macos/Signing.local.xcconfig
 # MyGo native module builds
 .mygo/
 .build/
+
+# go build in a module folder
+/app/app
+/core/core

@@ -11,6 +11,7 @@ import (
 
 	"trafend.local/core/pkg/apitypes"
 	"trafend.local/core/pkg/client"
+	"trafend.local/core/pkg/l10n"
 )
 
 // remote is what the app knows from the core. It is only touched on the UI
@@ -102,11 +103,11 @@ func (st *state) callFailed(method string, err error) {
 	if method == apitypes.MSettingSet || method == apitypes.MSettingReset {
 		st.loadSettings() // undo the optimistic change
 		if ae, ok := err.(*apitypes.Error); ok {
-			st.toast("没能保存设置", ae.Message)
+			st.toast(l10n.T("没能保存设置"), ae.Message)
 			return
 		}
 	}
-	st.toast("操作没有成功", fmt.Sprintf("%s：%v", method, err))
+	st.toast(l10n.T("操作没有成功"), l10n.Tf("%s：%v", method, err))
 }
 
 // attach starts using a connected client: subscribe and load everything.
@@ -175,7 +176,7 @@ func (st *state) attach(c *client.Client) {
 			st.postUI(func() {
 				if st.r.c == c {
 					st.r.c, st.r.connected = nil, false
-					st.r.connErr = "和 Trafend 核心的连接断开了"
+					st.r.connErr = l10n.T("和 Trafend 核心的连接断开了")
 					st.trayChanged()
 				}
 			})
@@ -185,6 +186,7 @@ func (st *state) attach(c *client.Client) {
 }
 
 func (st *state) refreshAll() {
+	st.tellCoreLang()
 	call(st, apitypes.MStatus, nil, func(s apitypes.Status) { st.r.status = s; st.trayChanged(); st.syncLearn(s) })
 	st.loadSettings()
 	st.loadPrompts()
@@ -363,7 +365,7 @@ func (st *state) setAppState(id string, allow bool) {
 
 func (st *state) forgetApp(id, name string) {
 	call(st, apitypes.MAppForget, map[string]string{"id": id}, func(bool) {
-		st.toast("已忘记 "+name, "它下次联网时会重新问你")
+		st.toast(l10n.Tf("已忘记 %s", name), l10n.T("它下次联网时会重新问你"))
 		st.back()
 		st.loadApps()
 	})
@@ -441,7 +443,7 @@ func (st *state) allowDomain(domain string, allow bool) {
 	call(st, apitypes.MAllowDomain, map[string]any{"domain": domain, "allow": allow}, func(d []string) {
 		st.r.allowed = d
 		if allow {
-			st.toast("已放行 "+domain, "以后不再拦截这个网站")
+			st.toast(l10n.Tf("已放行 %s", domain), l10n.T("以后不再拦截这个网站"))
 		}
 	})
 }

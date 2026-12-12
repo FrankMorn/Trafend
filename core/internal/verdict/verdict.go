@@ -18,6 +18,7 @@ import (
 	"trafend.local/core/internal/known"
 	"trafend.local/core/internal/lists"
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // Subject is what is judged.
@@ -117,9 +118,9 @@ func IsConnectivityCheck(domain string) bool {
 
 // ListText is the plain-words name of each list category.
 var ListText = map[string]string{
-	apitypes.ListAds:     "广告与追踪列表",
-	apitypes.ListMalware: "恶意网站列表",
-	apitypes.ListAdult:   "成人内容列表",
+	apitypes.ListAds:     l10n.N("广告与追踪列表"),
+	apitypes.ListMalware: l10n.N("恶意网站列表"),
+	apitypes.ListAdult:   l10n.N("成人内容列表"),
 }
 
 // New builds the standard pipeline (design §4.6 table).
@@ -161,7 +162,7 @@ func (p *Pipeline) Decide(s *Subject) Result {
 			return r
 		}
 	}
-	return Result{apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderDefault, Text: "已放行"}}
+	return Result{apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderDefault, Text: l10n.T("已放行")}}
 }
 
 func allow(id, text string) (Result, bool) {
@@ -176,20 +177,20 @@ func block(id, text string) (Result, bool) {
 func decideInternal(p *Pipeline, s *Subject) (Result, bool) {
 	switch {
 	case s.Self || s.App.ID == apps.SelfID:
-		return allow(apitypes.DeciderInternal, "Trafend 自己的连接")
+		return allow(apitypes.DeciderInternal, l10n.T("Trafend 自己的连接"))
 	case s.IP.IsValid() && s.IP.IsLoopback():
-		return allow(apitypes.DeciderInternal, "本机内部连接")
+		return allow(apitypes.DeciderInternal, l10n.T("本机内部连接"))
 	case s.Protocol == "udp" && (s.Port == 67 || s.Port == 68 || s.Port == 546 || s.Port == 547):
-		return allow(apitypes.DeciderInternal, "获取网络地址（DHCP）")
+		return allow(apitypes.DeciderInternal, l10n.T("获取网络地址（DHCP）"))
 	case s.Domain != "" && facts.Load().connectivity[s.Domain]:
-		return allow(apitypes.DeciderInternal, "系统联网检测")
+		return allow(apitypes.DeciderInternal, l10n.T("系统联网检测"))
 	}
 	if s.Domain != "" {
 		p.mu.RLock()
 		ok := p.portalOK[s.Domain]
 		p.mu.RUnlock()
 		if ok {
-			return allow(apitypes.DeciderInternal, "Wi‑Fi 登录页")
+			return allow(apitypes.DeciderInternal, l10n.T("Wi‑Fi 登录页"))
 		}
 	}
 	return Result{}, false
@@ -198,7 +199,7 @@ func decideInternal(p *Pipeline, s *Subject) (Result, bool) {
 // 2. Emergency cut.
 func decideKill(p *Pipeline, s *Subject) (Result, bool) {
 	if p.Kill.Load() {
-		return block(apitypes.DeciderKill, "已断开全部网络")
+		return block(apitypes.DeciderKill, l10n.T("已断开全部网络"))
 	}
 	return Result{}, false
 }
@@ -206,7 +207,7 @@ func decideKill(p *Pipeline, s *Subject) (Result, bool) {
 // 3. The app's "may connect" switch is off.
 func decideAppOff(p *Pipeline, s *Subject) (Result, bool) {
 	if s.App.State == apitypes.Denied {
-		return block(apitypes.DeciderAppOff, "你关闭了它的联网")
+		return block(apitypes.DeciderAppOff, l10n.T("你关闭了它的联网"))
 	}
 	return Result{}, false
 }
@@ -224,7 +225,7 @@ func decideRules(p *Pipeline, s *Subject) (Result, bool) {
 		}
 		for _, site := range s.App.BlockedSites {
 			if n == site || strings.HasSuffix(n, "."+site) {
-				return block(apitypes.DeciderRules, "你拦截了这个网站")
+				return block(apitypes.DeciderRules, l10n.T("你拦截了这个网站"))
 			}
 		}
 	}
@@ -241,7 +242,7 @@ func decideScope(p *Pipeline, s *Subject) (Result, bool) {
 	on := func(key string) bool { return p.Config.Bool(key, s.App.Overrides) }
 	if s.Kind == "flow" && s.Inbound {
 		if on(config.BlockInbound) {
-			return block(apitypes.DeciderScope, "外部设备想主动连进来")
+			return block(apitypes.DeciderScope, l10n.T("外部设备想主动连进来"))
 		}
 		return Result{}, false
 	}
@@ -258,13 +259,13 @@ func decideScope(p *Pipeline, s *Subject) (Result, bool) {
 		return Result{}, false // the connection that follows is judged
 	}
 	if local && on(config.BlockLAN) {
-		return block(apitypes.DeciderScope, "你不许它访问局域网")
+		return block(apitypes.DeciderScope, l10n.T("你不许它访问局域网"))
 	}
 	if !local && on(config.BlockInternet) {
-		return block(apitypes.DeciderScope, "你不许它访问互联网")
+		return block(apitypes.DeciderScope, l10n.T("你不许它访问互联网"))
 	}
 	if !local && s.Kind == "flow" && s.Domain == "" && s.IP.IsValid() && on(config.BlockDirectIP) {
-		return block(apitypes.DeciderScope, "它没查网址就直接连 IP")
+		return block(apitypes.DeciderScope, l10n.T("它没查网址就直接连 IP"))
 	}
 	return Result{}, false
 }
@@ -285,10 +286,10 @@ func decideBypass(p *Pipeline, s *Subject) (Result, bool) {
 		if s.IP.IsValid() && (s.IP.IsPrivate() || s.IP.IsLinkLocalUnicast() || known.Overlay(s.IP)) {
 			return Result{}, false // the router's DNS, e.g. for a captive portal
 		}
-		return block(apitypes.DeciderBypass, "它想绕过 Trafend 自己查网址")
+		return block(apitypes.DeciderBypass, l10n.T("它想绕过 Trafend 自己查网址"))
 	}
 	if s.Port == 443 && (facts.Load().doh[s.Domain] || (s.Domain == "" && facts.Load().dohIPs[s.IP])) {
-		return block(apitypes.DeciderBypass, "它想用自带的加密 DNS 绕过 Trafend")
+		return block(apitypes.DeciderBypass, l10n.T("它想用自带的加密 DNS 绕过 Trafend"))
 	}
 	return Result{}, false
 }
@@ -322,13 +323,13 @@ func decideLists(p *Pipeline, s *Subject) (Result, bool) {
 // list is most likely a mistake (malware once hosted there), so it says
 // so.
 func listReason(cat, matched string, sources []string) string {
-	text := ListText[cat]
+	name := l10n.T(ListText[cat])
 	if len(sources) > 0 {
-		text += " " + strings.Join(sources, "、")
+		name += " " + strings.Join(sources, l10n.T("、"))
 	}
-	text += " 里有 " + matched
+	text := l10n.Tf("%s 里有 %s", name, matched)
 	if lists.Popular(matched) {
-		text += "。这是常用网站，整个被列进去多半是误拦"
+		text = l10n.Tf("%s。这是常用网站，整个被列进去多半是误拦", text)
 	}
 	return text
 }
@@ -341,9 +342,9 @@ func decideUnknown(p *Pipeline, s *Subject) (Result, bool) {
 		return Result{}, false
 	}
 	if p.Config.String(config.UnknownProcess, nil) == "deny" {
-		return block(apitypes.DeciderUnknown, "认不出是哪个程序")
+		return block(apitypes.DeciderUnknown, l10n.T("认不出是哪个程序"))
 	}
-	return allow(apitypes.DeciderUnknown, "认不出是哪个程序，按设置放行")
+	return allow(apitypes.DeciderUnknown, l10n.T("认不出是哪个程序，按设置放行"))
 }
 
 // 7a. Developer mode: a toolchain the user has not decided about may
@@ -356,7 +357,7 @@ func decideDev(p *Pipeline, s *Subject) (Result, bool) {
 	}
 	// the name asked for, not its CNAMEs: anyone can point a name at github.com
 	if known.Registry(s.Domain) {
-		return allow(apitypes.DeciderDev, "开发者模式：下载依赖")
+		return allow(apitypes.DeciderDev, l10n.T("开发者模式：下载依赖"))
 	}
 	return Result{}, false
 }
@@ -368,7 +369,7 @@ func decideUndecided(p *Pipeline, s *Subject) (Result, bool) {
 		return Result{}, false
 	}
 	if p.Config.String(config.NewApps, nil) == "ask" {
-		return Result{apitypes.Ask, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "等你决定"}}, true
+		return Result{apitypes.Ask, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: l10n.T("等你决定")}}, true
 	}
 	return Result{}, false
 }

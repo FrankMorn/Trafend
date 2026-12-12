@@ -13,6 +13,7 @@ import (
 	"trafend.local/core/internal/known"
 	"trafend.local/core/internal/runtime"
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // Outcome is what a held connection is resumed with.
@@ -55,7 +56,7 @@ func caution(app apitypes.App) string {
 	if app.Path == "" || app.TeamID != "" || app.System || app.Kind == "vpn" || app.Kind == "dev" || known.Trusted(app.Path) {
 		return ""
 	}
-	return "没有数字签名，又是从下载或临时文件夹里运行的，不像正常安装的软件。不认识它就拒绝。"
+	return l10n.T("没有数字签名，又是从下载或临时文件夹里运行的，不像正常安装的软件。不认识它就拒绝。")
 }
 
 // Ask holds a connection of app until the user answers or timeout passes.

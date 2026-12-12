@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"trafend.local/core/pkg/l10n"
 )
 
 // SystemDNS holds the system's own resolvers, read from the OS, including
@@ -80,7 +82,7 @@ func (s *SystemDNS) GroupFor(name string) *Group {
 	}
 	var ups []Upstream
 	for _, srv := range servers {
-		ups = append(ups, &plain{name: "系统 DNS " + srv, addr: net.JoinHostPort(srv, cmp.Or(s.Port, "53"))})
+		ups = append(ups, &plain{name: l10n.Tf("系统 DNS %s", srv), addr: net.JoinHostPort(srv, cmp.Or(s.Port, "53"))})
 	}
 	if len(ups) == 0 {
 		return nil

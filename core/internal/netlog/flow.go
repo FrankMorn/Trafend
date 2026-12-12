@@ -10,6 +10,7 @@ import (
 	"golang.org/x/net/publicsuffix"
 
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // How many apps and destinations the flow picture shows by name.
@@ -150,8 +151,8 @@ func (l *Log) Flow(live, replay bool) (apitypes.FlowMap, error) {
 			dests[lk.Dest].New = true
 		}
 	}
-	appKey := top(apps, flowApps, "其他 %d 个应用", &m.Apps)
-	destKey := top(dests, flowDests, "其他 %d 处", &m.Dests)
+	appKey := top(apps, flowApps, func(n int) string { return l10n.Tn(n, "其他 %d 个应用", n) }, &m.Apps)
+	destKey := top(dests, flowDests, func(n int) string { return l10n.Tn(n, "其他 %d 处", n) }, &m.Dests)
 	m.Links = mergeLinks(links, appKey, destKey)
 	for k, n := range reasons {
 		m.BlockedBy = append(m.BlockedBy, apitypes.ReasonCount{Key: k, Count: n})
@@ -283,7 +284,7 @@ func weight(n *apitypes.FlowNode) int64 { return n.Bytes + int64(n.Conns+n.Block
 
 // top puts the n biggest nodes in out and merges the rest into one "*"
 // node; it returns where each key went.
-func top(nodes map[string]*apitypes.FlowNode, n int, others string, out *[]apitypes.FlowNode) map[string]string {
+func top(nodes map[string]*apitypes.FlowNode, n int, others func(int) string, out *[]apitypes.FlowNode) map[string]string {
 	all := make([]*apitypes.FlowNode, 0, len(nodes))
 	for _, x := range nodes {
 		all = append(all, x)
@@ -305,7 +306,7 @@ func top(nodes map[string]*apitypes.FlowNode, n int, others string, out *[]apity
 			rest.Others++
 			to[x.Key] = "*"
 		}
-		rest.Name = strings.Replace(others, "%d", itoa(rest.Others), 1)
+		rest.Name = others(rest.Others)
 		all = append(all[:n], rest)
 	}
 	for _, x := range all {
@@ -317,25 +318,14 @@ func top(nodes map[string]*apitypes.FlowNode, n int, others string, out *[]apity
 	return to
 }
 
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b []byte
-	for ; n > 0; n /= 10 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-	}
-	return string(b)
-}
-
 // destOf names where a connection goes, the way a person would: the
 // company behind the address when it is a known one, else the site.
 func destOf(domain, ip string) (key, name string) {
 	if domain == "" {
 		if a, err := netip.ParseAddr(ip); err == nil && (a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsMulticast()) {
-			return "@lan", "家里或公司的局域网"
+			return "@lan", l10n.T("家里或公司的局域网")
 		}
-		return "@ip", "没有网址的连接"
+		return "@ip", l10n.T("没有网址的连接")
 	}
 	domain = strings.TrimSuffix(strings.ToLower(domain), ".")
 	site, err := publicsuffix.EffectiveTLDPlusOne(domain)
@@ -348,7 +338,7 @@ func destOf(domain, ip string) (key, name string) {
 		site = suffix
 	}
 	if org, ok := orgs[site]; ok {
-		return "org:" + org, org
+		return "org:" + org, l10n.T(org)
 	}
 	label, _, _ := strings.Cut(site, ".")
 	if label != "" {

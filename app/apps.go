@@ -14,6 +14,7 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // ---------------- 列表页的共用骨架 ----------------
@@ -109,35 +110,35 @@ func appDesc(a apitypes.AppStats) string {
 	state := ""
 	switch {
 	case a.Pending:
-		state = "等你决定"
+		state = l10n.T("等你决定")
 	case a.State == apitypes.Undecided:
-		state = "还没决定"
+		state = l10n.T("还没决定")
 	case a.Kind == "vpn":
-		state = "VPN / 代理"
+		state = l10n.T("VPN / 代理")
 	case a.Kind == "dev":
-		state = "开发工具"
+		state = l10n.T("开发工具")
 	case a.Learned && a.State == apitypes.Allowed:
-		state = "刚装好时自动允许"
+		state = l10n.T("刚装好时自动允许")
 	}
-	return joinDesc(state, vendorOf(a.App), humanBytes(a.Bytes()), "拦截 "+num(a.Blocked)+" 次")
+	return joinDesc(state, vendorOf(a.App), humanBytes(a.Bytes()), l10n.Tn(a.Blocked, "拦截 %s 次", num(a.Blocked)))
 }
 
 func (st *state) appsPage(c *ui.Context, tk *theme.Tokens) {
 	st.filterApps()
 	listPage(c, func() {
-		toolbar(c, &st.aq.text, "搜索应用或开发者", func() {
-			selectBox(c, &st.aq.sort, 140, "traffic", "按流量排序", "blocked", "按拦截次数", "conns", "按连接次数", "name", "按名称")
+		toolbar(c, &st.aq.text, l10n.T("搜索应用或开发者"), func() {
+			selectBox(c, &st.aq.sort, 140, "traffic", l10n.T("按流量排序"), "blocked", l10n.T("按拦截次数"), "conns", l10n.T("按连接次数"), "name", l10n.T("按名称"))
 		})
-		section(c, tk, "今天联过网的应用", num(len(st.appRows))+" 个", nil)
+		section(c, tk, l10n.T("今天联过网的应用"), num(len(st.appRows)), nil)
 	}, func(row func(func())) ui.Element {
 		if len(st.appRows) == 0 {
 			if st.r.apps == nil {
-				return emptyState(c, "正在读取…", "")
+				return emptyState(c, l10n.T("正在读取…"), "")
 			}
 			if st.aq.tab == 3 && st.aq.text == "" {
-				return emptyState(c, "没有在等你决定的应用", "有应用第一次联网时，会在这里和右下角问你。")
+				return emptyState(c, l10n.T("没有在等你决定的应用"), l10n.T("有应用第一次联网时，会在这里和右下角问你。"))
 			}
-			return emptyState(c, "没有找到应用", "换个关键词或筛选试试")
+			return emptyState(c, l10n.T("没有找到应用"), l10n.T("换个关键词或筛选试试"))
 		}
 		return ui.List(c, &st.appList, len(st.appRows), func(i int) {
 			a := st.appRows[i]
@@ -146,7 +147,7 @@ func (st *state) appsPage(c *ui.Context, tk *theme.Tokens) {
 					func() {
 						on := st.appOn(a)
 						before := on
-						choice.Switch(c, &on, choice.SwitchProps{Size: theme.Small}).Label("允许 " + a.Name + " 联网")
+						choice.Switch(c, &on, choice.SwitchProps{Size: theme.Small}).Label(l10n.Tf("允许 %s 联网", a.Name))
 						if on != before {
 							st.setAppState(a.ID, on)
 						}
@@ -172,62 +173,60 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 				}
 				st.pathLink(c, tk, a.Path, 12)
 				if a.Kind == "vpn" {
-					ui.Text(c, "这是 VPN 或代理软件（梯子）。Trafend 认出了它，自动允许它联网，也不接管它自己查网址，免得它断网。"+
-						"注意：经过它的流量，在 Trafend 里都算在它名下，看不到最终去向。").
+					ui.Text(c, l10n.T("这是 VPN 或代理软件（梯子）。Trafend 认出了它，自动允许它联网，也不接管它自己查网址，免得它断网。注意：经过它的流量，在 Trafend 里都算在它名下，看不到最终去向。")).
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				} else if proj := a.Meta["project"]; a.Kind == "dev" && proj != "" {
-					ui.Text(c, "项目 "+proj+" 里的脚本：用这个开发工具运行的、在这个文件夹里的程序都算在这里，和别的项目分开允许或拒绝。").
+					ui.Text(c, l10n.Tf("项目 %s 里的脚本：用这个开发工具运行的、在这个文件夹里的程序都算在这里，和别的项目分开允许或拒绝。", proj)).
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				} else if a.Kind == "dev" {
-					ui.Text(c, "开发工具：它的所有版本，以及它编译后临时运行的程序（比如 go run、cargo run 生成的），都算在这一个应用里。"+
-						"打开「设置 → 开发者模式」后，它下载依赖不再询问。").
+					ui.Text(c, l10n.T("开发工具：它的所有版本，以及它编译后临时运行的程序（比如 go run、cargo run 生成的），都算在这一个应用里。打开「设置 → 开发者模式」后，它下载依赖不再询问。")).
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				} else if a.Learned && a.State == apitypes.Allowed {
-					ui.Text(c, "刚装好 Trafend 时自动允许的。不想让它联网，关掉右边的开关就行。").
+					ui.Text(c, l10n.T("刚装好 Trafend 时自动允许的。不想让它联网，关掉右边的开关就行。")).
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				}
 				if a.ID == "unknown" {
-					ui.Text(c, "系统没告诉 Trafend 这些连接来自哪个程序，通常是刚退出的程序或系统底层组件。它们不会弹窗问你，按「设置 → 保护」里认不出来的程序怎么处理来放行或拦截。").
+					ui.Text(c, l10n.T("系统没告诉 Trafend 这些连接来自哪个程序，通常是刚退出的程序或系统底层组件。它们不会弹窗问你，按「设置 → 保护」里认不出来的程序怎么处理来放行或拦截。")).
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				}
 			})
-			label := "允许联网"
+			label := l10n.T("允许联网")
 			switch a.State {
 			case apitypes.Denied:
-				label = "已禁止联网"
+				label = l10n.T("已禁止联网")
 			case apitypes.Undecided:
-				label = "还没决定"
+				label = l10n.T("还没决定")
 			}
 			ui.Text(c, label).FontSize(13).TextColor(tk.TextSecondary)
 			on := st.appOn(a)
-			if switchChanged(c, &on, "允许 "+a.Name+" 联网") {
+			if switchChanged(c, &on, l10n.Tf("允许 %s 联网", a.Name)) {
 				st.setAppState(a.ID, on)
 			}
 		})
-		hint := "允许联网。广告、追踪和恶意网站仍会按列表拦截。"
+		hint := l10n.T("允许联网。广告、追踪和恶意网站仍会按列表拦截。")
 		switch {
 		case a.State == apitypes.Denied:
-			hint = "已禁止联网：它的所有连接都会被拦截。"
+			hint = l10n.T("已禁止联网：它的所有连接都会被拦截。")
 		case a.Pending:
-			hint = "它正在等你决定能不能联网。"
+			hint = l10n.T("它正在等你决定能不能联网。")
 		case a.State == apitypes.Undecided:
-			hint = "你还没决定它能不能联网，它下次联网时会问你。"
+			hint = l10n.T("你还没决定它能不能联网，它下次联网时会问你。")
 		case a.System:
-			hint = "系统组件，默认允许联网。广告、追踪和恶意网站仍会按列表拦截。"
+			hint = l10n.T("系统组件，默认允许联网。广告、追踪和恶意网站仍会按列表拦截。")
 		}
 		ui.Text(c, hint).FontSize(14).TextColor(tk.TextTertiary).Margin(8, 0, 24, 0)
 
 		statCard(c, tk,
-			stat{"今日流量", humanBytes(a.Bytes()), "本周 " + humanBytes(d.WeekBytes), nil},
-			stat{"今日连接", num(a.Conns), fmt.Sprintf("连过 %d 个网站", len(d.Domains)),
+			stat{l10n.T("今日流量"), humanBytes(a.Bytes()), l10n.Tf("本周 %s", humanBytes(d.WeekBytes)), nil},
+			stat{l10n.T("今日连接"), num(a.Conns), l10n.Tn(len(d.Domains), "连过 %d 个网站", len(d.Domains)),
 				func() { q := allLogs(); q.appID = a.ID; st.openLog(q) }},
-			stat{"今日拦截", num(a.Blocked), fmt.Sprintf("占它连接的 %d%%", a.Blocked*100/max(a.Conns, 1)),
+			stat{l10n.T("今日拦截"), num(a.Blocked), l10n.Tf("占它连接的 %d%%", a.Blocked*100/max(a.Conns, 1)),
 				func() { q := allLogs(); q.appID, q.kind = a.ID, 1; st.openLog(q) }},
 		)
 
 		ui.Column(c).Margin(32, 0, 0, 0).Gap(32).Children(func() {
 			ui.Column(c).Gap(12).Children(func() {
-				section(c, tk, "每小时连接", "", func() { chartLegend(c, tk) })
+				section(c, tk, l10n.T("每小时连接"), "", func() { chartLegend(c, tk) })
 				barChart(c, tk, d.Hourly, func(h int) {
 					q := allLogs()
 					q.appID, q.hour = a.ID, h
@@ -240,33 +239,33 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 				if !st.allDomains && len(shown) > 6 {
 					shown = shown[:6]
 				}
-				section(c, tk, "连过的网站", fmt.Sprint(len(d.Domains)), func() {
+				section(c, tk, l10n.T("连过的网站"), fmt.Sprint(len(d.Domains)), func() {
 					if len(d.Domains) > 6 {
-						label := "显示全部"
+						label := l10n.T("显示全部")
 						if st.allDomains {
-							label = "收起"
+							label = l10n.T("收起")
 						}
 						more(c, label, func() { st.allDomains = !st.allDomains })
 					}
 				})
 				if isBrowser(a.App) {
-					ui.Text(c, "浏览器在 Trafend 里只算一个应用。想管住某个网站，在下面点「拦截」，只对这个浏览器生效。").
+					ui.Text(c, l10n.T("浏览器在 Trafend 里只算一个应用。想管住某个网站，在下面点「拦截」，只对这个浏览器生效。")).
 						FontSize(12).TextColor(tk.TextTertiary)
 				}
 				ui.Column(c).Gap(2).Children(func() {
 					for _, dm := range shown {
-						desc := fmt.Sprintf("连接 %s 次", num(dm.Count))
+						desc := l10n.Tn(dm.Count, "连接 %s 次", num(dm.Count))
 						if dm.Blocked > 0 {
-							desc += fmt.Sprintf(" · 拦截 %s 次", num(dm.Blocked))
+							desc += " · " + l10n.Tn(dm.Blocked, "拦截 %s 次", num(dm.Blocked))
 						}
 						blocked := slices.Contains(a.BlockedSites, dm.Domain)
 						item(c.Key(dm.Domain), tk, blockedIcon(c, tk, dm.Blocked == dm.Count), plain(dm.Domain), desc,
 							func() {
 								ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-									small(c, tk, "最近 "+clock(dm.Last))
-									label := "拦截"
+									small(c, tk, l10n.Tf("最近 %s", clock(dm.Last)))
+									label := l10n.T("拦截")
 									if blocked {
-										label = "取消拦截"
+										label = l10n.T("取消拦截")
 									}
 									if action.Button(c.Key("site:"+dm.Domain), label, action.ButtonProps{Size: theme.Small}).Clicked() {
 										st.blockSite(a.ID, dm.Domain, !blocked)
@@ -278,11 +277,11 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 				})
 				if len(a.BlockedSites) > 0 {
 					ui.Column(c).Gap(2).Margin(8, 0, 0, 0).Children(func() {
-						small(c, tk, "你对它拦截的网站（含子域名）")
+						small(c, tk, l10n.T("你对它拦截的网站（含子域名）"))
 						for _, site := range a.BlockedSites {
 							item(c.Key("blocked:"+site), tk, blockedIcon(c, tk, true), plain(site), "",
 								func() {
-									if action.Button(c.Key("unblock:"+site), "取消拦截", action.ButtonProps{Size: theme.Small}).Clicked() {
+									if action.Button(c.Key("unblock:"+site), l10n.T("取消拦截"), action.ButtonProps{Size: theme.Small}).Clicked() {
 										st.blockSite(a.ID, site, false)
 									}
 								}, nil)
@@ -291,8 +290,8 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 				}
 			})
 			ui.Column(c).Gap(8).Children(func() {
-				section(c, tk, "最近记录", "", func() {
-					more(c, "查看全部", func() { q := allLogs(); q.appID = a.ID; st.openLog(q) })
+				section(c, tk, l10n.T("最近记录"), "", func() {
+					more(c, l10n.T("查看全部"), func() { q := allLogs(); q.appID = a.ID; st.openLog(q) })
 				})
 				ui.Column(c).Gap(2).Children(func() {
 					for i, e := range d.Recent {
@@ -311,7 +310,7 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 			})
 			if len(st.r.appSet) > 0 {
 				ui.Column(c).Gap(8).Children(func() {
-					section(c, tk, "只对这个应用", "", nil)
+					section(c, tk, l10n.T("只对这个应用"), "", nil)
 					for _, s := range st.r.appSet {
 						if s.Type != "bool" {
 							continue
@@ -331,7 +330,7 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 			}
 			if !a.System && a.ID != "" {
 				ui.Row(c).Children(func() {
-					if action.Button(c, "忘记这个应用", action.ButtonProps{Size: theme.Small}).Clicked() {
+					if action.Button(c, l10n.T("忘记这个应用"), action.ButtonProps{Size: theme.Small}).Clicked() {
 						st.forgetOpen = true
 					}
 				})
@@ -380,9 +379,9 @@ func (st *state) blockSite(appID, domain string, block bool) {
 			}
 		}
 		if block {
-			st.toast("已拦截 "+domain, "只对 "+a.Name+" 生效，子域名也一起拦")
+			st.toast(l10n.Tf("已拦截 %s", domain), l10n.Tf("只对 %s 生效，子域名也一起拦", a.Name))
 		} else {
-			st.toast("已取消拦截 "+domain, "")
+			st.toast(l10n.Tf("已取消拦截 %s", domain), "")
 		}
 	})
 }

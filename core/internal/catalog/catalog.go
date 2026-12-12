@@ -6,7 +6,10 @@
 // newer and checks out.
 //
 // A bundle is a folder: manifest.json names each file with its SHA-256,
-// manifest.sig is the Ed25519 signature of manifest.json.
+// manifest.sig is the Ed25519 signature of manifest.json. Besides the data
+// files, a downloaded bundle may carry translations of its texts,
+// l10n-<lang>.json (en, ja; as in package l10n), which the engine adds to
+// the built-in ones.
 package catalog
 
 import (
