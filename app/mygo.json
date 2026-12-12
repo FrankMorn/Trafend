@@ -2,7 +2,7 @@
   "name": "Trafend",
   "slug": "trafend",
   "identifier": "app.otosan.trafend",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "copyright": "Copyright © 2026 Trafend",
   "icon": "resources/icon.png",
   "updates": {

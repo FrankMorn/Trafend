@@ -41,7 +41,7 @@ import (
 )
 
 // Version of the core.
-const Version = "0.1.0"
+const Version = "0.1.1"
 
 // Options configure an engine.
 type Options struct {
