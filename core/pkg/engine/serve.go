@@ -17,6 +17,9 @@ import (
 
 // Simulator returns the fake interception layer (development mode): new
 // connections every rate.
+// Process is a program as the interceptor sees it (Options.Self).
+type Process = platform.Process
+
 func Simulator(rate time.Duration) platform.Interceptor { return platform.NewSimulator(rate) }
 
 // SimulatorN is Simulator that stops after n connections (tests).

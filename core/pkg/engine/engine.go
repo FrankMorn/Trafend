@@ -67,6 +67,10 @@ type Options struct {
 	// interception off because the core stopped answering (the service
 	// exits so Windows restarts it).
 	OnFailOpen func()
+	// Self recognizes Trafend's own programs other than the core's
+	// process: its window, when the core runs apart from it (the Windows
+	// service, the macOS system extension). They count as Trafend itself.
+	Self func(*Process) bool
 	// CatalogUnsigned uses an unsigned catalog in DataDir/catalog
 	// (development: edit the data without a release key). Never in the
 	// service.
@@ -254,6 +258,9 @@ func (e *Engine) startApps(context.Context) error {
 	var err error
 	if e.apps, err = apps.Open(e.appDB, e.bus); err != nil {
 		return err
+	}
+	if e.opts.Self != nil {
+		e.apps.SetSelf(e.opts.Self)
 	}
 	e.prompts = prompt.New(e.bus)
 	e.prompts.Remember = func(id string, allow bool) {

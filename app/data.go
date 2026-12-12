@@ -185,7 +185,7 @@ func (st *state) attach(c *client.Client) {
 }
 
 func (st *state) refreshAll() {
-	call(st, apitypes.MStatus, nil, func(s apitypes.Status) { st.r.status = s; st.trayChanged() })
+	call(st, apitypes.MStatus, nil, func(s apitypes.Status) { st.r.status = s; st.trayChanged(); st.syncLearn(s) })
 	st.loadSettings()
 	st.loadPrompts()
 	st.loadPrivacy()

@@ -41,7 +41,14 @@ type Store struct {
 	bus   *runtime.Bus
 	procs map[procKey]procEntry
 	now   func() time.Time
+	// self tells Trafend's own programs (its window, where the core runs
+	// apart from it) from others: they are Trafend, never asked about.
+	self func(*platform.Process) bool
 }
+
+// SetSelf sets how Trafend's own programs are recognized. Call it before
+// the store is used.
+func (s *Store) SetSelf(fn func(*platform.Process) bool) { s.self = fn }
 
 type procKey struct {
 	pid   int
@@ -197,6 +204,9 @@ func (s *Store) Resolve(p *platform.Process) (app apitypes.App, created bool) {
 	id := s.Fingerprint(p)
 	if p != nil && known.SystemService(exeName(p.Path)) {
 		id = SystemID
+	}
+	if p != nil && s.self != nil && s.self(p) {
+		id = SelfID
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

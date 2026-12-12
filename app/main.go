@@ -45,8 +45,14 @@ type prefs struct {
 	NoWeekly bool `json:"noWeekly,omitempty"`
 	// LogStatsOpen: the log page's summary shows everything; by default
 	// only its first line
-	LogStatsOpen bool      `json:"logStatsOpen,omitempty"`
-	WeeklyAt     time.Time `json:"weeklyAt,omitzero"`
+	LogStatsOpen bool `json:"logStatsOpen,omitempty"`
+	// LearnChosen: the welcome page's choice of how long to learn, kept
+	// here because the core may change after it (Windows: the service
+	// starts with a fresh store of its own). LearnUntil is when it ends,
+	// zero for not at all or ended by hand.
+	LearnChosen bool      `json:"learnChosen,omitempty"`
+	LearnUntil  time.Time `json:"learnUntil,omitzero"`
+	WeeklyAt    time.Time `json:"weeklyAt,omitzero"`
 }
 
 // route 是当前看的页面；page 为 "app" 时 appID 是哪个应用。

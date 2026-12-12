@@ -142,3 +142,21 @@ func TestDisplayName(t *testing.T) {
 		}
 	}
 }
+
+// Trafend's window, apart from the core (the Windows service), is Trafend
+// itself: allowed, never asked about.
+func TestSelfRecognized(t *testing.T) {
+	s, err := Open(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SetSelf(func(p *platform.Process) bool { return p.Path == `C:\Users\a\AppData\Local\Programs\Trafend\Trafend.exe` })
+	a, _ := s.Resolve(&platform.Process{PID: 10, Path: `C:\Users\a\AppData\Local\Programs\Trafend\Trafend.exe`})
+	if a.ID != SelfID || a.State != apitypes.Allowed {
+		t.Fatalf("window: %s %s", a.ID, a.State)
+	}
+	b, _ := s.Resolve(&platform.Process{PID: 11, Path: `C:\Users\a\Downloads\Trafend.exe`})
+	if b.ID == SelfID {
+		t.Fatal("another Trafend.exe counted as Trafend")
+	}
+}

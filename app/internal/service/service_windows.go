@@ -22,6 +22,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -173,7 +174,7 @@ func (coreService) Execute(_ []string, req <-chan svc.ChangeRequest, status chan
 		return true, 1
 	}
 	e, err := engine.New(engine.Options{DataDir: dir, Interceptor: icpt, Logger: log,
-		LearnFirstRun: learnFirstRun,
+		LearnFirstRun: learnFirstRun, Self: sameProgram(exe),
 		// the watchdog switched interception off: exit, Windows restarts us
 		OnFailOpen: func() { log.Error("watchdog: exiting for a restart"); os.Exit(3) }})
 	if err == nil {
@@ -437,4 +438,40 @@ func ElevatedTask(install, uninstall bool, result string) {
 		os.Exit(1)
 	}
 	os.Exit(0)
+}
+
+// sameProgram recognizes Trafend's window: the service is a copy of the
+// app's program (Install copies it), so a process running the same file,
+// wherever it was installed, is Trafend. Checked once per file version.
+func sameProgram(own string) func(*engine.Process) bool {
+	info, err := os.Stat(own)
+	if err != nil {
+		return nil
+	}
+	ownSum := fileSum(own)
+	type key struct {
+		path string
+		size int64
+		mod  time.Time
+	}
+	var mu sync.Mutex
+	seen := map[key]bool{}
+	return func(p *engine.Process) bool {
+		if p == nil || p.Path == "" || !strings.EqualFold(filepath.Base(p.Path), filepath.Base(own)) {
+			return false
+		}
+		fi, err := os.Stat(p.Path)
+		if err != nil || fi.Size() != info.Size() {
+			return false
+		}
+		k := key{strings.ToLower(p.Path), fi.Size(), fi.ModTime()}
+		mu.Lock()
+		defer mu.Unlock()
+		ok, done := seen[k]
+		if !done {
+			ok = ownSum != "" && fileSum(p.Path) == ownSum
+			seen[k] = ok
+		}
+		return ok
+	}
 }

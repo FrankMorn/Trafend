@@ -516,6 +516,8 @@ func (st *state) learningBanner(c *ui.Context, s apitypes.Status) {
 			Description: "这段时间里，装 Trafend 之前就在、而且正规安装的程序直接允许联网，免得你被一堆提问淹没；新装的、来路不明的照样先问你。自动允许的应用在「应用」里标着「刚装好时自动允许」，随时可以关掉。"})
 		ui.Row(c).Children(func() {
 			if action.Button(c, "现在就结束，开始询问", action.ButtonProps{Size: theme.Small}).Clicked() {
+				st.prefs.LearnUntil = time.Time{}
+				st.savePrefs()
 				call(st, apitypes.MLearnStop, nil, func(s apitypes.Status) { st.r.status = s })
 			}
 		})

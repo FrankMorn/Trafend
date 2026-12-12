@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"math"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
@@ -304,6 +306,10 @@ func (st *state) welcomeFooter(c *ui.Context, tk *theme.Tokens) {
 // not running yet, it starts turning it on; the overview page shows how far
 // that got (approval in System Settings, the filter alert).
 func (st *state) activate() {
+	st.prefs.LearnChosen, st.prefs.LearnUntil = true, time.Time{}
+	if m := learnChoices[st.learnChoice].minutes; m > 0 {
+		st.prefs.LearnUntil = time.Now().Add(time.Duration(m) * time.Minute)
+	}
 	if st.r.connected {
 		call(st, apitypes.MLearnSet, map[string]int{"minutes": learnChoices[st.learnChoice].minutes},
 			func(s apitypes.Status) { st.r.status = s })
@@ -326,4 +332,26 @@ var learnChoices = []struct {
 	{"安静熟悉一天（推荐）", "今天先不打扰你：装 Trafend 之前就在、而且正规安装的程序直接允许。新装的、来路不明的照样先问你。明天起再逐个询问", 24 * 60},
 	{"只熟悉 15 分钟", "开机常驻的程序联网一轮就够了，之后新应用都先问你", 15},
 	{"从现在就问我", "每个应用第一次联网都先问你。一开始提问会比较多", 0},
+}
+
+// syncLearn keeps the core's learning period to the welcome page's
+// choice: a core started after it (the Windows service, installed later
+// with a fresh store) begins with its own 15 minutes.
+func (st *state) syncLearn(s apitypes.Status) {
+	if !st.prefs.LearnChosen || !st.r.connected {
+		return
+	}
+	want := st.prefs.LearnUntil
+	if !want.After(time.Now()) {
+		want = time.Time{}
+	}
+	have := s.LearningUntil
+	switch {
+	case want.IsZero() && !have.IsZero():
+		call(st, apitypes.MLearnStop, nil, func(s apitypes.Status) { st.r.status = s })
+	case !want.IsZero() && (have.IsZero() || have.Sub(want).Abs() > time.Minute):
+		minutes := int(math.Ceil(time.Until(want).Minutes()))
+		call(st, apitypes.MLearnSet, map[string]int{"minutes": minutes},
+			func(s apitypes.Status) { st.r.status = s })
+	}
 }

@@ -224,7 +224,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 				fld("diag", "诊断信息", "复制一份运行情况，方便反馈问题（不含浏览记录）", "", func() {
 					if action.Button(c, "复制", action.ButtonProps{Size: theme.Small}).Clicked() {
 						call(st, apitypes.MDiagnostics, nil, func(s string) {
-							mygo.Clipboard.WriteText(s)
+							mygo.Clipboard.WriteText(s + st.uiDiagnostics())
 							st.toast("诊断信息已复制", "")
 						})
 					}
@@ -395,4 +395,23 @@ func (st *state) openAtLogin() bool {
 		st.login, st.loginAt = mygo.App.OpenAtLogin(), time.Now()
 	}
 	return st.login
+}
+
+// uiDiagnostics adds what only the window knows to the core's
+// diagnostics: why a question did or did not pop up, the learning choice.
+func (st *state) uiDiagnostics() string {
+	cur, ask := st.currentPrompt()
+	q := st.quiet()
+	if q == "" {
+		q = "-"
+	}
+	learn := "-"
+	if st.prefs.LearnChosen {
+		learn = "0"
+		if !st.prefs.LearnUntil.IsZero() {
+			learn = st.prefs.LearnUntil.Local().Format(time.RFC3339)
+		}
+	}
+	return fmt.Sprintf("\n\n[window]\nonboarded: %v\nintercept: %s %s\nprompts: %d, asking: %v (%s), panel shown: %v\nquiet: %s\nlearn chosen until: %s\n",
+		st.prefs.Onboarded, st.r.intercept, st.r.interceptWhy, len(st.r.prompts), ask, cur.ID, st.panelShown.Load(), q, learn)
 }
