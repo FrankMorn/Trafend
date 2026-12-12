@@ -1,4 +1,4 @@
-# macOS handoff (2026-12-11)
+# macOS handoff (2026-12-12)
 
 给在 Mac 上接手的人（或 Claude 会话）。上一次在真 Mac 上跑是 2026-12-10：扩展能激活，DNS 过滤和按应用判断连接都通了（见 [README.md](README.md)）。之后的工作都在 Windows 上做，Mac 部分只做了交叉编译（`GOOS=darwin go vet`）和用样例输出的单元测试，**没在真 Mac 上跑过**。
 
@@ -87,6 +87,15 @@ sudo /tmp/trafendctl -data '/Library/Application Support/Trafend' privacy.get
 ### 4. README 里还没做的
 
 Developer ID 签名、公证和带签名的应用内更新都已接通（`scripts/build-macos.sh --release [--upload]`，2026-12-12；更新签名私钥在 `~/Library/Application Support/mygo/update-keys/`，不进仓库，务必备份）；还没做：M0 的 V3、V4、V5、V6、V10。见 [README.md](README.md) 和设计文档 §13。
+
+### 5. Windows 包和火绒（2026-12-12，Windows 上做的）
+
+火绒会把去掉符号表（`-s -w`，MyGo 默认）、又以 Windows 服务方式运行网络拦截的 Go 程序删掉，报 `HackTool/CoinMiner.m` 或 `Backdoor/Agent.oi`，签不签名都一样。保留符号表就不报。排除过的原因：WinDivert 驱动、`popular.txt` 里的 `2miners.com`（已删）、Authenticode 签名。
+
+- `scripts/build-windows.sh` 现在默认保留符号表（`MYGO_LDFLAGS="-s=false -w=false"`），在 Mac 上交叉编译也一样。程序约 32 MB，安装包约 16 MB。
+- 同一个脚本在 Windows 上找到 signtool 和 eToken 里的代码签名证书时会自动签名（`TRAFEND_SIGN=0` 关掉）。在 Mac 上不签。
+- [ ] **v0.1.0 的 Windows 文件只换了一半：** `trafend-setup-0.1.0-amd64.exe` 已经换成保留符号表、没签名的新包，`SHA256SUMS` 也重新生成了；但 `trafend-0.1.0-windows-amd64.tar.gz` 和 `update-windows-amd64.json` 还是旧的（去掉了符号表）。生成这两个文件要用更新签名私钥，私钥只在 Mac 上。下次在 Mac 上执行 `scripts/build-windows.sh --upload` 会一起换掉。
+- 给火绒的误报申报材料还没提交。
 
 ## 已知缺口
 
