@@ -112,6 +112,19 @@ func Outdated() bool {
 	return fileSum(exe) != fileSum(svcExe)
 }
 
+// sameContent reports whether a and b both exist with the same bytes.
+func sameContent(a, b string) bool {
+	sa, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	sb, err := os.Stat(b)
+	if err != nil || sa.Size() != sb.Size() {
+		return false
+	}
+	return fileSum(a) == fileSum(b)
+}
+
 func fileSum(p string) string {
 	f, err := os.Open(p)
 	if err != nil {
@@ -310,7 +323,13 @@ func waitRunning(s *mgr.Service) error {
 	return errors.New("服务启动超时")
 }
 
+// copyFile replaces to with a copy of from. A file already the same is
+// left alone: WinDivert64.sys stays locked while the driver is loaded,
+// even after the service that loaded it is gone.
 func copyFile(from, to string) error {
+	if sameContent(from, to) {
+		return nil
+	}
 	in, err := os.Open(from)
 	if err != nil {
 		return err
@@ -328,7 +347,11 @@ func copyFile(from, to string) error {
 	if err := out.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp, to)
+	if err := os.Rename(tmp, to); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 func Hidden(name string, args ...string) error {
