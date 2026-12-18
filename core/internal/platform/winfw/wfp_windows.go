@@ -65,7 +65,7 @@ const (
 	flagIPVersion  = 0x100
 
 	dirInbound   = 1
-	dirInboundMS = 0x306a // MS_FWP_DIRECTION_IN, what net events carry
+	dirInboundMS = 0x3900 // FWP_DIRECTION_IN as net events carry it (seen: 14592)
 )
 
 // fwpValue is FWP_VALUE0 holding a UINT32.
@@ -126,6 +126,7 @@ type netEvent struct {
 	t        tuple
 	v6       bool
 	appID    string
+	dir      uint32 // as the event says (FWP_DIRECTION or MS_FWP_DIRECTION)
 }
 
 type wfpFlow struct {
@@ -381,7 +382,7 @@ func onNetEvent(_ uintptr, e *netEvent3) uintptr {
 		return 0
 	}
 	ne := netEvent{filterID: d.FilterID,
-		inbound: d.Direction == dirInbound || d.Direction == dirInboundMS, v6: h.IPVersion == 1}
+		inbound: d.Direction == dirInbound || d.Direction == dirInboundMS, dir: d.Direction, v6: h.IPVersion == 1}
 	var local, remote netip.Addr
 	if ne.v6 {
 		local, remote = netip.AddrFrom16(h.LocalAddr).Unmap(), netip.AddrFrom16(h.RemoteAddr).Unmap()
@@ -674,7 +675,13 @@ func (w *WFP) dropped(e netEvent) {
 		return
 	}
 	b.asking, b.lastAsk = true, now
-	f := &wfpFlow{id: w.nextID.Add(1), t: e.t, v6: e.v6, inbound: e.inbound, appID: e.appID, at: now, blocked: true, rule: &k}
+	// the direction is the filter's: the event's has been seen saying
+	// out for a connection stopped coming in, which, asked about as
+	// going out and allowed, lifted the filter
+	if e.inbound != k.inbound {
+		w.Log.Debug("WFP: drop event direction differs from its filter", "event", e.inbound, "filter", k.inbound, "dir", e.dir)
+	}
+	f := &wfpFlow{id: w.nextID.Add(1), t: e.t, v6: e.v6, inbound: k.inbound, appID: e.appID, at: now, blocked: true, rule: &k}
 	w.byID[f.id] = f
 	w.mu.Unlock()
 	go w.judge(f, true)
