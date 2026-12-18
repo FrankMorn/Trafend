@@ -141,6 +141,7 @@ type state struct {
 	quietTest   string            // tests: stands in for quietReason
 	riskToldAt  time.Time         // the last risk notification
 	agRange     int               // 智能体网控: 0 today, 1 last 7 days
+	agWhereAll  bool              // 在哪里用过: every row, not the first few
 	edits       map[string]string // advanced text settings being edited
 	promptLater map[string]bool   // prompts put off in the panel ("稍后决定")
 	panel       *mygo.Window      // the floating prompt window

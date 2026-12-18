@@ -3,6 +3,8 @@ package main
 import (
 	"embed"
 	"fmt"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -97,6 +99,7 @@ type agentView struct {
 
 type agentProject struct {
 	dir, via    string
+	runs        int // > 0: that many throwaway folders of one name (claude-run-123…), as one row
 	kinds       []string
 	names       []string
 	first, last time.Time
@@ -206,6 +209,7 @@ func buildAgentView(ss []apitypes.AgentSession) agentView {
 	for _, p := range projects {
 		v.projects = append(v.projects, *p)
 	}
+	v.projects = groupRuns(v.projects)
 	slices.SortFunc(v.projects, func(a, b agentProject) int { return b.last.Compare(a.last) })
 	for _, cl := range callers {
 		v.callers = append(v.callers, *cl)
@@ -466,6 +470,60 @@ func (st *state) agentReports(c *ui.Context, tk *theme.Tokens, v agentView) {
 	})
 }
 
+// runName matches a folder made for one run: claude-run-1236213726.
+var runName = regexp.MustCompile(`^(.+?)[-_]\d{6,}$`)
+
+// groupRuns folds throwaway folders of one name, made by one program for
+// each run, into one row: three or more of them say nothing apiece.
+func groupRuns(ps []agentProject) []agentProject {
+	groups := map[string][]int{}
+	for i, p := range ps {
+		if m := runName.FindStringSubmatch(projectName(p.dir)); m != nil {
+			k := p.via + "|" + filepath.Dir(p.dir) + "|" + m[1]
+			groups[k] = append(groups[k], i)
+		}
+	}
+	drop := map[int]bool{}
+	var out []agentProject
+	for _, idx := range groups {
+		if len(idx) < 3 {
+			continue
+		}
+		g := ps[idx[0]]
+		g.dir = filepath.Join(filepath.Dir(g.dir), runName.FindStringSubmatch(projectName(g.dir))[1]+"-*")
+		g.kinds, g.names = slices.Clone(g.kinds), slices.Clone(g.names)
+		g.runs = len(idx)
+		for _, i := range idx[1:] {
+			p := ps[i]
+			for j, k := range p.kinds {
+				if !slices.Contains(g.kinds, k) {
+					g.kinds, g.names = append(g.kinds, k), append(g.names, p.names[j])
+				}
+			}
+			g.conns += p.conns
+			if p.first.Before(g.first) {
+				g.first = p.first
+			}
+			if p.last.After(g.last) {
+				g.last = p.last
+			}
+		}
+		for _, i := range idx {
+			drop[i] = true
+		}
+		out = append(out, g)
+	}
+	for i, p := range ps {
+		if !drop[i] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// agentWhereFew is how many rows 在哪里用过 shows before 展开.
+const agentWhereFew = 8
+
 // agentWhere: the projects the agents worked in, and the programs that
 // ran them in the background. A project opens the log on it.
 func (st *state) agentWhere(c *ui.Context, tk *theme.Tokens, v agentView) {
@@ -474,32 +532,61 @@ func (st *state) agentWhere(c *ui.Context, tk *theme.Tokens, v agentView) {
 	}
 	ui.Column(c).Gap(4).Children(func() {
 		section(c, tk, "在哪里用过", fmt.Sprint(len(v.projects)+len(v.callers)), nil)
-		for _, p := range v.projects {
+		total := len(v.projects) + len(v.callers)
+		shown := total
+		if total > agentWhereFew+1 && !st.agWhereAll {
+			shown = agentWhereFew
+		}
+		for i, p := range v.projects {
+			if i >= shown {
+				break
+			}
 			desc := strings.Join(p.names, "、")
 			if via := viaLabel(p.via); via != "" {
 				desc += " · " + fromVia(via)
 			}
 			desc += " · " + workedWhen(p.first, p.last)
+			title := strong(projectName(p.dir))
+			var open func()
+			if p.runs > 0 {
+				title = []span{{projectName(p.dir), spanStrong}, {fmt.Sprintf("  %d 次运行", p.runs), spanMuted}}
+			} else {
+				open = func() {
+					q := allLogs()
+					q.agentDir = p.dir
+					if st.agRange == 1 {
+						q.rng = "7d"
+					}
+					st.openLog(q)
+				}
+			}
 			item(c.Key("p"+p.dir), tk, func() {
 				ui.Icon(c, lucide.Folder()).FontSize(18).TextColor(tk.TextSecondary)
-			}, strong(projectName(p.dir)), desc, func() {
+			}, title, desc, func() {
 				small(c, tk, num(p.conns)+" 次连接")
-			}, func() {
-				q := allLogs()
-				q.agentDir = p.dir
-				if st.agRange == 1 {
-					q.rng = "7d"
-				}
-				st.openLog(q)
-			})
+			}, open)
 		}
-		for _, cl := range v.callers {
+		for i, cl := range v.callers {
+			if len(v.projects)+i >= shown {
+				break
+			}
 			title := []span{{viaName(cl.via), spanStrong}, {" 在后台调用 ", spanMuted}, {cl.name, spanPlain}}
 			item(c.Key("c"+cl.via+cl.kind), tk, func() {
 				ui.Icon(c, lucide.AppWindow()).FontSize(18).TextColor(tk.TextSecondary)
 			}, title, "不在你的项目里，多是别的软件叫它回答问题 · 最近一次 "+clock(cl.last), func() {
 				small(c, tk, num(cl.runs)+" 次")
 			}, nil)
+		}
+		if total > agentWhereFew+1 {
+			label := fmt.Sprintf("另有 %d 个，展开", total-agentWhereFew)
+			if st.agWhereAll {
+				label = "收起"
+			}
+			ui.Row(c).Children(func() {
+				if action.Button(c.Key("where-more"), label, action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
+					st.agWhereAll = !st.agWhereAll
+				}
+			})
 		}
 		if v.loose > 0 {
 			ui.Text(c, fmt.Sprintf("另有 %d 次没记下在哪个目录运行", v.loose)).FontSize(12).TextColor(tk.TextQuaternary).Margin(6, 0, 0, 0)
