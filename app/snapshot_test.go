@@ -84,6 +84,19 @@ func TestSnapshots(t *testing.T) {
 		st.r.privacy = samplePrivacy()
 		st.r.risk = sampleRisk()
 		shot(mode + "-privacy")
+		st.r.exposure = sampleExposure()
+		h.tt.SetSize(1120, 1700)
+		shot(mode + "-privacy-exposure")
+		st.privOpen = map[string]bool{"exposure:ports": true}
+		shot(mode + "-privacy-exposure-all")
+		st.privOpen = nil
+		calm := sampleExposure()
+		calm.Ports, calm.Findings = calm.Ports[3:], calm.Findings[1:]
+		calm.Router = apitypes.RouterInfo{At: time.Now(), State: "noupnp"}
+		st.r.exposure = calm
+		shot(mode + "-privacy-exposure-noupnp")
+		st.r.exposure = apitypes.ExposureReport{}
+		h.tt.SetSize(1120, 760)
 		st.privOpen = map[string]bool{"beacon:x": true}
 		beat := &apitypes.LogPage{Total: 2780}
 		for i := range 8 {

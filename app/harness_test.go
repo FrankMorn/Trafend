@@ -199,3 +199,32 @@ func samplePrivacy() apitypes.PrivacyReport {
 			Evidence: []string{"正在运行：RustDesk.exe"}, Advice: "自行安装使用的无需处理。"},
 	}, Checks: []apitypes.PrivacyCheck{{Group: "behavior", Text: "已分析 42 个应用近 24 小时的联网行为：上传量、深夜活动、定时上报"}}}
 }
+
+// sampleExposure: the router forwards remote desktop to this computer;
+// file sharing is open to the network; more ports than fit.
+func sampleExposure() apitypes.ExposureReport {
+	sys := func(port int, proto, svc string, quiet bool) apitypes.OpenPort {
+		return apitypes.OpenPort{AppID: "system", AppName: "系统服务", Port: port, Protocol: proto, Service: svc, System: true, Quiet: quiet}
+	}
+	ports := []apitypes.OpenPort{
+		{AppID: "rdp", AppName: "远程桌面助手", Path: `C:\Tools\RDPHelper.exe`, Port: 3389, Protocol: "tcp", Service: "远程桌面", Forwarded: true},
+		{AppID: "nas", AppName: "Plex Media Server", Port: 32400, Protocol: "tcp"},
+		{AppID: "dev", AppName: "node", Port: 5173, Protocol: "tcp", Addr: "192.168.1.23"},
+		sys(445, "tcp", "文件共享（SMB）", false), sys(139, "tcp", "文件共享（SMB）", false), sys(135, "tcp", "远程过程调用（RPC）", false),
+		{AppID: "game", AppName: "Steam", Port: 27036, Protocol: "tcp", Service: "Steam 局域网传输", Blocked: true},
+		sys(5040, "tcp", "连接设备平台", false), {AppID: "system:delivery", AppName: "传递优化", Port: 7680, Protocol: "tcp", Service: "传递优化", System: true},
+		sys(49664, "tcp", "", false), sys(5353, "udp", "设备发现（mDNS）", true), sys(1900, "udp", "设备发现（SSDP）", true),
+	}
+	return apitypes.ExposureReport{At: time.Now(), Supported: true, Ports: ports,
+		Router: apitypes.RouterInfo{At: time.Now().Add(-2 * time.Minute), State: "upnp", Name: "TP-LINK Wireless Router WR842N",
+			ExternalIP: "198.51.100.7", Others: 2, Mappings: []apitypes.PortMapping{{Protocol: "tcp", ExternalPort: 13389, InternalPort: 3389,
+				Client: "192.168.1.23", Enabled: true, Description: "RDPHelper", AppID: "rdp", AppName: "远程桌面助手", Service: "远程桌面"}}},
+		Findings: []apitypes.ExposureFinding{
+			{ID: "upnp:tcp:13389:3389", Level: "notice", AppID: "rdp", AppName: "远程桌面助手", Port: 3389,
+				Title:  "路由器把本机的 3389（远程桌面）开放到了互联网",
+				Detail: "198.51.100.7:13389（TCP）转到本机 192.168.1.23:3389 · 使用者：远程桌面助手 · 映射说明：RDPHelper",
+				Advice: "互联网上的任何人都能连接这个端口。如不需要，请在路由器管理页面删除这条端口映射，或关闭路由器的 UPnP；添加它的应用再次运行时可能重新添加。"},
+			{ID: "login:system:445", Level: "info", AppID: "system", AppName: "系统服务", Port: 445, Title: "端口 445 的文件共享（SMB）对局域网开放",
+				Detail: "同一网络中的其他设备可以连接并尝试登录", Advice: "这是系统服务，「阻止入站连接」不作用于它。"},
+		}}
+}

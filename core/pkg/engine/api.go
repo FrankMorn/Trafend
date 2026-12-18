@@ -314,6 +314,8 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 			return nil, err
 		}
 		return e.ackPrivacy(p.ID, p.OK), nil
+	case apitypes.MExposureGet, apitypes.MExposureScan, apitypes.MExposureAck:
+		return e.exposureCall(method, params)
 	case apitypes.MSummary:
 		all := e.apps.List()
 		s, err := e.netlog.Summary(all)

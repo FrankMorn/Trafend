@@ -96,6 +96,7 @@ func (e *Engine) ScanPrivacy() apitypes.PrivacyReport {
 	r = e.marked(p.report)
 	p.mu.Unlock()
 	e.bus.Publish(apitypes.TPrivacy, "running", r)
+	e.ScanExposure() // the router too
 	e.tasks.Go("privacy.scan", func(ctx context.Context) error {
 		out := e.runPrivacy(ctx)
 		p.mu.Lock()

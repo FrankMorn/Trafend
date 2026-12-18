@@ -95,6 +95,7 @@ type Engine struct {
 	priv     privacyState
 	risk     riskState
 	persist  persistState
+	expo     exposureState
 	pipe     *verdict.Pipeline
 	prompts  *prompt.Manager
 	netlog   *netlog.Log
