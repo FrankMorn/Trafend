@@ -15,7 +15,7 @@ import (
 func sampleDiag(kind string) apitypes.DiagnoseReport {
 	ok := apitypes.DiagOK
 	r := apitypes.DiagnoseReport{ID: "snap-" + kind, Started: time.Now(), Done: true, State: ok, Title: "网络正常",
-		Detail: "如果某个应用还是连不上，在下面输入它的名字再查一次。"}
+		Detail: "如果某个应用还是连不上，在它的详情页点「诊断联网」。"}
 	network := apitypes.DiagnoseStep{Key: "network", Title: "网络连接", State: ok, Line: "Wi‑Fi「WLAN」已连接，路由器 192.168.1.1 有回应（3 毫秒）"}
 	dns := apitypes.DiagnoseStep{Key: "dns", Title: "DNS 解析", State: ok, Line: "解析正常 · Cloudflare，已加密，回应用时 24 毫秒",
 		Items: []apitypes.DiagnoseItem{{State: ok, Text: "www.baidu.com", Detail: "1 毫秒"}, {State: ok, Text: "www.microsoft.com", Detail: "1 毫秒"},
@@ -24,8 +24,8 @@ func sampleDiag(kind string) apitypes.DiagnoseReport {
 		Items: []apitypes.DiagnoseItem{{State: ok, Text: "www.msftconnecttest.com", Detail: "210 毫秒"},
 			{State: ok, Text: "www.apple.com", Detail: "260 毫秒"}, {State: ok, Text: "www.baidu.com", Detail: "76 毫秒"}}}
 	tf := apitypes.DiagnoseStep{Key: "trafend", Title: "Trafend 自身", State: ok, Line: "最近 2 分钟拦下 14 次广告和恶意网站，不影响正常使用。",
-		Items: []apitypes.DiagnoseItem{{State: ok, Text: "Chrome · 被拦截：广告与追踪列表", Detail: "11 次 · ads.example.net、t.example.com 等 4 个地址"},
-			{State: ok, Text: "WeChat · 被拦截：广告与追踪列表", Detail: "3 次 · log.example.qq.com",
+		Items: []apitypes.DiagnoseItem{{State: ok, Text: "Chrome · 被拦截：广告与追踪列表", Detail: "11 次 · ads.example.net、t.example.com 等 4 个地址", AppID: "chrome"},
+			{State: ok, Text: "WeChat · 被拦截：广告与追踪列表", Detail: "3 次 · log.example.qq.com", AppID: "wechat",
 				Action: &apitypes.DiagnoseAction{Kind: "allowSite", Label: "放行此网站", Domain: "log.example.qq.com"}}}}
 	bw := apitypes.DiagnoseStep{Key: "bandwidth", Title: "带宽占用", State: ok, Line: "共 ↓ 2.4 MB/s  ↑ 120 KB/s，Steam 用得最多。",
 		Items: []apitypes.DiagnoseItem{{State: ok, Text: "Steam", Detail: "↓ 1.9 MB/s  ↑ 12 KB/s", Action: &apitypes.DiagnoseAction{Kind: "openApp", Label: "查看", AppID: "steam"}},
@@ -69,7 +69,6 @@ func TestDiagnosePage(t *testing.T) {
 		t.Fatalf("page %q", st.route.page)
 	}
 	h.must("网络连接")
-	h.must("查找原因")
 	// the core answers (offline in tests: no network, but every step ends)
 	h.until(15*time.Second, func() bool { return !st.dg.busy })
 	r := st.dg.report
@@ -88,6 +87,20 @@ func TestDiagnosePage(t *testing.T) {
 	h.settle()
 	h.must("被 Trafend 挡住了")
 	h.must("允许此应用")
+	// 查看原因 on an item: the diagnosis about that app
+	st.dg.report = sampleDiag("good")
+	h.settle()
+	h.click("查看原因")
+	if st.dg.app == "" {
+		t.Fatal("查看原因 did not narrow to the app")
+	}
+	h.until(15*time.Second, func() bool { return !st.dg.busy })
+	h.must("诊断全部")
+	h.click("诊断全部")
+	if st.dg.app != "" {
+		t.Fatal("诊断全部 kept the app")
+	}
+	h.until(15*time.Second, func() bool { return !st.dg.busy })
 	h.click(navLabel("log")) // the breadcrumb goes back to the log
 	if st.route.page != "log" {
 		t.Fatalf("breadcrumb: %q", st.route.page)

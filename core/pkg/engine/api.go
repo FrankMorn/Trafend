@@ -403,12 +403,12 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 	case apitypes.MDiagnose:
 		p, err := decode[struct {
 			ID    string `json:"id"`
-			Query string `json:"query"`
+			AppID string `json:"appId"` // "" every app
 		}](params)
 		if err != nil {
 			return nil, err
 		}
-		return e.Diagnose(ctx, p.ID, p.Query), nil
+		return e.Diagnose(ctx, p.ID, p.AppID), nil
 	case apitypes.MSimScenarios:
 		if _, err := e.simulator(); err != nil {
 			return []apitypes.SimScenario{}, nil

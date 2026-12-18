@@ -198,14 +198,14 @@ func TestSnapshots(t *testing.T) {
 		st.goTo(route{page: "diagnose"})
 		h.tt.SetSize(1120, 1100)
 		for _, k := range []string{"good", "dns", "blocked"} {
-			st.dg.busy, st.dg.open, st.dg.query = false, nil, ""
+			st.dg.busy, st.dg.open, st.dg.app = false, nil, ""
 			if k == "blocked" {
-				st.dg.query = "WeChat"
+				st.dg.app = "wechat"
 			}
 			st.dg.report = sampleDiag(k)
 			shot(mode + "-diagnose-" + k)
 		}
-		st.dg.query = ""
+		st.dg.app = ""
 		h.tt.SetSize(1120, 760)
 		st.simulate("agent")
 		h.until(15*time.Second, func() bool { st.checkAgents(); h.settle(); return st.r.agentsSeen })

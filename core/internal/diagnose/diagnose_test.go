@@ -160,8 +160,8 @@ func TestAppBlocked(t *testing.T) {
 		blocked("c", "Chrome", "ads.example.net", apitypes.ListAds, apitypes.DeciderList, 30*time.Second),
 	}
 	f.Trafend.Apps = []apitypes.App{{ID: "wx", Name: "WeChat", State: apitypes.Denied}}
-	r := Compose(f, "wechat")
-	if r.State != apitypes.DiagWarn || r.Title != "「wechat」被 Trafend 挡住了" {
+	r := Compose(f, "wx") // by its ID: the title has its name
+	if r.State != apitypes.DiagWarn || r.Title != "「WeChat」被 Trafend 挡住了" || r.Query != "WeChat" {
 		t.Fatalf("verdict %s %q", r.State, r.Title)
 	}
 	s := stepOf(t, r, "trafend")
@@ -186,7 +186,7 @@ func TestAppBlocked(t *testing.T) {
 	// switched off, but nothing tried lately: still said
 	quiet := f
 	quiet.Trafend.Blocks = nil
-	if s := stepOf(t, Compose(quiet, "wechat"), "trafend"); len(s.Items) != 1 || s.Items[0].Action.Kind != "allowApp" {
+	if s := stepOf(t, Compose(quiet, "wx"), "trafend"); len(s.Items) != 1 || s.Items[0].Action.Kind != "allowApp" {
 		t.Fatalf("denied only: %+v", s.Items)
 	}
 	// without a question: ads are routine, the switched-off app is not
@@ -198,6 +198,15 @@ func TestAppBlocked(t *testing.T) {
 	last := s.Items[len(s.Items)-1]
 	if last.State != apitypes.DiagOK || last.Action == nil || last.Action.Kind != "allowSite" || last.Action.Domain != "ads.example.net" {
 		t.Fatalf("ad block item %+v", last)
+	}
+	// on the whole diagnosis each app can be looked into; on one app's, not again
+	if s.Items[0].AppID != "wx" || last.AppID != "c" {
+		t.Fatalf("查看原因: %+v", s.Items)
+	}
+	for _, it := range stepOf(t, Compose(f, "wx"), "trafend").Items {
+		if it.AppID != "" {
+			t.Fatalf("查看原因 inside an app's diagnosis: %+v", it)
+		}
 	}
 }
 
@@ -211,11 +220,13 @@ func TestOnlyRoutineBlocks(t *testing.T) {
 }
 
 func TestQueryNotBlocked(t *testing.T) {
-	r := Compose(good(), "steam")
-	if r.State != apitypes.DiagOK || r.Title != "没有找到「steam」连不上的原因" {
+	f := good()
+	f.Trafend.Apps = []apitypes.App{{ID: "steam", Name: "Steam", State: apitypes.Allowed}}
+	r := Compose(f, "steam")
+	if r.State != apitypes.DiagOK || r.Title != "没有找到「Steam」连不上的原因" {
 		t.Fatalf("%s %q", r.State, r.Title)
 	}
-	if l := stepOf(t, r, "trafend").Line; !strings.Contains(l, "问题不在 Trafend") {
+	if l := stepOf(t, r, "trafend").Line; !strings.Contains(l, "没有拦截「Steam」的连接") {
 		t.Fatalf("%q", l)
 	}
 }

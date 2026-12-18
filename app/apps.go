@@ -302,7 +302,12 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 		case a.System:
 			hint = "系统组件，默认允许联网。广告、追踪和恶意网站仍会按列表拦截。"
 		}
-		ui.Text(c, hint).FontSize(14).TextColor(tk.TextTertiary).Margin(8, 0, 24, 0)
+		ui.Row(c).Margin(8, 0, 24, 0).Gap(12).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, hint).FontSize(14).TextColor(tk.TextTertiary).Grow(1).Basis(0).MinWidth(0)
+			if a.ID != "" && action.Button(c, "连不上？诊断联网", action.ButtonProps{Variant: action.Link, Size: theme.Small}).Shrink(0).Clicked() {
+				st.diagnoseApp(a.ID)
+			}
+		})
 
 		statCard(c, tk,
 			stat{"今日流量", humanBytes(a.Bytes()), "本周 " + humanBytes(d.WeekBytes), nil},

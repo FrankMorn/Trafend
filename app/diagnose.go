@@ -4,13 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
-	"github.com/lobehub/lobe-mygo/pkg/field"
 	"github.com/lobehub/lobe-mygo/pkg/layout"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -24,7 +22,7 @@ import (
 // diagUI is the diagnosis page's state.
 type diagUI struct {
 	report apitypes.DiagnoseReport
-	query  string          // 哪个应用或网站连不上
+	app    string          // the app the diagnosis is about (its ID); "" every app
 	id     string          // the run asked for; reports of others are ignored
 	busy   bool            // a run is under way
 	open   map[string]bool // steps showing their details by choice
@@ -35,9 +33,14 @@ var diagSteps = [][2]string{{"network", "网络连接"}, {"dns", "DNS 解析"}, 
 	{"trafend", "Trafend 自身"}, {"bandwidth", "带宽占用"}}
 
 // openDiagnose shows the diagnosis and starts one.
-func (st *state) openDiagnose() {
+func (st *state) openDiagnose() { st.diagnoseApp("") }
+
+// diagnoseApp diagnoses with the Trafend step about one app ("" all):
+// why it does not connect.
+func (st *state) diagnoseApp(id string) {
 	st.goTo(route{page: "diagnose"})
-	if !st.dg.busy {
+	if st.dg.app != id || !st.dg.busy {
+		st.dg.app = id
 		st.runDiagnose()
 	}
 }
@@ -47,10 +50,10 @@ func (st *state) runDiagnose() {
 	if c == nil {
 		return
 	}
-	q := strings.TrimSpace(st.dg.query)
+	app := st.dg.app
 	id := fmt.Sprintf("d%d", time.Now().UnixNano())
 	st.dg.id, st.dg.busy = id, true
-	r := apitypes.DiagnoseReport{ID: id, Query: q, Started: time.Now(), State: apitypes.DiagRunning, Title: "正在诊断…", Detail: "大约需要几秒。"}
+	r := apitypes.DiagnoseReport{ID: id, Query: st.diagName(), Started: time.Now(), State: apitypes.DiagRunning, Title: "正在诊断…", Detail: "大约需要几秒。"}
 	for _, s := range diagSteps {
 		r.Steps = append(r.Steps, apitypes.DiagnoseStep{Key: s[0], Title: s[1], State: apitypes.DiagRunning, Line: "正在检查…"})
 	}
@@ -58,7 +61,7 @@ func (st *state) runDiagnose() {
 	run := func() {
 		var out apitypes.DiagnoseReport
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		err := c.Call(ctx, apitypes.MDiagnose, map[string]string{"id": id, "query": q}, &out)
+		err := c.Call(ctx, apitypes.MDiagnose, map[string]string{"id": id, "appId": app}, &out)
 		cancel()
 		st.postUI(func() {
 			if st.dg.id != id {
@@ -91,15 +94,16 @@ func (st *state) diagnosePage(c *ui.Context, tk *theme.Tokens) {
 	r := st.dg.report
 	page(c, 760, 32, func() {
 		st.diagVerdict(c, tk, r)
-		ui.Row(c).Margin(16, 0, 0, 0).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Grow(1).Basis(0).AlignItems(ui.Stretch).Children(func() {
-				field.SearchBar(c, &st.dg.query, field.SearchBarProps{Placeholder: "哪个应用或网站连不上？（可不填）",
-					OnSearch: func(string) { st.runDiagnose() }})
+		if st.dg.app != "" {
+			// about one app: say so, and the way back to everything
+			ui.Row(c).Margin(16, 0, 0, 0).Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, "「Trafend 自身」只看 "+st.diagName()+" 最近 30 分钟的连接").FontSize(13).TextColor(tk.TextSecondary)
+				if action.Button(c, "诊断全部", action.ButtonProps{Variant: action.Link, Size: theme.Small}).Disabled(st.dg.busy).Clicked() {
+					st.dg.app = ""
+					st.runDiagnose()
+				}
 			})
-			if action.Button(c, "查找原因", action.ButtonProps{}).Disabled(st.dg.busy).Clicked() {
-				st.runDiagnose()
-			}
-		})
+		}
 		layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Column().Margin(16, 0, 0, 0).Padding(4, 0).Children(func() {
 			for i, s := range r.Steps {
 				if i > 0 {
@@ -111,7 +115,7 @@ func (st *state) diagnosePage(c *ui.Context, tk *theme.Tokens) {
 		ui.Column(c).Margin(24, 0, 0, 0).Gap(6).Children(func() {
 			for _, s := range []string{
 				"诊断只读取状态、连接几个知名网站，不改任何设置。",
-				"「Trafend 自身」列出最近被拦下的连接：输入应用或网站名，可以只看它的，时间放宽到 30 分钟。",
+				"「Trafend 自身」列出最近 2 分钟被拦下的连接。点某个应用的「查看原因」，只看它最近 30 分钟的情况。",
 			} {
 				ui.Text(c, "· "+s).FontSize(12).LineHeight(1.6).TextColor(tk.TextTertiary)
 			}
@@ -210,6 +214,11 @@ func (st *state) diagStep(c *ui.Context, tk *theme.Tokens, s apitypes.DiagnoseSt
 					ui.Text(c, it.Text).FontSize(12).TextColor(tk.Text).SingleLine().Shrink(1).MinWidth(0)
 					ui.Text(c, it.Detail).FontSize(12).FontFeatures("tnum").TextColor(tk.TextTertiary).SingleLine().Shrink(1).MinWidth(0)
 					ui.Box(c).Grow(1)
+					if it.AppID != "" {
+						if action.Button(c.Key("why"), "查看原因", action.ButtonProps{Variant: action.Text, Size: theme.Small}).Shrink(0).Clicked() {
+							st.diagnoseApp(it.AppID)
+						}
+					}
 					if a := it.Action; a != nil {
 						if action.Button(c, a.Label, action.ButtonProps{Variant: action.Text, Size: theme.Small}).Shrink(0).Clicked() {
 							st.diagAct(*a)
@@ -278,4 +287,15 @@ func navLabel(key string) string {
 		}
 	}
 	return key
+}
+
+// diagName is the name of the app the diagnosis is about.
+func (st *state) diagName() string {
+	if a, ok := st.r.appsByID[st.dg.app]; ok {
+		return a.Name
+	}
+	if q := st.dg.report.Query; q != "" {
+		return q
+	}
+	return st.dg.app
 }

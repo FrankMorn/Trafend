@@ -27,7 +27,7 @@ var diagApp = apitypes.App{ID: apps.SelfID, Name: "Trafend", State: apitypes.All
 
 var errOffline = errors.New("测试模式不联网")
 
-// Diagnose runs the network diagnosis; query narrows it to one app or site.
+// Diagnose runs the network diagnosis; app (an ID) narrows it to one app.
 func (e *Engine) Diagnose(ctx context.Context, id, query string) apitypes.DiagnoseReport {
 	if id == "" {
 		var b [6]byte
@@ -137,7 +137,7 @@ func (e *Engine) diagTrafend(query string) diagnose.TrafendState {
 		t.Window = 30 * time.Minute
 	}
 	// today only: at a minute past midnight the window is shorter
-	page, err := e.netlog.Query(apitypes.LogQuery{Filter: "blocked", Search: query, Limit: 500})
+	page, err := e.netlog.Query(apitypes.LogQuery{Filter: "blocked", AppID: query, Limit: 500})
 	if err != nil {
 		e.log.Warn("diagnose: log", "err", err)
 		return t

@@ -20,10 +20,13 @@ const (
 
 // Compose turns the facts gathered so far into the report: one step per
 // part, and a verdict naming the first thing that is wrong.
-func Compose(f Facts, query string) apitypes.DiagnoseReport {
-	steps := []apitypes.DiagnoseStep{networkStep(f), dnsStep(f), internetStep(f), trafendStep(f, query), bandwidthStep(f)}
-	r := apitypes.DiagnoseReport{Query: query, Steps: steps}
-	r.State, r.Title, r.Detail = verdict(f, steps, query)
+// app, when not "", narrows the Trafend step to one app (its ID); the
+// report's Query is then the app's name.
+func Compose(f Facts, app string) apitypes.DiagnoseReport {
+	name := appName(f.Trafend, app)
+	steps := []apitypes.DiagnoseStep{networkStep(f), dnsStep(f), internetStep(f), trafendStep(f, app, name), bandwidthStep(f)}
+	r := apitypes.DiagnoseReport{Query: name, Steps: steps}
+	r.State, r.Title, r.Detail = verdict(f, steps, name)
 	return r
 }
 
@@ -253,15 +256,28 @@ func blockAction(key, appID, domain string) *apitypes.DiagnoseAction {
 	return nil
 }
 
-func matches(q, name, domain string) bool {
-	if q == "" {
-		return true
+// matches reports an app ID within the scope ("" is every app).
+func matches(scope, app string) bool { return scope == "" || app == scope }
+
+// appName is the name of the app a diagnosis is about.
+func appName(t TrafendState, app string) string {
+	if app == "" {
+		return ""
 	}
-	q = strings.ToLower(q)
-	return strings.Contains(strings.ToLower(name), q) || (domain != "" && strings.Contains(strings.ToLower(domain), q))
+	for _, a := range t.Apps {
+		if a.ID == app {
+			return a.Name
+		}
+	}
+	for _, c := range t.Blocks {
+		if c.AppID == app && c.AppName != "" {
+			return c.AppName
+		}
+	}
+	return app
 }
 
-func trafendStep(f Facts, query string) apitypes.DiagnoseStep {
+func trafendStep(f Facts, query, name string) apitypes.DiagnoseStep {
 	s := step("trafend", "Trafend 自身")
 	if !f.TrafendDone {
 		return s
@@ -291,7 +307,7 @@ func trafendStep(f Facts, query string) apitypes.DiagnoseStep {
 	// questions waiting: their connections are held until answered
 	pending := 0
 	for _, p := range t.Prompts {
-		if p.Expired || !matches(query, p.AppName, p.Domain) {
+		if p.Expired || !matches(query, p.AppID) {
 			continue
 		}
 		pending++
@@ -300,6 +316,7 @@ func trafendStep(f Facts, query string) apitypes.DiagnoseStep {
 			detail = "想连接 " + p.Domain + "，在等你决定"
 		}
 		warn(p.AppName+" · 待决定", detail, &apitypes.DiagnoseAction{Kind: "answer", Label: "允许", PromptID: p.ID, AppID: p.AppID})
+		s.Items[len(s.Items)-1].AppID = why(query, p.AppID)
 	}
 	// apps switched off, when asked about one
 	denied := 0
@@ -312,7 +329,7 @@ func trafendStep(f Facts, query string) apitypes.DiagnoseStep {
 			}
 		}
 		for _, a := range t.Apps {
-			if a.State == apitypes.Denied && !shown[a.ID] && matches(query, a.Name, "") {
+			if a.State == apitypes.Denied && !shown[a.ID] && matches(query, a.ID) {
 				denied++
 				warn(a.Name+" · 应用已拒绝", "你关掉了它的联网", &apitypes.DiagnoseAction{Kind: "allowApp", Label: "允许此应用", AppID: a.ID})
 			}
@@ -328,7 +345,7 @@ func trafendStep(f Facts, query string) apitypes.DiagnoseStep {
 	groups := map[[2]string]*group{}
 	var order []*group
 	for _, c := range t.Blocks {
-		if !matches(query, c.AppName, c.Domain) {
+		if !matches(query, c.AppID) {
 			continue
 		}
 		k := [2]string{c.AppID, reasonKey(c)}
@@ -378,7 +395,7 @@ func trafendStep(f Facts, query string) apitypes.DiagnoseStep {
 			domain = g.domains[0]
 		}
 		s.Items = append(s.Items, apitypes.DiagnoseItem{State: state, Text: g.name + " · 被拦截：" + label, Detail: detail,
-			Action: blockAction(g.key, g.app, domain)})
+			Action: blockAction(g.key, g.app, domain), AppID: why(query, g.app)})
 	}
 	switch {
 	case broken != "":
@@ -388,15 +405,15 @@ func trafendStep(f Facts, query string) apitypes.DiagnoseStep {
 	case pending > 0:
 		s.State, s.Line = apitypes.DiagWarn, fmt.Sprintf("%d 个应用在等你决定，它们的连接暂时停着。", pending)
 	case denied > 0:
-		s.State, s.Line = apitypes.DiagWarn, "「"+query+"」的联网被你关掉了。"
+		s.State, s.Line = apitypes.DiagWarn, "「"+name+"」的联网被你关掉了。"
 	case surprising > 0 && query != "" && order[0].key == apitypes.DeciderAppOff:
-		s.State, s.Line = apitypes.DiagWarn, "「"+query+"」的联网被你关掉了，"+win+"拦下了它的连接。"
+		s.State, s.Line = apitypes.DiagWarn, "「"+name+"」的联网被你关掉了，"+win+"拦下了它的连接。"
 	case surprising > 0 && query != "":
-		s.State, s.Line = apitypes.DiagWarn, win+"，Trafend 拦下了「"+query+"」的连接。"
+		s.State, s.Line = apitypes.DiagWarn, win+"，Trafend 拦下了「"+name+"」的连接。"
 	case surprising > 0:
 		s.State, s.Line = apitypes.DiagWarn, fmt.Sprintf("%s有 %d 类连接被拦下，可能有功能因此用不了。", win, surprising)
 	case query != "":
-		s.State, s.Line = apitypes.DiagOK, win+"没有拦截「"+query+"」，问题不在 Trafend。"
+		s.State, s.Line = apitypes.DiagOK, win+"没有拦截「"+name+"」的连接。"
 	case routine > 0:
 		s.State, s.Line = apitypes.DiagOK, fmt.Sprintf("%s拦下 %d 次广告和恶意网站，不影响正常使用。", win, routine)
 	default:
@@ -504,7 +521,7 @@ func verdict(f Facts, steps []apitypes.DiagnoseStep, query string) (state, title
 			return apitypes.DiagWarn, "「" + query + "」被 Trafend 挡住了", t.Line + "可以在下面处理。"
 		}
 		if worst == apitypes.DiagOK {
-			return worst, "没有找到「" + query + "」连不上的原因", "网络正常，Trafend 最近也没有拦它。可能是对方的服务出了问题，过一会儿再试。"
+			return worst, "没有找到「" + query + "」连不上的原因", "网络正常，Trafend 最近 30 分钟也没有拦它的连接。可以在它里面再试一次，然后重新诊断；仍连不上，可能是对方的服务出了问题。"
 		}
 	}
 	if worst == apitypes.DiagWarn {
@@ -516,5 +533,14 @@ func verdict(f Facts, steps []apitypes.DiagnoseStep, query string) (state, title
 		}
 		return worst, fmt.Sprintf("网络可用，有 %d 处值得留意", warns), detail
 	}
-	return apitypes.DiagOK, "网络正常", "如果某个应用还是连不上，在下面输入它的名字再查一次。"
+	return apitypes.DiagOK, "网络正常", "如果某个应用还是连不上，在它的详情页点「诊断联网」。"
+}
+
+// why is the app an item can be looked into on its own (only on the
+// whole diagnosis: one about the app already is).
+func why(scope, app string) string {
+	if scope != "" || app == "" {
+		return ""
+	}
+	return app
 }

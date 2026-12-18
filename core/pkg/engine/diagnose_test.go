@@ -27,7 +27,7 @@ func TestDiagnoseBlockedApp(t *testing.T) {
 	e.apps.SetState(a.ID, apitypes.Denied)
 	e.Handler().NewFlow(platform.Flow{ID: 1, Protocol: "tcp", Remote: netip.MustParseAddrPort("93.184.216.34:443"), Proc: zoom})
 	ch, _ := e.bus.Subscribe(apitypes.TDiagnose, 64)
-	out, err := e.Handle(ctx, apitypes.MDiagnose, json.RawMessage(`{"id":"t1","query":"`+a.Name+`"}`))
+	out, err := e.Handle(ctx, apitypes.MDiagnose, json.RawMessage(`{"id":"t1","appId":"`+a.ID+`"}`))
 	if err != nil {
 		t.Fatal(err)
 	}

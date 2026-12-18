@@ -1015,6 +1015,8 @@ type DiagnoseItem struct {
 	Text   string          `json:"text"`
 	Detail string          `json:"detail,omitempty"`
 	Action *DiagnoseAction `json:"action,omitempty"`
+	// AppID: the app the item is about, to diagnose it on its own (查看原因)
+	AppID string `json:"appId,omitempty"`
 }
 
 // DiagnoseAction is something the user can do about a step or an item.
