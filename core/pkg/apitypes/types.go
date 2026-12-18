@@ -246,12 +246,16 @@ type Prompt struct {
 	StartedBy string `json:"startedBy,omitempty"`
 	// Signer is who signed the program, as its signature says ("" without
 	// one); Vendor the company its own file names, which nothing checks.
-	Signer  string    `json:"signer,omitempty"`
-	Vendor  string    `json:"vendor,omitempty"`
-	Created time.Time `json:"created"`
-	Expires time.Time `json:"expires"`
-	Waiting int       `json:"waiting"` // connections held for it
-	Expired bool      `json:"expired"` // timed out; still answerable
+	Signer string `json:"signer,omitempty"`
+	Vendor string `json:"vendor,omitempty"`
+	// Advice is what the facts suggest: "allow", "deny", or "" (they do
+	// not say); AdviceWhy those facts, in a few words.
+	Advice    string    `json:"advice,omitempty"`
+	AdviceWhy string    `json:"adviceWhy,omitempty"`
+	Created   time.Time `json:"created"`
+	Expires   time.Time `json:"expires"`
+	Waiting   int       `json:"waiting"` // connections held for it
+	Expired   bool      `json:"expired"` // timed out; still answerable
 }
 
 // Prompt decisions.

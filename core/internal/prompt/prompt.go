@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -58,6 +59,37 @@ func caution(app apitypes.App) string {
 	return "没有数字签名，又从下载或临时文件夹运行，不像正常安装的软件。不认识就拒绝。"
 }
 
+// advise says what the facts about app suggest, with the facts in a few
+// words; nothing when they say nothing either way. It never decides.
+func advise(app apitypes.App) (advice, why string) {
+	switch {
+	case caution(app) != "":
+		return "deny", "没签名，不像正常安装"
+	case app.TeamID == "" || app.Path == "" || !known.Trusted(app.Path):
+		return "", ""
+	case app.System:
+		return "allow", "系统组件"
+	case known.Publisher(app.TeamID):
+		return "allow", signerName(app.TeamID) + " 签名的正规软件"
+	case known.Ordinary(app.Name, app.Path):
+		return "allow", "常见软件，有数字签名"
+	}
+	return "", ""
+}
+
+// signerName shortens a signature's name for a glance:
+// "Tencent Technology (Shenzhen) Company Limited" → Tencent Technology.
+func signerName(s string) string {
+	if i := strings.IndexAny(s, "(（,"); i > 0 {
+		s = s[:i]
+	}
+	s = strings.TrimSpace(s)
+	for _, w := range []string{" Company Limited", " Co., Ltd.", " Co.,Ltd.", " Limited", " Ltd.", " Ltd", " Inc.", " Inc", " LLC", " Corporation", " Corp."} {
+		s = strings.TrimSuffix(s, w)
+	}
+	return s
+}
+
 // Ask holds a connection of app until the user answers or timeout passes.
 // A second connection of the same app joins the open prompt. with fills in
 // more about the connection (its command line) when a prompt is made.
@@ -84,6 +116,7 @@ func (m *Manager) Ask(app apitypes.App, domain string, timeout time.Duration, w 
 	now := m.now()
 	e = &entry{p: apitypes.Prompt{ID: newID(), AppID: appID, AppName: appName, AppPath: app.Path, Domain: domain,
 		Caution: caution(app), Signer: app.TeamID, Vendor: app.Vendor, Created: now, Expires: now.Add(timeout), Waiting: 1}, waiters: []Waiter{w}}
+	e.p.Advice, e.p.AdviceWhy = advise(app)
 	for _, f := range with {
 		f(&e.p)
 	}

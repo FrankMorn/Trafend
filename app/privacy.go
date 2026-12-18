@@ -497,17 +497,13 @@ func (st *state) notifyPrivacy(r apitypes.PrivacyReport) {
 	title := "隐私体检有新发现"
 	for _, f := range fresh {
 		if f.Level == "alert" {
-			title = "隐私体检发现可能在监视你的软件或设置"
+			title = "发现可能在监视你的软件"
 			break
 		}
 	}
-	body := "「" + fresh[0].Title + "」"
-	if fresh[0].Sees != "" {
-		body += "：能看到" + fresh[0].Sees
-	}
+	body := fresh[0].Title
 	if len(fresh) > 1 {
-		body += fmt.Sprintf("。另有 %d 处", len(fresh)-1)
+		body += fmt.Sprintf(" · 还有 %d 处", len(fresh)-1)
 	}
-	body += "。点这里查看。"
 	mygo.NewNotification(mygo.NotificationOptions{ID: "privacy", Title: title, Body: body}).Show()
 }

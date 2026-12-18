@@ -468,12 +468,12 @@ func (st *state) notifyRisk(r apitypes.RiskReport) {
 		return // on screen already
 	}
 	st.riskToldAt = time.Now()
-	body := fresh[0].AppName + "：" + fresh[0].Title
+	// a glance: who, what; the rest is on the page the click opens
+	body := fresh[0].Title
 	if len(fresh) > 1 {
-		body += fmt.Sprintf("。另有 %d 件", len(fresh)-1)
+		body += fmt.Sprintf(" · 还有 %d 件", len(fresh)-1)
 	}
-	body += "。认识它就不用管，点这里查看。"
-	mygo.NewNotification(mygo.NotificationOptions{ID: "risk", Title: "有个应用的联网行为值得留意", Body: body}).Show()
+	mygo.NewNotification(mygo.NotificationOptions{ID: "risk", Title: fresh[0].AppName + " 的联网值得留意", Body: body}).Show()
 }
 
 // flagTags are a log row's tags: 新地方, 像心跳…

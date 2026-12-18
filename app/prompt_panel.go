@@ -176,23 +176,20 @@ func (st *state) placePanel(h int) {
 // carries a warning or a hint (promptCard).
 func (st *state) panelHeight(p apitypes.Prompt) int {
 	h := panelH
-	if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
-		h += 36
-	}
 	if strings.HasPrefix(p.AppID, "dev:") && !st.settingBool("dev.mode") {
 		h += 26
-	}
-	if p.Caution != "" {
-		h += 36
-	}
-	if background(p) {
-		h += 36
 	}
 	if _, ok := st.groupOf(p); ok && len(st.r.prompts) >= 2 {
 		h += 26
 	}
 	if st.promptMore == p.ID {
 		h += 18
+		if p.Signer != "" {
+			h += 18
+		}
+		if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
+			h += 18
+		}
 		if p.Cmdline != "" {
 			h += 36
 		}
@@ -207,15 +204,12 @@ func (st *state) panelHeight(p apitypes.Prompt) int {
 
 // promptNote is the line above the buttons: time left, what happens then.
 func (st *state) promptNote(p apitypes.Prompt, secs int) string {
-	note := fmt.Sprintf("%d 秒后自动拒绝这次连接", secs)
+	note := fmt.Sprintf("%d 秒后自动拒绝", secs)
 	if p.Expired {
-		note = "你不在时，这次连接已被拒绝。现在选择，下次照办"
-	} else if st.r.status.Platform == "wfp" {
-		// the first connection is cut already (design §5.3)
-		note += "，允许后它重连即可"
+		note = "你不在时已先拒绝，现在选择下次照办"
 	}
 	if n := len(st.r.prompts) - 1; n > 0 {
-		note += fmt.Sprintf(" · 另有 %d 项待确认", n)
+		note += fmt.Sprintf(" · 还有 %d 个", n)
 	}
 	return note
 }
@@ -252,12 +246,19 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 					ui.Text(c, p.AppName).FontSize(14).FontWeight(600).SingleLine()
 					ui.Text(c, " 想要联网").FontSize(14).PreserveSpaces().Shrink(0)
 				})
-				who, signed := signerLine(p)
-				col := tk.TextTertiary
-				if !signed {
-					col = tk.TextSecondary
-				}
-				ui.Text(c, who).FontSize(12).TextColor(col).SingleLine()
+				adv, why := advice(p)
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+					switch adv {
+					case "allow":
+						ui.Icon(c, lucide.CircleCheck()).FontSize(13).TextColor(tk.Success).Shrink(0)
+						ui.Text(c, "建议允许 · "+why).FontSize(12).TextColor(tk.TextSecondary).SingleLine().Shrink(1).MinWidth(0)
+					case "deny":
+						ui.Icon(c, lucide.TriangleAlert()).FontSize(13).TextColor(tk.Warning).Shrink(0)
+						ui.Text(c, "建议拒绝 · "+why).FontSize(12).TextColor(tk.Warning).SingleLine().Shrink(1).MinWidth(0)
+					default:
+						ui.Text(c, why).FontSize(12).TextColor(tk.TextTertiary).SingleLine().Shrink(1).MinWidth(0)
+					}
+				}).Tooltip(why)
 			})
 			close := ui.ButtonBase(c.Key("later")).Label("稍后决定").Size(22, 22).Radius(6).Center().
 				Cursor(ui.CursorPointer).Tooltip("稍后决定（这次先拒绝）").AlignSelf(ui.Start)
@@ -275,20 +276,18 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			if p.Domain != "" {
 				target = "连接 " + p.Domain
 			}
-			ui.Text(c, target).FontSize(13).SingleLine()
 			if background(p) {
-				ui.Text(c, "后台任务：开机或定时自动运行，你不在时也会联网。").
-					FontSize(12).LineHeight(1.5).TextColor(tk.TextSecondary)
+				target += " · 后台任务"
 			}
-			if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
-				// recognized, but not where installed software lives
-				ui.Text(c, "名字像 VPN 或代理软件，却在下载或临时文件夹里。确认是你自己装的再允许。").
-					FontSize(12).TextColor(tk.Warning)
-			}
-			if p.Caution != "" {
-				ui.Text(c, p.Caution).FontSize(12).LineHeight(1.5).TextColor(tk.Warning)
-			}
+			ui.Text(c, target).FontSize(13).SingleLine()
 			if st.promptMore == p.ID {
+				if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
+					// recognized, but not where installed software lives
+					ui.Text(c, "名字像 VPN 或代理软件，却在下载或临时文件夹里").FontSize(12).TextColor(tk.Warning)
+				}
+				if p.Signer != "" {
+					ui.Text(c, "数字签名："+p.Signer).FontSize(12).TextColor(tk.TextTertiary).SingleLine()
+				}
 				st.pathLink(c, tk, p.AppPath, 12)
 				if p.Cmdline != "" {
 					ui.Text(c, p.Cmdline).FontSize(12).TextColor(tk.TextTertiary).MaxLines(2).Selectable()
@@ -353,27 +352,38 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 				deny, allow = apitypes.DecideDeny, apitypes.DecideAllow
 				denyLabel, allowLabel = "始终拒绝", "始终允许"
 			}
-			if action.Button(c, denyLabel, action.ButtonProps{Size: theme.Small}).Clicked() {
+			// the advised choice is the strong one; allowing stays one
+			// click either way, nothing is chosen for the user
+			dv, av := action.ButtonProps{Size: theme.Small}, action.ButtonProps{Variant: action.Primary, Size: theme.Small}
+			if adv, _ := advice(p); adv == "deny" {
+				dv, av = av, dv
+			}
+			if action.Button(c, denyLabel, dv).Clicked() {
 				st.answerFromPanel(p, deny)
 			}
-			if action.Button(c, allowLabel, action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Clicked() {
+			allowTip := ""
+			if st.r.status.Platform == "wfp" {
+				allowTip = "第一次连接已被拦下，允许后它重新连接即可"
+			}
+			if action.Button(c, allowLabel, av).Tooltip(allowTip).Clicked() {
 				st.answerFromPanel(p, allow)
 			}
 		})
 	})
 }
 
-// signerLine says who signed the program, as far as its signature shows;
-// signed is false without a signature.
-func signerLine(p apitypes.Prompt) (string, bool) {
+// advice is the panel's second line: what the facts suggest and why, or
+// who signed the program when they suggest nothing.
+func advice(p apitypes.Prompt) (string, string) {
 	switch {
-	case p.Signer != "" && strings.ContainsAny(p.Signer, " .,") || p.Signer != "" && p.Vendor == "":
-		return "数字签名：" + p.Signer, true
+	case p.Advice != "":
+		return p.Advice, p.AdviceWhy
+	case p.Caution != "": // a core from before advice
+		return "deny", "没签名，不像正常安装"
 	case p.Signer != "":
-		// macOS: a team ID; the vendor name is the app's own word
-		return "有数字签名 · " + p.Vendor, true
+		return "", "数字签名：" + p.Signer + " · 不认识就拒绝"
 	}
-	return "没有数字签名，无法确认开发者", false
+	return "", "没有数字签名，无法确认开发者"
 }
 
 func (st *state) answerFromPanel(p apitypes.Prompt, decision string) {

@@ -24,7 +24,7 @@ func TestPromptPanel(t *testing.T) {
 	}
 	pt.Frame()
 	texts := strings.Join(pt.Texts(), " | ")
-	if !strings.Contains(texts, p.AppName) || !strings.Contains(texts, "秒后自动拒绝这次连接") {
+	if !strings.Contains(texts, p.AppName) || !strings.Contains(texts, "秒后自动拒绝") {
 		t.Fatalf("panel texts: %s", texts)
 	}
 	// the path is a detail
