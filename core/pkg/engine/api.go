@@ -265,6 +265,8 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 		}
 		return e.setTrust(p.Signer, p.Trust), nil
 
+	case apitypes.MNetEnv, apitypes.MNetEnvSetType:
+		return e.handleNetEnv(method, params)
 	case apitypes.MRiskGet:
 		return e.riskReport(), nil
 	case apitypes.MRiskAck:

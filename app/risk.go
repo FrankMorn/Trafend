@@ -590,6 +590,9 @@ func dotLevel(f apitypes.RiskFinding) string {
 // ackText is the answer to a finding: someone probing from outside is
 // not "normal", only seen.
 func ackText(f apitypes.RiskFinding) string {
+	if s := netAck(f); s != "" {
+		return s
+	}
 	if probing(f) {
 		return "知道了"
 	}

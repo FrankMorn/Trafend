@@ -65,6 +65,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 				if s, ok := st.setting("filter.newApps"); ok {
 					st.enumField(c, fld, s, 240)
 				}
+				st.netSetting(c, fld)
 				if len(st.r.trust) > 0 {
 					fld("trust", "信任的开发者", "这些开发者的应用首次联网时直接允许", "", func() {
 						ui.Row(c).Gap(6).Wrap().MaxWidth(360).Children(func() {

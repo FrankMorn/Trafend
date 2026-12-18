@@ -117,6 +117,23 @@ func TestSnapshots(t *testing.T) {
 		h.tt.SetSize(1120, 1400)
 		shot(mode + "-home-risk")
 		h.tt.SetSize(1120, 760)
+		st.r.netenv = sampleNetEnv()
+		shot(mode + "-home-network")
+		st.goTo(route{page: "privacy"})
+		h.settle()
+		st.r.netenv, st.r.risk = sampleHomeEnv(), sampleNetRisk()
+		h.tt.SetSize(1120, 2600)
+		shot(mode + "-privacy-network")
+		st.r.netenv, st.r.risk = sampleNetEnv(), sampleRisk()
+		st.privOpen = map[string]bool{"net:devices": true}
+		shot(mode + "-privacy-network-public")
+		st.privOpen = nil
+		st.r.netenv = apitypes.NetEnv{}
+		shot(mode + "-privacy-nonetwork")
+		h.tt.SetSize(1120, 760)
+		st.r.risk = sampleRisk()
+		st.goTo(route{page: "home"})
+		h.settle()
 		if len(st.r.apps) > 0 {
 			id := st.r.apps[0].ID
 			st.goTo(route{page: "app", appID: id})

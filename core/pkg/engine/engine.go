@@ -103,6 +103,7 @@ type Engine struct {
 	icpt     platform.Interceptor
 	caps     platform.Capabilities
 	portal   netenv.Detector
+	net      netState // the network watch (网络环境)
 	checker  status.SelfChecker
 	features features.Gate
 
@@ -686,6 +687,7 @@ func (e *Engine) startNetenv(context.Context) error {
 		e.selfCheck = "pending"
 		return nil
 	}
+	e.startNetEnv()
 	w := &netenv.Watcher{OnChange: e.networkChanged}
 	e.tasks.Go("netenv.watch", w.Run)
 	e.tasks.Go("netenv.first", func(ctx context.Context) error {
@@ -709,6 +711,7 @@ func (e *Engine) networkChanged() {
 		e.log.Warn("system DNS", "err", err)
 	}
 	e.pickDNS(ctx, true)
+	e.readNetwork(ctx)
 	e.checkPortal(ctx)
 	e.RunSelfCheck(ctx)
 }
@@ -1071,7 +1074,8 @@ func (e *Engine) blockInbound(p *platform.Process) bool {
 		return false
 	}
 	// a denied app is stopped both ways
-	return a.State == apitypes.Denied || e.cfg.Bool(config.BlockInbound, a.Overrides)
+	// on a public network, when the user keeps that setting on
+	return a.State == apitypes.Denied || e.cfg.Bool(config.BlockInbound, a.Overrides) || e.netTight()
 }
 
 // prejudge: would every connection of this program, just started, be
