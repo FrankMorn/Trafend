@@ -40,3 +40,35 @@ func TestOnceForTheRun(t *testing.T) {
 		t.Fatalf("after it quit: %v (should ask again)", d)
 	}
 }
+
+// TestPrejudge: an undecided app is stopped as it starts; an allowed one,
+// or one allowed for this run, is not.
+func TestPrejudge(t *testing.T) {
+	e, _, _ := start(t)
+	if !e.prejudge(zoom) {
+		t.Fatal("a new app is not stopped ahead")
+	}
+	if e.prejudge(safari) {
+		t.Fatal("an Apple app (allowed) is stopped ahead")
+	}
+	a, _ := e.apps.Resolve(zoom)
+	e.runs.alive = func(int, int64) bool { return true }
+	e.runs.set(a.ID, true, zoom)
+	if e.prejudge(zoom) {
+		t.Fatal("allowed for this run, still stopped ahead")
+	}
+	e.runs.clear(a.ID)
+	e.apps.SetState(a.ID, apitypes.Allowed)
+	if e.prejudge(zoom) {
+		t.Fatal("an allowed app is stopped ahead")
+	}
+}
+
+func TestPrejudgeDenied(t *testing.T) {
+	e, _, _ := start(t)
+	a, _ := e.apps.Resolve(zoom)
+	e.apps.SetState(a.ID, apitypes.Denied)
+	if !e.prejudge(zoom) {
+		t.Fatal("a denied app is not stopped ahead")
+	}
+}

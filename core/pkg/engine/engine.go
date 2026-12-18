@@ -982,7 +982,42 @@ func (e *Engine) Resume() {
 type handler struct{ e *Engine }
 
 func (h handler) NewFlow(f platform.Flow) platform.Decision { return h.e.newFlow(f) }
-func (h handler) FlowStats(id uint64, in, out int64)        { h.e.netlog.Bytes(id, in, out) }
+func (h handler) Prejudge(p *platform.Process) bool         { return h.e.prejudge(p) }
+
+// prejudge: would every connection of this program, just started, be
+// stopped — it is denied, or undecided and would be asked about? Then a
+// platform that cannot hold connections stops them before the first
+// leaves (platform.Prejudger).
+func (e *Engine) prejudge(p *platform.Process) bool {
+	if p == nil || p.Path == "" || e.pipe == nil || e.isPaused() {
+		return false
+	}
+	a := e.apps.Peek(p)
+	if a.State == apitypes.Denied && !a.System && a.ID != apps.SelfID {
+		return true
+	}
+	if e.cfg.String(config.NewApps, nil) != "ask" {
+		return false
+	}
+	if a.State != apitypes.Undecided || a.System || a.ID == apps.SelfID || strings.HasPrefix(a.ID, apps.DevPrefix) {
+		return false // dev tools: developer mode lets some of their connections through
+	}
+	if (e.learning() && e.learnable(p)) || e.allowedLauncher(p) != "" {
+		return false
+	}
+	if allow, ok := e.runs.get(a.ID, nil); ok {
+		return !allow
+	}
+	return true
+}
+
+// release tells a platform that stops apps ahead that the app may connect.
+func (e *Engine) release(path string) {
+	if r, ok := e.interceptor().(platform.AppReleaser); ok && path != "" {
+		r.ReleaseApp(path)
+	}
+}
+func (h handler) FlowStats(id uint64, in, out int64) { h.e.netlog.Bytes(id, in, out) }
 func (h handler) FlowClosed(id uint64) {
 	h.e.netlog.End(id)
 	h.e.mu.Lock()
@@ -1080,6 +1115,9 @@ func (e *Engine) ask(f platform.Flow, s verdict.Subject, conn apitypes.Connectio
 		if o.Decision == apitypes.DecideOnce || o.Decision == apitypes.DecideDenyOnce {
 			e.runs.set(s.App.ID, o.Decision == apitypes.DecideOnce, f.Proc)
 		}
+		if (o.Decision == apitypes.DecideOnce || o.Decision == apitypes.DecideAllow) && f.Proc != nil {
+			e.release(f.Proc.Path)
+		}
 		if o.Decision == "" && by != "" {
 			v, r = apitypes.Allow, launcherReason(by)
 		}
@@ -1152,6 +1190,9 @@ func outcomeVerdict(o prompt.Outcome) (apitypes.Verdict, apitypes.Reason) {
 
 // appChanged closes the app's prompt and re-judges its live connections.
 func (e *Engine) appChanged(a apitypes.App) {
+	if a.State == apitypes.Allowed {
+		e.release(a.Path)
+	}
 	if a.State != apitypes.Undecided {
 		e.runs.clear(a.ID)
 		e.prompts.Drop(a.ID, a.State == apitypes.Allowed)

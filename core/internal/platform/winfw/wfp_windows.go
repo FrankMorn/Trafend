@@ -140,6 +140,7 @@ type wfpFlow struct {
 	blocked  bool
 	in, out  int64
 	reported [2]int64
+	rule     *blockKey // the block filter that stopped it (asked again)
 }
 
 // startedProc is a process seen starting.
@@ -158,7 +159,8 @@ type kernelEvent struct {
 }
 
 // blockKey is what one block filter covers: an app's connections to (or
-// from) one address.
+// from) one address; with no address, all its outgoing ones (an app
+// stopped as it started, see prejudge).
 type blockKey struct {
 	appID   string
 	remote  netip.Addr
@@ -190,6 +192,7 @@ type WFP struct {
 	raw     atomic.Int64
 	appIDs  map[string]string // program path → WFP app ID
 	started map[uint32]startedProc
+	descs   map[string]describedFile // program path → file details (prejudge)
 
 	mu      sync.Mutex
 	flows   map[tuple]*wfpFlow
@@ -241,6 +244,7 @@ func (w *WFP) Start(ctx context.Context, h platform.Handler) error {
 	w.kernel = make(chan kernelEvent, 16384)
 	w.appIDs = map[string]string{}
 	w.started = map[uint32]startedProc{}
+	w.descs = map[string]describedFile{}
 	fail := func(err error) error {
 		w.close()
 		activeWFP.Store(nil)
@@ -477,9 +481,114 @@ func (w *WFP) processStarted(ev etwEvent) {
 	if name == "" {
 		return
 	}
+	path := w.dosPath(name)
 	w.mu.Lock()
-	w.started[pid] = startedProc{w.dosPath(name), time.Now()}
+	w.started[pid] = startedProc{path, time.Now()}
 	w.mu.Unlock()
+	if pj, ok := w.h.(platform.Prejudger); ok && !strings.HasPrefix(strings.ToLower(path), systemRoot) {
+		go w.prejudge(pj, pid, path)
+	}
+}
+
+// prejudge asks the core about a program as it starts: one the user has
+// not decided on is stopped before its first connection leaves (ETW
+// reports connections only once made: a short request, an update
+// check, would get through). Its first stopped connection asks.
+func (w *WFP) prejudge(pj platform.Prejudger, pid uint32, path string) {
+	proc := w.described(path)
+	if proc == nil {
+		return
+	}
+	p := *proc
+	p.PID = int(pid)
+	if !pj.Prejudge(&p) {
+		return
+	}
+	if id := w.appID(path); id != "" {
+		w.blockApp(id)
+	}
+}
+
+// described is a program's file details, kept a while: programs start
+// again and again, and checking a signature takes time.
+func (w *WFP) described(path string) *platform.Process {
+	w.mu.Lock()
+	d, ok := w.descs[path]
+	w.mu.Unlock()
+	if ok && time.Since(d.at) < 10*time.Minute {
+		return d.p
+	}
+	p := &platform.Process{}
+	describeFile(p, path)
+	w.mu.Lock()
+	if len(w.descs) > 2048 {
+		clear(w.descs)
+	}
+	w.descs[path] = describedFile{p, time.Now()}
+	w.mu.Unlock()
+	return p
+}
+
+type describedFile struct {
+	p  *platform.Process
+	at time.Time
+}
+
+// blockApp stops all outgoing connections of an app.
+func (w *WFP) blockApp(appID string) {
+	k := blockKey{appID: appID}
+	w.mu.Lock()
+	if b, ok := w.blocks[k]; ok {
+		b.lastHit = time.Now()
+		w.mu.Unlock()
+		return
+	}
+	b := &blockFilter{kernel: map[uint64]bool{}, lastHit: time.Now()}
+	w.blocks[k] = b
+	sess := w.sess
+	w.mu.Unlock()
+	if sess == nil {
+		return
+	}
+	for _, layer := range []wf.LayerID{wf.LayerALEAuthConnectV4, wf.LayerALEAuthConnectV6} {
+		guid, err := windows.GenerateGUID()
+		if err != nil {
+			continue
+		}
+		r := &wf.Rule{ID: wf.RuleID(guid), Name: "Trafend 等你决定", Layer: layer, Sublayer: wfpSublayer, Provider: wfpProvider,
+			Weight: 1000, Action: wf.ActionBlock, Conditions: []*wf.Match{
+				{Field: wf.FieldALEAppID, Op: wf.MatchTypeEqual, Value: appID},
+			}}
+		if err := sess.AddRule(r); err != nil {
+			w.Log.Warn("WFP: app block filter", "app", appID, "err", err)
+			continue
+		}
+		w.mu.Lock()
+		b.ids = append(b.ids, r.ID)
+		b.kernel[r.KernelID] = true
+		w.byRule[r.KernelID] = k
+		w.mu.Unlock()
+	}
+}
+
+// ReleaseApp lifts the filters that stop the app at path: the user
+// allowed it (platform.AppReleaser).
+func (w *WFP) ReleaseApp(path string) {
+	id := w.appID(path)
+	if id == "" {
+		return
+	}
+	w.mu.Lock()
+	var keys []blockKey
+	for k := range w.blocks {
+		if k.appID == id {
+			keys = append(keys, k)
+		}
+	}
+	w.mu.Unlock()
+	for _, k := range keys {
+		w.unblock(k)
+	}
 }
 
 // imageName finds the NT path (\Device\…) in a process start event.
@@ -563,7 +672,7 @@ func (w *WFP) dropped(e netEvent) {
 		return
 	}
 	b.asking, b.lastAsk = true, now
-	f := &wfpFlow{id: w.nextID.Add(1), t: e.t, v6: e.v6, inbound: e.inbound, appID: e.appID, at: now, blocked: true}
+	f := &wfpFlow{id: w.nextID.Add(1), t: e.t, v6: e.v6, inbound: e.inbound, appID: e.appID, at: now, blocked: true, rule: &k}
 	w.byID[f.id] = f
 	w.mu.Unlock()
 	go w.judge(f, true)
@@ -601,6 +710,9 @@ func (w *WFP) judge(f *wfpFlow, again bool) {
 		Proc: proc, Self: pid != 0 && pid == w.self}
 	d := w.h.NewFlow(fl)
 	k := blockKey{f.appID, f.t.remote.Addr(), f.inbound}
+	if f.rule != nil {
+		k = *f.rule
+	}
 	if again {
 		w.mu.Lock()
 		if b, ok := w.blocks[k]; ok {

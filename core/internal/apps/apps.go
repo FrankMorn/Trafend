@@ -472,3 +472,37 @@ func (s *Store) SetKV(key, value string) {
 	}
 	s.db.Exec(`INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
 }
+
+// Peek is the app a process would resolve to, without recording anything:
+// a program starting may never connect. An app not seen yet comes back
+// as Resolve would make it (undecided, unless an earlier version, a
+// sibling or its toolchain was decided).
+func (s *Store) Peek(p *platform.Process) apitypes.App {
+	id := s.Fingerprint(p)
+	if p != nil && known.SystemService(exeName(p.Path)) {
+		id = SystemID
+	}
+	if p != nil && s.self != nil && s.self(p) {
+		id = SelfID
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if a, ok := s.apps[id]; ok {
+		return *a
+	}
+	a := &apitypes.App{ID: id, State: apitypes.Undecided}
+	describe(a, p)
+	if o := s.sibling(a); o != nil {
+		a.State = o.State
+	}
+	tool, _, project := strings.Cut(strings.TrimPrefix(id, DevPrefix), ":")
+	if o, ok := s.apps[DevPrefix+tool]; ok && project && strings.HasPrefix(id, DevPrefix) {
+		a.State = o.State
+	}
+	for _, old := range s.legacyIDs(p) {
+		if o := s.apps[old]; a.State == apitypes.Undecided || o.State == apitypes.Denied {
+			a.State = o.State
+		}
+	}
+	return *a
+}

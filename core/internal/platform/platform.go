@@ -105,6 +105,20 @@ type Handler interface {
 	DNSQuery(raw []byte, proc *Process) []byte
 }
 
+// Prejudger is a Handler that can say, as a program starts, that all its
+// connections would be stopped: the app is denied, or undecided and would
+// be asked about. A platform that cannot hold connections then stops them
+// before the first leaves, and reports the first one stopped (NewFlow).
+type Prejudger interface {
+	Prejudge(p *Process) bool
+}
+
+// AppReleaser is an Interceptor that stops apps ahead (see Prejudger):
+// the core says when the app at path may connect again.
+type AppReleaser interface {
+	ReleaseApp(path string)
+}
+
 // TLSObserver is a Handler that also wants what a flow's TLS handshake
 // says in the clear (platforms that see the packets call it once per flow).
 type TLSObserver interface {
