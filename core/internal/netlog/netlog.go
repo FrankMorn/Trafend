@@ -72,6 +72,9 @@ var Migrations = []string{
 	`ALTER TABLE connections ADD COLUMN cmdline TEXT NOT NULL DEFAULT '';
 	ALTER TABLE connections ADD COLUMN dir TEXT NOT NULL DEFAULT '';
 	ALTER TABLE connections ADD COLUMN started_by TEXT NOT NULL DEFAULT '';`,
+	// "正在联网" looks connections up by their end: without an index that
+	// read the whole log every two seconds
+	`CREATE INDEX connections_end ON connections(end);`,
 }
 
 // AppLookup resolves an app ID to its profile (names for the summary).
@@ -136,6 +139,11 @@ func New(db *sql.DB, bus *runtime.Bus, apps AppLookup, logger *slog.Logger) (*Lo
 		return nil, err
 	}
 	l.nextID.Store(max.Int64)
+	// connections still open when Trafend last stopped or crashed: they
+	// ended then, not now, and must not show as online forever
+	if _, err := db.Exec(`UPDATE connections SET end = start WHERE end = 0`); err != nil {
+		return nil, err
+	}
 	return l, nil
 }
 
@@ -378,6 +386,10 @@ func (l *Log) Run(ctx context.Context) error {
 	defer sec.Stop()
 	defer minute.Stop()
 	defer hour.Stop()
+	// who went where before today: read once a day ahead of the flow
+	// picture asking, a scan of the whole log
+	warm := func() { go l.seenBefore(dayStart(l.now())) }
+	warm()
 	for {
 		select {
 		case <-ctx.Done():
@@ -394,6 +406,7 @@ func (l *Log) Run(ctx context.Context) error {
 				l.logger.Error("netlog flush", "err", err)
 			}
 			l.expire()
+			warm()
 		case <-hour.C:
 			if err := l.Cleanup(); err != nil {
 				l.logger.Error("netlog cleanup", "err", err)

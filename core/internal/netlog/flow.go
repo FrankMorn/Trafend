@@ -48,7 +48,10 @@ func (l *Log) Flow(live, replay bool) (apitypes.FlowMap, error) {
 	day := dayStart(now)
 	where, arg := `start >= ?`, day.UnixMilli()
 	if live {
-		where, arg = `(end = 0 OR end >= ?)`, now.Add(-time.Minute).UnixMilli()
+		// by the end index (an OR here reads the whole log)
+		where = `id IN (SELECT id FROM connections WHERE end = 0
+			UNION ALL SELECT id FROM connections WHERE end >= ?)`
+		arg = now.Add(-time.Minute).UnixMilli()
 		replay = false
 	}
 	rows, err := l.db.Query(`SELECT app_id, app_name, domain, remote_ip, verdict = 'block',
