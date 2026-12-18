@@ -148,13 +148,13 @@ func TestPagesAgainstCore(t *testing.T) {
 
 	// pause and resume from home
 	h.click("概览")
-	h.click("暂停保护")
+	h.click("保护开关") // off: asks for how long
 	h.click("15 分钟")
 	if !st.r.status.Paused {
 		t.Fatal("not paused")
 	}
 	h.must("保护已暂停")
-	h.click("恢复保护")
+	h.click("保护开关") // on again
 	if st.r.status.Paused {
 		t.Fatal("not resumed")
 	}

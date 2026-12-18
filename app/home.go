@@ -105,12 +105,15 @@ func (st *state) homePage(c *ui.Context, tk *theme.Tokens) {
 				title = "部分保护功能未启用"
 			}
 			ui.Text(c, title).FontSize(26).LineHeight(1.35).LetterSpacing(-0.26).FontWeight(600).Grow(1)
-			if off {
-				if action.Button(c, "恢复保护", action.ButtonProps{Variant: action.Filled, Size: theme.Small}).Clicked() {
+			// one switch: off asks for how long (and stays on until that
+			// is chosen); on resumes
+			on := !off
+			if switchChanged(c, &on, "保护开关") {
+				if on {
 					st.resume()
+				} else {
+					st.pauseOpen = true
 				}
-			} else if action.Button(c, "暂停保护", action.ButtonProps{Variant: action.Filled, Size: theme.Small}).Clicked() {
-				st.pauseOpen = true
 			}
 		})
 		ui.Text(c, s.Text).FontSize(14).TextColor(tk.TextTertiary).Margin(4, 0, 24, 0)
