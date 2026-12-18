@@ -128,14 +128,14 @@ func (st *state) disableService() {
 var embedded *engine.Engine
 
 // startEmbedded runs the core inside the app. On Windows it intercepts
-// for real with WinDivert (needs administrator rights and the driver files
-// next to the program); otherwise, or when that fails, the simulator stands
+// for real with Windows' filtering engine (needs administrator rights);
+// otherwise, or when that fails, the simulator stands
 // in and the app says so (st.r.intercept).
 func (st *state) startEmbedded(simulate time.Duration) error {
 	mode, why := "simulator", ""
 	var e *engine.Engine
 	if goruntime.GOOS == "windows" && !st.forceSim && simulate == 0 {
-		icpt, err := engine.WinDivert(service.WinDivertDir())
+		icpt, err := engine.WFP()
 		if err == nil {
 			// real records apart from the simulated ones, unless -data says
 			dir := st.dataDir

@@ -82,6 +82,18 @@ func WinDivert(dir string) (platform.Interceptor, error) {
 	return icpt, nil
 }
 
+// WFP is the Windows interception layer without a driver of Trafend's:
+// Windows' own filtering engine, driven from user mode. It cannot hold a
+// connection while the user decides, nor filter DNS. Starting it needs
+// administrator rights.
+func WFP() (platform.Interceptor, error) {
+	icpt, err := windivert.NewWFP(nil)
+	if err != nil {
+		return nil, err
+	}
+	return icpt, nil
+}
+
 // ErrNeedAdmin is returned (wrapped) by Start when the WinDivert driver
 // cannot be loaded without administrator rights.
 var ErrNeedAdmin = windivert.ErrNeedAdmin

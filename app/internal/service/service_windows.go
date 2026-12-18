@@ -37,8 +37,14 @@ import (
 
 const serviceName = "TrafendCore"
 
-// serviceFiles are copied next to the service's Trafend.exe.
-var serviceFiles = []string{"WinDivert.dll", "WinDivert64.sys", "WinDivert-LICENSE.txt"}
+// serviceFiles are copied next to the service's Trafend.exe: none, now
+// that Windows' own filtering engine (WFP) intercepts.
+var serviceFiles = []string{}
+
+// oldFiles are what earlier versions put there (the WinDivert driver): the
+// service removes them when installed. A loaded driver keeps its file
+// until Windows restarts.
+var oldFiles = []string{"WinDivert.dll", "WinDivert64.sys", "WinDivert-LICENSE.txt", "WinDivert64.sys.new"}
 
 // serviceDir is where the service's program lives.
 func serviceDir() string {
@@ -167,8 +173,7 @@ func (coreService) Execute(_ []string, req <-chan svc.ChangeRequest, status chan
 	if secureErr != nil {
 		log.Warn("could not limit access to the data folder", "err", secureErr)
 	}
-	exe, _ := os.Executable()
-	icpt, err := engine.WinDivert(filepath.Dir(exe))
+	icpt, err := engine.WFP()
 	if err != nil {
 		report("Trafend: %v", err)
 		return true, 1
@@ -248,6 +253,9 @@ func installService() error {
 		if err := copyFile(from, filepath.Join(dir, f)); err != nil {
 			return fmt.Errorf("复制 %s：%w（可能被杀毒软件隔离了）", f, err)
 		}
+	}
+	for _, f := range oldFiles {
+		os.Remove(filepath.Join(dir, f))
 	}
 	bin := filepath.Join(dir, "Trafend.exe")
 	s, err := m.OpenService(serviceName)

@@ -24,3 +24,8 @@ var (
 
 // FileInfo is only known on Windows.
 func FileInfo(string) (signer, product, company string) { return "", "", "" }
+
+// NewWFP is only available on Windows.
+func NewWFP(log *slog.Logger) (platform.Interceptor, error) {
+	return nil, errors.New("WFP is Windows only")
+}
