@@ -51,6 +51,11 @@ type Pipeline struct {
 	Lists    *lists.Lists
 	Deciders []Decider
 	Kill     atomic.Bool // the emergency "cut all" switch
+	// Schedule says whether an app's schedule forbids it now, and why;
+	// Metered whether it is paused on a metered network now. Set by the
+	// engine; nil: no such rules (timed.go).
+	Schedule func(apitypes.App) (string, bool)
+	Metered  func(apitypes.App) bool
 
 	mu       sync.RWMutex
 	portalOK map[string]bool // captive portal domains allowed for now
@@ -129,6 +134,8 @@ func New(cfg *config.Config, l *lists.Lists) *Pipeline {
 		{apitypes.DeciderInternal, decideInternal},
 		{apitypes.DeciderKill, decideKill},
 		{apitypes.DeciderAppOff, decideAppOff},
+		{apitypes.DeciderSchedule, decideSchedule},
+		{apitypes.DeciderMetered, decideMetered},
 		{apitypes.DeciderRules, decideRules},
 		{apitypes.DeciderScope, decideScope},
 		{apitypes.DeciderBypass, decideBypass},

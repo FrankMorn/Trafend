@@ -320,6 +320,8 @@ type Status struct {
 	// DNSFallback: the encrypted resolvers are unreachable and the
 	// network's own DNS answers for now (hotel Wi-Fi before login).
 	DNSFallback bool `json:"dnsFallback,omitempty"`
+	// Metered: the network is paid by the amount used (计费网络).
+	Metered bool `json:"metered,omitempty"`
 }
 
 // ReasonCount is a count of blocks for one reason.
@@ -898,3 +900,72 @@ type TelemetryGuess struct {
 	Conns   int    `json:"conns"`
 	Out     int64  `json:"out"`
 }
+
+// ---- metered networks and schedules (计费网络省流, 定时规则) ----
+
+// Deciders of the user's own time and network rules.
+const (
+	DeciderMetered  = "metered"  // paused while the network is metered
+	DeciderSchedule = "schedule" // the app's schedule forbids it now
+)
+
+// MeteredState is whether the network is paid by the amount used now, and
+// which apps stop on such a network.
+type MeteredState struct {
+	Metered bool   `json:"metered"`
+	Why     string `json:"why,omitempty"`  // windows (the system says so), hotspot (a phone's), mobile (mobile data)
+	Text    string `json:"text,omitempty"` // in words: 手机热点
+	// Pausing: the setting is on and the network is metered: the apps
+	// marked Paused cannot connect now.
+	Pausing bool         `json:"pausing"`
+	Apps    []MeteredApp `json:"apps"` // suggested or chosen, paused first
+}
+
+// MeteredApp is an app that stops, or may stop, on a metered network.
+type MeteredApp struct {
+	AppID     string `json:"appId"`
+	Name      string `json:"name"`
+	Paused    bool   `json:"paused"`              // stops on a metered network
+	Suggested bool   `json:"suggested,omitempty"` // recognised as cloud sync, a game store or an updater
+	Bytes     int64  `json:"bytes,omitempty"`     // used on this metered network in the last 30 minutes
+}
+
+// MeteredUsage: an app used a lot of a metered network (TMetered, event
+// "heavy").
+type MeteredUsage struct {
+	AppID   string `json:"appId"`
+	AppName string `json:"appName"`
+	Bytes   int64  `json:"bytes"`
+	Minutes int    `json:"minutes"` // within this many minutes
+}
+
+// ScheduleRule is a period of the week for one app.
+type ScheduleRule struct {
+	Days []int  `json:"days,omitempty"` // weekdays, 0 Sunday … 6 Saturday; none: every day
+	From string `json:"from"`           // "22:00", local wall-clock time
+	To   string `json:"to"`             // "07:00"; earlier than From: past midnight; equal: all day
+	// Allow: the app may connect only in this period; otherwise it may
+	// not connect in it.
+	Allow bool `json:"allow,omitempty"`
+}
+
+// AppSchedule is an app's schedule and what it means now.
+type AppSchedule struct {
+	AppID   string         `json:"appId"`
+	AppName string         `json:"appName"`
+	Rules   []ScheduleRule `json:"rules"`
+	Texts   []string       `json:"texts"`            // each rule in words: 工作日 09:00–18:00 禁止联网
+	Blocked bool           `json:"blocked"`          // forbidden right now
+	Reason  string         `json:"reason,omitempty"` // why, when blocked
+}
+
+// API methods and topic.
+const (
+	MMeteredGet    = "metered.get"    // → MeteredState
+	MMeteredSetApp = "metered.setApp" // {appId, pause} → MeteredState
+	MSchedules     = "schedule.list"  // → []AppSchedule
+	MScheduleSet   = "schedule.set"   // {appId, rules}: no rules removes the schedule → []AppSchedule
+	// TMetered: event "changed" with MeteredState when the network or the
+	// list changes, "heavy" with MeteredUsage.
+	TMetered = "metered"
+)

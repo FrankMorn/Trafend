@@ -121,6 +121,7 @@ type state struct {
 	weeklyBusy          bool      // a weekly summary is being put together
 	privScanAt          time.Time // when a privacy check was started from here
 	privDoneAt          time.Time // when its result shows (after the scan has shown long enough)
+	tm                  timedUI   // 计费网络 and 定时规则
 
 	aq         appQuery
 	lq         logQuery

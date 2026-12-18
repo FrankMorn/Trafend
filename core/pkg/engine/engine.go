@@ -98,6 +98,8 @@ type Engine struct {
 	persist  persistState
 	expo     exposureState
 	extras   extrasState // camera and microphone, telemetry, leftovers (extras.go)
+	metered  meteredState
+	sched    scheduleState
 	pipe     *verdict.Pipeline
 	prompts  *prompt.Manager
 	netlog   *netlog.Log
@@ -344,6 +346,8 @@ func (e *Engine) startNetlog(context.Context) error {
 	e.netlog.Keep = func() int { return e.cfg.Int(config.HistoryKeepDays) }
 	e.startPrivacy()
 	e.startRisk()
+	e.startMetered()
+	e.startSchedules()
 	// countries of destinations, for the flow picture (downloaded monthly)
 	e.geo = geo.New(e.path("geo"), nil, e.log)
 	if e.opts.DataDir != "" {
@@ -772,7 +776,7 @@ func (e *Engine) Status() apitypes.Status {
 	if e.opts.NoNetwork {
 		ok = true
 	}
-	return status.Compute(status.Inputs{
+	st := status.Compute(status.Inputs{
 		Paused: paused, PausedUntil: until, Captive: e.portal.Last().Captive,
 		ListsReady: e.lists.Ready(), UpstreamOK: ok, UpstreamName: name, SelfCheck: sc,
 		Platform: e.caps.Name, Intercepting: e.caps.Name != "none",
@@ -780,6 +784,8 @@ func (e *Engine) Status() apitypes.Status {
 		DNSFallback: e.resolver.FallingBack(), LearningUntil: learnUntil, Stopped: stopped, StoppedUntil: stopUntil,
 		Problem: problem, ListsProblem: e.lists.Problem(time.Now()), FailOpens: e.failOpens(time.Now()),
 	})
+	st.Metered = e.meteredNow()
+	return st
 }
 
 func (e *Engine) publishStatus() {
@@ -1093,6 +1099,9 @@ func (e *Engine) prejudge(p *platform.Process) bool {
 	a := e.apps.Peek(p)
 	if a.State == apitypes.Denied && !a.System && a.ID != apps.SelfID {
 		return true
+	}
+	if e.timedStops(a) {
+		return true // a schedule's period or metered pausing
 	}
 	if m := e.cfg.String(config.NewApps, nil); m != "ask" && m != "verified" {
 		return false

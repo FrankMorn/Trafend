@@ -165,6 +165,7 @@ func (st *state) attach(c *client.Client) {
 	sub(apitypes.TRisk, func(_ string, data json.RawMessage) { st.riskEvent(data) })
 	sub(apitypes.TExposure, func(_ string, data json.RawMessage) { st.exposureEvent(data); st.trayChanged() })
 	sub(apitypes.TNetEnv, func(_ string, data json.RawMessage) { st.netenvEvent(data) })
+	sub(apitypes.TMetered, st.meteredEvent)
 	sub(apitypes.TPrivacy, func(ev string, data json.RawMessage) { st.privacyEvent(ev, data); st.trayChanged() })
 	sub(apitypes.TLog, func(_ string, data json.RawMessage) {
 		st.r.dirty = true
@@ -201,6 +202,7 @@ func (st *state) refreshAll() {
 	st.loadExposure()
 	st.loadNetenv()
 	st.checkAgents()
+	st.loadTimed()
 	call(st, apitypes.MSimScenarios, nil, func(s []apitypes.SimScenario) { st.r.scenarios = s; st.trayChanged() })
 	st.refreshPage()
 }
@@ -223,6 +225,7 @@ func (st *state) refreshPage() {
 	case "app":
 		st.loadDetail(st.route.appID)
 		st.loadBehavior(st.route.appID)
+		st.loadTimed()
 	case "log":
 		// news comes all the time: reload at most every five seconds
 		if time.Since(st.lastLQT) < 5*time.Second {
@@ -233,6 +236,7 @@ func (st *state) refreshPage() {
 	case "settings":
 		st.loadUsage()
 		st.loadTelemetry()
+		st.loadTimed()
 	case "privacy":
 		st.loadPrivacy()
 		st.loadRisk()
