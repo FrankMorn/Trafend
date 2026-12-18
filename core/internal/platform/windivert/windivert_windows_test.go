@@ -31,6 +31,9 @@ func (nopHandler) DNSQuery([]byte, *platform.Process) []byte { return nil }
 
 func TestLoadAndAdmin(t *testing.T) {
 	w, err := New(resources, nil)
+	if errors.Is(err, ErrFilesMissing) {
+		t.Skip("the package no longer carries WinDivert")
+	}
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
