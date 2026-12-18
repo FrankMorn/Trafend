@@ -408,6 +408,9 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 		}
 		return e.simulate(p.Key)
 	}
+	if res, ok, err := e.handleTimed(method, params); ok {
+		return res, err
+	}
 	return nil, apiError("unknown_method", "unknown method %q", method)
 }
 

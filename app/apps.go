@@ -394,6 +394,7 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 					}
 				})
 			})
+			st.timedSection(c, tk, a.App)
 			if len(st.r.appSet) > 0 {
 				ui.Column(c).Gap(8).Children(func() {
 					section(c, tk, "仅此应用", "", nil)

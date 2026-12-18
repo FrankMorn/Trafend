@@ -43,6 +43,13 @@ const (
 	RiskAlerts      = "risk.alerts"          // how much it says: few, normal, many
 )
 
+// Metered networks (计费网络省流): the user's choice to pause apps and
+// be told about heavy use. The apps to pause are kept by the engine.
+const (
+	MeteredPause = "metered.pause"
+	MeteredAlert = "metered.alert"
+)
+
 // Presets.
 const (
 	Relaxed  = "relaxed"
@@ -135,6 +142,11 @@ var Registry = []Option{
 	// Shown under DNS when the provider is "custom", not in Advanced.
 	{Key: DNSCustom, Type: "string", Category: "DNS", Label: "自定义 DNS 地址",
 		Help: "例如 doh://dns.example.com/dns-query?bootstrap=1.2.3.4 或 dot://dns.example.com?bootstrap=1.2.3.4，多个以空格分隔", Default: ""},
+	// Shown in their own group (计费网络).
+	{Key: MeteredPause, Type: "bool", Category: "计费网络", Label: "计费网络时暂停后台大流量应用", Default: false,
+		Help: "连接手机热点或按流量计费的网络时，下列应用不能联网"},
+	{Key: MeteredAlert, Type: "bool", Category: "计费网络", Label: "计费网络时提醒大流量", Default: true,
+		Help: "单个应用 30 分钟内用量超过 200 MB 时通知一次"},
 }
 
 func find(key string) (*Option, bool) {

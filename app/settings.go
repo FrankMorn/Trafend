@@ -105,6 +105,8 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 				})
 			})
 
+			st.timedGroup(c, fld)
+
 			form.Group(c, f, form.GroupProps{Title: "加密 DNS", Fixed: true,
 				Desc: "加密域名查询，并拦截广告和恶意网站"}, func() {
 				ui.Text(c, "域名查询经加密后发往下方服务商，运营商无法查看或篡改；广告和恶意网站在此环节即被拦截。通常无需更改。").FontSize(13).LineHeight(1.7).TextColor(tk.TextTertiary).Padding(14, 0, 4, 0)
