@@ -1,4 +1,4 @@
-package windivert
+package winfw
 
 // The WFP platform: Windows' own filtering engine, driven from user mode,
 // with no driver of Trafend's. Connections and their bytes come from ETW
@@ -203,6 +203,10 @@ type WFP struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 }
+
+// ErrNeedAdmin: Windows' filtering engine and kernel events need
+// administrator rights.
+var ErrNeedAdmin = errors.New("需要以管理员身份运行才能拦截联网")
 
 // NewWFP returns the WFP platform. Starting it needs administrator rights.
 func NewWFP(log *slog.Logger) (*WFP, error) {

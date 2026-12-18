@@ -1,4 +1,4 @@
-package windivert
+package winfw
 
 import (
 	"testing"

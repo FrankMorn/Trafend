@@ -886,9 +886,8 @@ func (e *Engine) learn(app apitypes.App) verdict.Result {
 // ---- game mode ----
 
 // StopInterception switches interception off entirely for d (0: until
-// resumed): no packet passes through Trafend, and the WinDivert driver is
-// no longer in use, for games whose anti-cheat refuses it. Only
-// restartable interceptors can.
+// resumed): Trafend's filters are gone and it watches no connection, for
+// games whose anti-cheat dislikes it. Only restartable interceptors can.
 func (e *Engine) StopInterception(d time.Duration) error {
 	if _, ok := e.icpt.(platform.Restartable); !ok {
 		return apiError("unsupported", "这个平台不能完全停止拦截，请用暂停")

@@ -57,7 +57,7 @@ sudo /tmp/trafendctl -data '/Library/Application Support/Trafend' privacy.get
 
 ### 2. 智能体网控在 Mac 上是空的（要实现）
 
-- Windows 上，`core/internal/platform/windivert/proc_windows.go` 会沿父进程链往上找，填 `Process.Agent`：是哪个 AI 编程工具的哪次运行、项目目录、从哪个程序启动的。它也会填 `Process.Responsible`，用于工具链归因（go、npm、python 是被谁启动的）。
+- Windows 上，`core/internal/platform/winfw/proc_windows.go` 会沿父进程链往上找，填 `Process.Agent`：是哪个 AI 编程工具的哪次运行、项目目录、从哪个程序启动的。它也会填 `Process.Responsible`，用于工具链归因（go、npm、python 是被谁启动的）。
 - macOS 的 bridge（`core/bridge`、`TrafendExtension`）两样都不填，所以 Mac 上：
   - 「智能体网控」页面没有会话；
   - 开发工具发起的连接不会归到启动它的 IDE 或终端。

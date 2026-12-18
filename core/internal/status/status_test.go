@@ -9,7 +9,7 @@ import (
 
 func healthy() Inputs {
 	return Inputs{ListsReady: true, UpstreamOK: true, UpstreamName: "x", SelfCheck: "ok",
-		Platform: "windivert", Intercepting: true, AskNewApps: true}
+		Platform: "wfp", Intercepting: true, AskNewApps: true}
 }
 
 func module(s apitypes.Status, name string) apitypes.ModuleStatus {

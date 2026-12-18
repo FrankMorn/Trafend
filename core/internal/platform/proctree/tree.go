@@ -3,7 +3,7 @@
 // The walk is the same everywhere; an OS reads one process at a time.
 //
 // macOS uses it (core/bridge). Windows still has its own copy in
-// platform/windivert (proc_windows.go) and can move here.
+// platform/winfw (proc_windows.go) and can move here.
 package proctree
 
 import (

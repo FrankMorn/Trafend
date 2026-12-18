@@ -12,7 +12,7 @@
 #
 # Authenticode: on Windows, with signtool (Windows SDK) and a code signing
 # certificate in the user's store (an eToken's shows there while plugged
-# in), the executable, WinDivert.dll and the installer are signed with it;
+# in), the executable and the installer are signed with it;
 # TRAFEND_SIGN_CERT picks one by thumbprint, TRAFEND_SIGN=0 turns signing
 # off. Elsewhere nothing is signed, and SmartScreen warns about the
 # installer ("More info" > "Run anyway").

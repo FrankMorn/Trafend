@@ -3,10 +3,8 @@ package main
 import (
 	"fmt"
 	goruntime "runtime"
-	"strings"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/lobehub/lobe-mygo/pkg/layout"
 
 	"github.com/egoist/mygo/ui"
@@ -16,7 +14,6 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 
-	"trafend.local/app/internal/restart"
 	"trafend.local/core/pkg/apitypes"
 )
 
@@ -397,18 +394,6 @@ func (st *state) interceptBanner(c *ui.Context) {
 	switch {
 	case goruntime.GOOS == "darwin":
 		st.macBanner(c, button, alert)
-	case strings.HasPrefix(why, "av:"):
-		alert(feedback.Warning, "拦截驱动被杀毒软件拦住了",
-			"Trafend 用开源的 WinDivert 驱动拦截联网，有些杀毒软件（如火绒、360）会把它当成风险工具隔离掉。"+
-				"请在杀毒软件里把 Trafend 的安装目录加入信任区（火绒：先在「隔离区」恢复 WinDivert 文件，再到「信任区」添加文件夹），然后重试。"+
-				"（"+strings.TrimPrefix(why, "av:")+"）",
-			func() {
-				button("重试", func() {
-					if restart.Self() == nil {
-						mygo.App.Quit()
-					}
-				})
-			})
 	case st.r.serviceDown:
 		alert(feedback.Warning, "后台服务没有响应",
 			"Trafend 的后台服务装了，但连不上。可以重新安装一次（需要管理员同意），或者重启电脑。",
@@ -416,7 +401,7 @@ func (st *state) interceptBanner(c *ui.Context) {
 	case why == "admin" || (why != "" && goruntime.GOOS == "windows"):
 		desc := "要拦截这台电脑上真实应用的联网，Trafend 需要装一个后台服务，只要管理员同意一次。装好以后开机就开始保护，不用打开 Trafend 窗口，也不用每次以管理员身份运行。"
 		if why != "admin" {
-			desc += "（上次加载拦截驱动出错：" + why + "）"
+			desc += "（上次开启拦截出错：" + why + "）"
 		}
 		alert(feedback.Warning, "没有真正拦截：现在是模拟模式", desc, func() { button("开启真实拦截", st.enableService) })
 	default:

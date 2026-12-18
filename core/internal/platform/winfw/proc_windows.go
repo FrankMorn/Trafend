@@ -1,6 +1,6 @@
 //go:build windows
 
-package windivert
+package winfw
 
 import (
 	"encoding/binary"

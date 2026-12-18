@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"trafend.local/core/internal/platform/windivert"
+	"trafend.local/core/internal/platform/winfw"
 )
 
 // TestLiveSystem reads this computer: TRAFEND_LIVE_PRIVACY=1 go test -run LiveSystem -v ./internal/privacy
@@ -25,7 +25,7 @@ func TestLiveSystem(t *testing.T) {
 	for _, h := range s.Kernel {
 		t.Logf("hook %s %q %q alt=%d n=%d svc=%q %s", h.Kind, h.Name, h.Display, h.Altitude, h.Count, h.Service, h.Path)
 	}
-	info := windivert.FileInfo
+	info := winfw.FileInfo
 	if runtime.GOOS == "darwin" {
 		info = CodeSign // as the engine does
 	}

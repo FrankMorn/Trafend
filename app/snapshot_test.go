@@ -40,8 +40,6 @@ func TestSnapshots(t *testing.T) {
 		shot(mode + "-home")
 		st.r.intercept, st.r.interceptWhy = "simulator", "admin"
 		shot(mode + "-home-simulator")
-		st.r.interceptWhy = "av:WinDivert 文件不见了：WinDivert64.sys"
-		shot(mode + "-home-av")
 		st.r.interceptWhy = "admin"
 		st.r.status.LearningUntil = time.Now().Add(12 * time.Minute)
 		st.r.intercept = "service"
@@ -157,7 +155,7 @@ func TestSnapshots(t *testing.T) {
 		st.r.prompts = savedPrompts
 		st.r.apps = saved
 		st.r.apps = saved
-		st.r.status.Platform = "windivert"
+		st.r.status.Platform = "wfp"
 		st.pauseOpen = true
 		shot(mode + "-pause-gamemode")
 		st.pauseOpen = false

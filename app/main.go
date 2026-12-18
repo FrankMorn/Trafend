@@ -313,8 +313,8 @@ func main() {
 		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 			st.quitting.Store(true)
 			if embedded != nil {
-				// stop the core (and with it the WinDivert handles), but
-				// never let a stuck driver call keep Trafend from quitting
+				// stop the core (and with it its filters), but never let
+				// a stuck call keep Trafend from quitting
 				done := make(chan struct{})
 				go func() { embedded.Stop(); close(done) }()
 				select {

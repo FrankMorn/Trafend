@@ -1,4 +1,4 @@
-package windivert
+package winfw
 
 // A real-time ETW session on Microsoft-Windows-Kernel-Network: Windows'
 // own report of every TCP and UDP send, receive, connect and disconnect,

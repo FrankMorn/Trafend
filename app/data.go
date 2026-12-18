@@ -41,7 +41,7 @@ type remote struct {
 	allowed      []string
 	listInfo     []apitypes.ListInfo
 	scenarios    []apitypes.SimScenario // dev mode: "模拟联网"
-	// intercept is the built-in core's interception layer: "windivert"
+	// intercept is the built-in core's interception layer: "wfp"
 	// (real, Windows), "simulator", or "" (an outside core).
 	intercept, interceptWhy string
 	// the Windows service: older build than the app; installed but not
@@ -382,8 +382,8 @@ func (st *state) stopAll(minutes int) {
 	})
 }
 
-// canStopAll: the interceptor can be switched off and on (WinDivert).
-func (st *state) canStopAll() bool { return st.r.status.Platform == "windivert" }
+// canStopAll: the interceptor can be switched off and on (Windows).
+func (st *state) canStopAll() bool { return st.r.status.Platform == "wfp" }
 
 func (st *state) resume() {
 	call(st, apitypes.MResume, nil, func(s apitypes.Status) { st.r.status = s; st.trayChanged() })

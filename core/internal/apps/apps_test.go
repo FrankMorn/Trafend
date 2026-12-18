@@ -150,7 +150,9 @@ func TestSelfRecognized(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.SetSelf(func(p *platform.Process) bool { return p.Path == `C:\Users\a\AppData\Local\Programs\Trafend\Trafend.exe` })
+	s.SetSelf(func(p *platform.Process) bool {
+		return p.Path == `C:\Users\a\AppData\Local\Programs\Trafend\Trafend.exe`
+	})
 	a, _ := s.Resolve(&platform.Process{PID: 10, Path: `C:\Users\a\AppData\Local\Programs\Trafend\Trafend.exe`})
 	if a.ID != SelfID || a.State != apitypes.Allowed {
 		t.Fatalf("window: %s %s", a.ID, a.State)

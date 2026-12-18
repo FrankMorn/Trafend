@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"trafend.local/core/internal/platform/windivert"
+	"trafend.local/core/internal/platform/winfw"
 	"trafend.local/core/internal/privacy"
 	"trafend.local/core/pkg/apitypes"
 )
@@ -114,7 +114,7 @@ func (e *Engine) ScanPrivacy() apitypes.PrivacyReport {
 func (e *Engine) runPrivacy(ctx context.Context) apitypes.PrivacyReport {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	fileInfo := windivert.FileInfo
+	fileInfo := winfw.FileInfo
 	if runtime.GOOS == "darwin" {
 		fileInfo = privacy.CodeSign
 	}

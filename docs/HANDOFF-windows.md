@@ -71,4 +71,20 @@ v0.1.0 的 Windows 文件「只换了一半」的问题（见 macos/HANDOFF.md �
 - `scripts/build-windows.sh`：
   - 签名那一步在不是 Windows 的系统上返回 1，`set -e` 把它当成出错退出，现在改成 `return 0`；
   - 往草稿上传后重新生成 `SHA256SUMS` 时，改用 `gh release view`。按标签调 API 找不到草稿，会 404。
-- WinDivert 的文件挪到了 `app/resources/windows-amd64/`。从源码运行时，`WinDivertDir` 会到这个目录找。
+- （已过时）WinDivert 的文件挪到了 `app/resources/windows-amd64/`：WFP 分支已经删掉了 WinDivert，见下一节。
+
+## WFP 分支（2026-12-18，Windows 上做的）：不再用 WinDivert
+
+分支 `wfp`，用户要求：WFP 做默认，WinDivert 删掉。安装包里不再有任何驱动。
+
+- 拦截层改成 `core/internal/platform/winfw`：
+  - **发现连接**用 ETW（Kernel-Network 的连接、断开、收发字节，Kernel-Process 的进程启动），不装驱动，要管理员权限，服务本来就有。
+  - **拦截**用 WFP 筛选规则（程序 + 远程地址），放在动态会话里，服务停止或崩溃时 Windows 自动删掉。
+  - WFP 自己的“已放行连接”事件一直收不到，开不开安全审核都一样，所以发现连接改用 ETW。
+- **限制**：连接不能停住等用户回答。没决定的应用第一条连接会被切断（IPv4 TCP），允许后要程序重试或用户重开。也没有 TLS 指纹。
+- **域名拦截**：服务在 `127.0.0.53:53` 跑核心的 DNS 服务器，再加一条本地 NRPT 规则，把所有域名（`.`）交给它。服务停止、启动失败、卸载或者崩溃后再启动时，规则都会删掉。组策略里有 NRPT 规则时，本地规则不生效，会记一条日志。
+- 升级时服务会删掉旧的 WinDivert 文件；驱动还加载着的话，要到重启后才删得掉。
+- 实测：火绒开着不报，能拦住，用户确认过。
+- [ ] 用新包装服务，验证 NRPT：「记录」里能看到域名，广告域名被拦。
+- [ ] 浏览器开了“安全 DNS”（DoH）会绕过 NRPT，以前用 WinDivert 也一样。
+- [ ] macOS 不受影响。

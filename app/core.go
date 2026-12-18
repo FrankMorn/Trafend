@@ -153,11 +153,9 @@ func (st *state) startEmbedded(simulate time.Duration) error {
 		}
 		switch {
 		case err == nil:
-			mode = "windivert"
+			mode = "wfp"
 		case errors.Is(err, engine.ErrNeedAdmin):
 			why = "admin"
-		case errors.Is(err, engine.ErrFilesMissing), errors.Is(err, engine.ErrDriverBlocked):
-			why = "av:" + err.Error()
 		default:
 			why = err.Error()
 		}
