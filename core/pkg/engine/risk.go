@@ -86,12 +86,17 @@ func (e *Engine) listeners(now time.Time) []risk.Listener {
 	}
 	var out []risk.Listener
 	changed := false
+	done := map[string]bool{} // IPv4 and IPv6 sockets on one port are one
 	for _, s := range l.Listening() {
 		a, _ := e.apps.Resolve(s.Proc)
 		if a.ID == "" || a.ID == apps.SelfID {
 			continue
 		}
 		k := fmt.Sprintf("%s|%d", a.ID, s.Local.Port())
+		if done[k] {
+			continue
+		}
+		done[k] = true
 		t, ok := r.listen[k]
 		if !ok {
 			t = now.Unix()
