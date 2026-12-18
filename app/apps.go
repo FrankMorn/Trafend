@@ -89,6 +89,19 @@ func (st *state) filterApps() {
 		}
 		st.appRows = append(st.appRows, a)
 	}
+	st.aq.asking, st.aq.rest = 0, 0
+	if st.aq.tab == 3 {
+		for _, a := range st.appRows {
+			if a.Pending {
+				st.aq.asking++
+			} else {
+				st.aq.rest++
+			}
+		}
+		if st.aq.asking > 0 && !st.aq.restAll {
+			st.appRows = slices.DeleteFunc(st.appRows, func(a apitypes.AppStats) bool { return !a.Pending && !st.aq.kept[a.ID] })
+		}
+	}
 	slices.SortStableFunc(st.appRows, func(a, b apitypes.AppStats) int {
 		if a.Pending != b.Pending && st.aq.tab == 3 {
 			if a.Pending {
@@ -112,6 +125,16 @@ func (st *state) filterApps() {
 		}
 		return 0
 	})
+}
+
+// promptOf is the question open for an app.
+func (st *state) promptOf(appID string) (apitypes.Prompt, bool) {
+	for _, p := range st.r.prompts {
+		if p.AppID == appID {
+			return p, true
+		}
+	}
+	return apitypes.Prompt{}, false
 }
 
 func appDesc(a apitypes.AppStats) string {
@@ -143,7 +166,11 @@ func (st *state) appsPage(c *ui.Context, tk *theme.Tokens) {
 		toolbar(c, &st.aq.text, "搜索应用或开发者", func() {
 			selectBox(c, &st.aq.sort, 140, "traffic", "按流量排序", "blocked", "按拦截次数", "conns", "按连接次数", "name", "按名称")
 		})
-		section(c, tk, [4]string{"全部应用", "已允许的应用", "已阻止的应用", "待决定的应用"}[st.aq.tab], num(len(st.appRows))+" 个", nil)
+		if st.aq.tab == 3 && st.aq.asking > 0 {
+			section(c, tk, "需要你决定", num(st.aq.asking)+" 个", nil)
+		} else {
+			section(c, tk, [4]string{"全部应用", "已允许的应用", "已阻止的应用", "待决定的应用"}[st.aq.tab], num(len(st.appRows))+" 个", nil)
+		}
 	}, func(row func(func())) ui.Element {
 		if len(st.appRows) == 0 {
 			if st.r.apps == nil {
@@ -157,8 +184,32 @@ func (st *state) appsPage(c *ui.Context, tk *theme.Tokens) {
 		return ui.List(c, &st.appList, len(st.appRows), func(i int) {
 			a := st.appRows[i]
 			row(func() {
+				// 待决定 with apps asked about: the rest under a heading of
+				// their own, folded by default
+				split := st.aq.tab == 3 && st.aq.asking > 0 && st.aq.rest > 0
+				restHead := func() {
+					label := "展开"
+					if st.aq.restAll {
+						label = "收起"
+					}
+					ui.Column(c).Margin(16, 0, 4, 0).Children(func() {
+						section(c, tk, "还没长期决定", num(st.aq.rest)+" 个", func() {
+							if action.Button(c.Key("rest"), label, action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
+								st.aq.restAll = !st.aq.restAll
+							}
+						})
+					})
+				}
+				if split && st.aq.restAll && !a.Pending && i > 0 && st.appRows[i-1].Pending {
+					restHead()
+				}
+				p, asking := st.promptOf(a.ID)
 				item(c, tk, func() { st.appIcon(c, a.App, 28) }, strong(a.Name), appDesc(a),
 					func() {
+						if asking {
+							st.decideButtons(c, p)
+							return
+						}
 						on := st.appOn(a)
 						before := on
 						choice.Switch(c, &on, choice.SwitchProps{Size: theme.Small}).Label("允许 " + a.Name + " 联网")
@@ -167,6 +218,9 @@ func (st *state) appsPage(c *ui.Context, tk *theme.Tokens) {
 						}
 					},
 					func() { st.openApp(a.ID) })
+				if split && !st.aq.restAll && i == len(st.appRows)-1 {
+					restHead()
+				}
 			})
 		})
 	})

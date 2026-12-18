@@ -71,6 +71,10 @@ type appQuery struct {
 	// by mistake is still under the pointer
 	kept    map[string]bool
 	keptFor string
+	// 待决定: the apps asked about now come first; the rest (no lasting
+	// decision, nothing asked now) fold under them unless restAll
+	asking, rest int
+	restAll      bool
 }
 
 // logQuery 是记录页的筛选。从别的页面点进来时会带上 app、domain、hour、reason。
@@ -127,6 +131,7 @@ type state struct {
 
 	// dialogs
 	pauseOpen   bool
+	decideMenu  string // the pending app whose 更多选择 menu is open
 	forgetOpen  bool
 	clearOpen   bool
 	record      *apitypes.Connection // record detail dialog

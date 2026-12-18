@@ -57,8 +57,8 @@ func (st *state) trayChanged() {
 					st.postUI(func() { st.answerAll(g.prompts, apitypes.DecideAllow) })
 				}})
 			}
-			items = append(items, &mygo.MenuItem{Label: fmt.Sprintf("全部拒绝（%d 个）", n), Click: func(*mygo.MenuItem, *mygo.Window) {
-				st.postUI(func() { st.answerAll(st.r.prompts, apitypes.DecideDeny) })
+			items = append(items, &mygo.MenuItem{Label: fmt.Sprintf("这次全部拒绝（%d 个）", n), Click: func(*mygo.MenuItem, *mygo.Window) {
+				st.postUI(func() { st.answerAll(st.r.prompts, apitypes.DecideDenyOnce) })
 			}})
 		}
 		items = append(items, mygo.Separator())

@@ -26,7 +26,7 @@ func TestPagesAgainstCore(t *testing.T) {
 	}
 	first := st.r.prompts[0]
 	h.must(first.AppName)
-	h.click("允许")
+	h.click("这次允许")
 	if st.r.prompts != nil && len(st.r.prompts) > 0 && st.r.prompts[0].ID == first.ID {
 		t.Fatal("prompt not answered")
 	}
@@ -37,7 +37,7 @@ func TestPagesAgainstCore(t *testing.T) {
 	for _, a := range apps {
 		if a.ID == first.AppID {
 			found = true
-			if a.State != apitypes.Allowed {
+			if a.State != apitypes.Undecided { // 这次允许: no lasting rule
 				t.Fatalf("answered app state %s", a.State)
 			}
 		}
@@ -148,7 +148,7 @@ func TestPagesAgainstCore(t *testing.T) {
 
 	// pause and resume from home
 	h.click("概览")
-	h.click("暂停…")
+	h.click("暂停保护")
 	h.click("15 分钟")
 	if !st.r.status.Paused {
 		t.Fatal("not paused")

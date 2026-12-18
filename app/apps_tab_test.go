@@ -19,6 +19,7 @@ func TestPendingTab(t *testing.T) {
 		app("allowed", apitypes.Allowed, false),
 		app("denied", apitypes.Denied, false),
 	}
+	st.aq.restAll = true // 还没长期决定 unfolded
 	n := 0
 	for tab := 1; tab <= 3; tab++ {
 		st.aq.tab = tab
@@ -32,6 +33,11 @@ func TestPendingTab(t *testing.T) {
 	st.filterApps()
 	if len(st.appRows) != 2 || st.appRows[0].ID != "asking" {
 		t.Fatalf("待决定: %v", st.appRows)
+	}
+	st.aq.restAll = false
+	st.filterApps()
+	if len(st.appRows) != 1 || st.aq.rest != 1 {
+		t.Fatalf("folded: %d rows, %d under 还没长期决定", len(st.appRows), st.aq.rest)
 	}
 }
 

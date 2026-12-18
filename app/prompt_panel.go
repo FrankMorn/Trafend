@@ -33,6 +33,12 @@ func (st *state) currentPrompt() (apitypes.Prompt, bool) {
 		return apitypes.Prompt{}, false
 	}
 	now := time.Now()
+	// one being read (详情 open) stays, run out or not
+	for _, p := range st.r.prompts {
+		if p.ID == st.promptMore && !st.promptLater[p.ID] {
+			return p, true
+		}
+	}
 	for _, p := range st.r.prompts {
 		if p.Expired || !p.Expires.After(now) || st.promptLater[p.ID] {
 			continue
@@ -202,9 +208,9 @@ func (st *state) panelHeight(p apitypes.Prompt) int {
 
 // promptNote is the line above the buttons: time left, what happens then.
 func (st *state) promptNote(p apitypes.Prompt, secs int) string {
-	note := fmt.Sprintf("%d 秒后自动拒绝", secs)
+	note := fmt.Sprintf("%d 秒后先拒绝这次", secs)
 	if p.Expired {
-		note = "你不在时已先拒绝，现在选择下次照办"
+		note = "刚才的连接已拦下，现在选的以后照办"
 	}
 	return note // how many wait: 全部拒绝（N） next to it
 }
@@ -326,7 +332,7 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			if len(st.r.prompts) >= 2 {
 				if action.Button(c.Key("deny-all"), fmt.Sprintf("全部拒绝（%d）", len(st.r.prompts)), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
 					Tooltip(denyAllNote).Clicked() {
-					st.answerAll(st.r.prompts, apitypes.DecideDeny)
+					st.answerAll(st.r.prompts, apitypes.DecideDenyOnce)
 				}
 			}
 		})
@@ -334,7 +340,7 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			// unticked for every new question: a lasting rule is a
 			// choice made on purpose, not under a countdown
 			remember := st.rememberFor == p.ID
-			choice.Checkbox(c, &remember, "以后都这样", choice.CheckboxProps{}).
+			choice.Checkbox(c, &remember, "记住这个选择", choice.CheckboxProps{}).
 				Tooltip("勾上：以后不再问这个应用。不勾：到它退出前有效，下次启动再问")
 			if remember {
 				st.rememberFor = p.ID
@@ -375,11 +381,11 @@ func advice(p apitypes.Prompt) (string, string) {
 	case p.Advice != "":
 		return p.Advice, p.AdviceWhy
 	case p.Caution != "": // a core from before advice
-		return "deny", "没签名，不像正常安装"
+		return "deny", "未验证，从临时位置运行"
 	case p.Signer != "":
-		return "", "数字签名：" + p.Signer + " · 不认识就拒绝"
+		return "", "已验证开发者 · " + p.Signer
 	}
-	return "", "没有数字签名，无法确认开发者"
+	return "", "无法验证开发者"
 }
 
 func (st *state) answerFromPanel(p apitypes.Prompt, decision string) {

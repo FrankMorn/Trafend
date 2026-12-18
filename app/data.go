@@ -411,6 +411,9 @@ func (st *state) resume() {
 
 func (st *state) answer(p apitypes.Prompt, decision string) {
 	st.r.prompts = removePrompt(st.r.prompts, p.ID)
+	if decision == apitypes.DecideOnce || decision == apitypes.DecideAllow {
+		st.watchAllowed(p, time.Now())
+	}
 	call(st, apitypes.MPromptAnswer, map[string]string{"id": p.ID, "decision": decision}, func(bool) {
 		st.loadPrompts()
 		st.r.dirty = true
@@ -494,4 +497,31 @@ func (st *state) settingBool(key string) bool {
 	s, _ := st.setting(key)
 	b, _ := s.Value.(bool)
 	return b
+}
+
+// allowCheckAfter is how long an app just allowed has to connect before
+// the user is told it may need to try again.
+var allowCheckAfter = 10 * time.Second
+
+// watchAllowed: where the first connection was stopped rather than held
+// (WFP), an app allowed may already have given up and shows an error.
+// If it has not connected within a few seconds, one notification says
+// so; an app that reconnected on its own says nothing.
+func (st *state) watchAllowed(p apitypes.Prompt, at time.Time) {
+	if st.r.status.Platform != "wfp" {
+		return
+	}
+	time.AfterFunc(allowCheckAfter, func() {
+		st.postUI(func() {
+			q := apitypes.LogQuery{Filter: "allowed", AppID: p.AppID, Limit: 20}
+			call(st, apitypes.MLog, q, func(page apitypes.LogPage) {
+				for _, c := range page.Items {
+					if c.Kind == "flow" && !c.Start.Before(at) {
+						return
+					}
+				}
+				st.notifyApp(p.AppID, "已允许 "+p.AppName+" 联网", "它还没连上，可能要重试一下")
+			})
+		})
+	})
 }

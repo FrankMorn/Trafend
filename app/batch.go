@@ -75,7 +75,7 @@ func (st *state) groupOf(p apitypes.Prompt) (promptGroup, bool) {
 }
 
 func (g promptGroup) allowLabel() string {
-	return fmt.Sprintf("允许 %s 的 %d 个程序", g.vendor, len(g.prompts))
+	return fmt.Sprintf("始终允许 %s 的 %d 个程序", g.vendor, len(g.prompts))
 }
 
 // answerAll answers several pending apps the same way.
@@ -90,4 +90,4 @@ func (st *state) answerAll(ps []apitypes.Prompt, decision string) {
 }
 
 // denyAllNote says what "全部拒绝" does.
-const denyAllNote = "以后也不许它们联网。之后想放开哪个，在「应用」里或菜单栏「最近被你拒绝的应用」里改"
+const denyAllNote = "这次运行先都拒绝，它们下次启动还会问你"

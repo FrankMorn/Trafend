@@ -57,7 +57,7 @@ func caution(app apitypes.App) string {
 	if app.Path == "" || app.TeamID != "" || app.System || app.Kind == "vpn" || app.Kind == "dev" || known.Trusted(app.Path) {
 		return ""
 	}
-	return "没有数字签名，又从下载或临时文件夹运行，不像正常安装的软件。不认识就拒绝。"
+	return "无法验证开发者，又从下载或临时文件夹运行，不像正常安装的软件。不认识就拒绝。"
 }
 
 // advise says what the facts about app suggest, with the facts in a few
@@ -65,7 +65,10 @@ func caution(app apitypes.App) string {
 func advise(app apitypes.App) (advice, why string) {
 	switch {
 	case caution(app) != "":
-		return "deny", "没签名，不像正常安装"
+		if strings.Contains(strings.ToLower(strings.ReplaceAll(app.Path, "\\", "/")), "/downloads/") {
+			return "deny", "未验证，从下载文件夹运行"
+		}
+		return "deny", "未验证，从临时位置运行"
 	case installed.Store(app.Path):
 		return "allow", "从微软商店安装"
 	case app.System || strings.HasPrefix(app.ID, "platform:"):

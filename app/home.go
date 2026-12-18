@@ -12,6 +12,7 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/feedback"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
+	"github.com/lobehub/lobe-mygo/pkg/overlay"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 
 	"trafend.local/core/pkg/apitypes"
@@ -108,17 +109,8 @@ func (st *state) homePage(c *ui.Context, tk *theme.Tokens) {
 				if action.Button(c, "恢复保护", action.ButtonProps{Variant: action.Filled, Size: theme.Small}).Clicked() {
 					st.resume()
 				}
-			} else if action.Button(c, "暂停…", action.ButtonProps{Variant: action.Filled, Size: theme.Small}).Clicked() {
+			} else if action.Button(c, "暂停保护", action.ButtonProps{Variant: action.Filled, Size: theme.Small}).Clicked() {
 				st.pauseOpen = true
-			}
-			on := !off
-			if switchChanged(c, &on, "保护开关") {
-				if on {
-					st.resume()
-				} else {
-					st.pause(60)
-					st.toast("已暂停保护", "1 小时后自动恢复")
-				}
 			}
 		})
 		ui.Text(c, s.Text).FontSize(14).TextColor(tk.TextTertiary).Margin(4, 0, 24, 0)
@@ -217,6 +209,49 @@ func (st *state) homePage(c *ui.Context, tk *theme.Tokens) {
 	})
 }
 
+// decideButtons answer a pending app for this run; the split-off arrow
+// holds the lasting choices, named as such.
+func (st *state) decideButtons(c *ui.Context, p apitypes.Prompt) {
+	dv, av := action.ButtonProps{Size: theme.Small}, action.ButtonProps{Variant: action.Primary, Size: theme.Small}
+	if adv, _ := advice(p); adv == "deny" {
+		dv, av = av, dv
+	}
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		if action.Button(c.Key("deny:"+p.ID), "这次拒绝", dv).Clicked() {
+			st.answer(p, apitypes.DecideDenyOnce)
+		}
+		ui.Row(c).Gap(1).AlignItems(ui.Center).Children(func() {
+			if action.Button(c.Key("allow:"+p.ID), "这次允许", av).Clicked() {
+				st.answer(p, apitypes.DecideOnce)
+			}
+			open := st.decideMenu == p.ID
+			k := overlay.DropdownMenu(c.Key("menu:"+p.ID), &open, overlay.DropdownMenuProps{Items: []overlay.MenuItem{
+				{Key: "allow", Label: "始终允许"},
+				{Key: "deny", Label: "始终拒绝"},
+				{Divider: true},
+				{Key: "app", Label: "查看应用信息"},
+			}}, func(t ui.Element) {
+				action.StyleButton(c, t, "", av).PaddingX(5).Label("更多选择").Children(func() {
+					ui.Icon(c, lucide.ChevronDown()).FontSize(12)
+				})
+			})
+			if open {
+				st.decideMenu = p.ID
+			} else if st.decideMenu == p.ID {
+				st.decideMenu = ""
+			}
+			switch k {
+			case "allow":
+				st.answer(p, apitypes.DecideAllow)
+			case "deny":
+				st.answer(p, apitypes.DecideDeny)
+			case "app":
+				st.openApp(p.AppID)
+			}
+		})
+	})
+}
+
 // pendingSection lists apps waiting for a decision (design: "待处理").
 func (st *state) pendingSection(c *ui.Context, tk *theme.Tokens) {
 	ui.Column(c).Gap(8).Margin(0, 0, 28, 0).Children(func() {
@@ -233,7 +268,7 @@ func (st *state) pendingSection(c *ui.Context, tk *theme.Tokens) {
 				}
 				if action.Button(c.Key("deny-all"), fmt.Sprintf("全部拒绝（%d 个）", len(st.r.prompts)), action.ButtonProps{Size: theme.Small}).
 					Tooltip(denyAllNote).Clicked() {
-					st.answerAll(st.r.prompts, apitypes.DecideDeny)
+					st.answerAll(st.r.prompts, apitypes.DecideDenyOnce)
 				}
 			})
 		}
@@ -251,14 +286,7 @@ func (st *state) pendingSection(c *ui.Context, tk *theme.Tokens) {
 				desc = joinDesc(desc, clock(p.Created))
 				item(c.Key(p.ID), tk, func() { st.appIcon(c, apitypes.App{ID: p.AppID, Name: p.AppName, Path: p.AppPath}, 28) }, strong(p.AppName), desc,
 					func() {
-						ui.Row(c).Gap(6).Children(func() {
-							if action.Button(c, "拒绝", action.ButtonProps{Size: theme.Small}).Tooltip("以后都不许它联网").Clicked() {
-								st.answer(p, apitypes.DecideDeny)
-							}
-							if action.Button(c, "允许", action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Tooltip("以后都允许它联网").Clicked() {
-								st.answer(p, apitypes.DecideAllow)
-							}
-						})
+						st.decideButtons(c, p)
 					}, nil)
 			}
 		})

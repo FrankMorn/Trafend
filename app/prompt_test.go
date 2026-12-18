@@ -24,7 +24,7 @@ func TestPromptPanel(t *testing.T) {
 	}
 	pt.Frame()
 	texts := strings.Join(pt.Texts(), " | ")
-	if !strings.Contains(texts, p.AppName) || !strings.Contains(texts, "秒后自动拒绝") {
+	if !strings.Contains(texts, p.AppName) || !strings.Contains(texts, "秒后先拒绝这次") {
 		t.Fatalf("panel texts: %s", texts)
 	}
 	// the path is a detail
@@ -64,13 +64,13 @@ func TestPromptPanel(t *testing.T) {
 			t.Fatalf("deny-once remembered: %s is %s", a.Name, a.State)
 		}
 	}
-	// 以后都这样 + 始终允许 answers the shown prompt and remembers it
+	// 记住这个选择 + 始终允许 answers the shown prompt and remembers it
 	q, ok := st.currentPrompt()
 	if !ok {
 		t.Skip("only one prompt")
 	}
 	pt.Frame()
-	if err := pt.Click("以后都这样"); err != nil || st.rememberFor != q.ID {
+	if err := pt.Click("记住这个选择"); err != nil || st.rememberFor != q.ID {
 		t.Fatalf("tick remember: %v", err)
 	}
 	pt.Frame()
