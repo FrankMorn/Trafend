@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"trafend.local/core/internal/runtime"
+	"trafend.local/core/internal/verdict"
 	"trafend.local/core/pkg/apitypes"
 )
 
@@ -802,6 +803,11 @@ func (l *Log) Reasons(from time.Time, appID string) ([]apitypes.ReasonCount, err
 		var r apitypes.ReasonCount
 		if err := rows.Scan(&r.Key, &r.Text, &r.Count, &r.Sites); err != nil {
 			return nil, err
+		}
+		// a list's reason names one site it had ("… 里有 x.com"): not
+		// the title for all of them
+		if t, ok := verdict.ListText[r.Key]; ok {
+			r.Text = t
 		}
 		out = append(out, r)
 	}
