@@ -104,9 +104,15 @@ func TestLANScan(t *testing.T) {
 		cs = append(cs, sum("signed", "192.168.1.9", "192.168.1.9", 1000+i, 1))
 	}
 	cs = append(cs, sum("chrome", "192.168.1.255", "192.168.1.255", 8009, 1))
+	for i := 1; i <= 40; i++ { // Delivery Optimization's peers are no scan
+		cs = append(cs, sum("sys", fmt.Sprintf("192.168.1.%d", i), fmt.Sprintf("192.168.1.%d", i), 7680, 1))
+	}
 	o := Analyze(Inputs{Now: now, Apps: moreApps, Conns: cs})
 	if f, ok := find(o, "lanscan:stealer"); !ok || f.Level != "notice" || !strings.Contains(f.Title, "40 台设备") {
 		t.Fatalf("hosts: %+v", f)
+	}
+	if _, ok := find(o, "lanscan:sys"); ok {
+		t.Fatal("Delivery Optimization taken for a scan")
 	}
 	if f, ok := find(o, "lanscan:signed"); !ok || f.Level != "info" || !strings.Contains(f.Title, "40 个端口") {
 		t.Fatalf("ports: %+v", f)

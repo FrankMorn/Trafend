@@ -225,7 +225,9 @@ func more(in Inputs, out *Output, add func(apitypes.RiskFinding), app func(strin
 		if a.Kind != "vpn" {
 			hosts := map[string]map[int]bool{}
 			for _, s := range ss {
-				if lanHost(s.IP) {
+				// 7680: Windows Delivery Optimization fetching updates from
+				// the other PCs on the network, dozens of them in an office
+				if lanHost(s.IP) && s.Port != 7680 {
 					if hosts[s.IP] == nil {
 						hosts[s.IP] = map[int]bool{}
 					}
