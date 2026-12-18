@@ -28,8 +28,13 @@ func TestDestRows(t *testing.T) {
 	at = day.Add(time.Minute)
 	l.Start(2, apitypes.Connection{Kind: "flow", AppID: "a", Domain: "t.example", Verdict: apitypes.Allow, Direction: "out"})
 	l.Bytes(2, 10, 300)
-	// blocked today: a lookup
-	l.Add(apitypes.Connection{Kind: "dns", AppID: "a", Domain: "t.example", Verdict: apitypes.Block, Direction: "out"})
+	// blocked today: a lookup by the telemetry switch, one by an ad list
+	// (only the first counts as stopped telemetry)
+	l.Add(apitypes.Connection{Kind: "dns", AppID: "a", Domain: "t.example", Verdict: apitypes.Block, Direction: "out",
+		Reason: apitypes.Reason{Decider: apitypes.DeciderList, List: apitypes.ListTelemetry}})
+	at = day.Add(30 * time.Minute) // a repeat soon after is one record
+	l.Add(apitypes.Connection{Kind: "dns", AppID: "a", Domain: "t.example", Verdict: apitypes.Block, Direction: "out",
+		Reason: apitypes.Reason{Decider: apitypes.DeciderList, List: apitypes.ListAds}})
 	// allowed lookups are not contacts
 	at = now
 	if err := l.Flush(); err != nil {
@@ -40,7 +45,7 @@ func TestDestRows(t *testing.T) {
 		t.Fatalf("rows: %+v %v", rows, err)
 	}
 	r := rows[0]
-	if r.App != "a" || r.Conns != 2 || r.Out != 800 || r.Blocked != 1 || r.BlockedToday != 1 || r.Last.Before(day) {
+	if r.App != "a" || r.Conns != 2 || r.Out != 800 || r.Blocked != 2 || r.BlockedToday != 1 || r.Last.Before(day) {
 		t.Errorf("row: %+v", r)
 	}
 	last, err := l.LastAllowed("a")

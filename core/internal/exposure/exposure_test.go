@@ -217,3 +217,24 @@ func TestBuildNothing(t *testing.T) {
 		t.Fatalf("%+v", rep)
 	}
 }
+
+// TestSystemNamesAndPorts: Windows components by file name; their
+// dynamic RPC ports folded away, an app's not.
+func TestSystemNamesAndPorts(t *testing.T) {
+	spool := apitypes.App{ID: "platform:spoolsv.exe", Name: "スプーラー サブシステム アプリケーション", Path: `C:\Windows\System32\spoolsv.exe`, System: true}
+	logi := apitypes.App{ID: "sig:logi", Name: "Logi Options+ Agent", Path: `C:\Program Files\Logi\agent.exe`}
+	sock := func(a apitypes.App, port uint16) Socket {
+		return Socket{App: a, Protocol: "tcp", Local: netip.AddrPortFrom(netip.IPv4Unspecified(), port)}
+	}
+	r := Build(time.Now(), []Socket{sock(spool, 49668), sock(logi, 59869)}, apitypes.RouterInfo{}, true)
+	got := map[int]apitypes.OpenPort{}
+	for _, p := range r.Ports {
+		got[p.Port] = p
+	}
+	if p := got[49668]; p.AppName != "系统组件 · spoolsv.exe" || !p.Quiet {
+		t.Fatalf("system component: %+v", p)
+	}
+	if p := got[59869]; p.AppName != "Logi Options+ Agent" || p.Quiet {
+		t.Fatalf("app: %+v", p)
+	}
+}

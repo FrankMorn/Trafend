@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"net/netip"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -53,9 +54,10 @@ func Build(now time.Time, socks []Socket, router apitypes.RouterInfo, supported 
 			continue
 		}
 		byKey[k] = len(rep.Ports)
-		rep.Ports = append(rep.Ports, apitypes.OpenPort{AppID: s.App.ID, AppName: s.App.Name, Path: s.App.Path, Port: port,
+		rep.Ports = append(rep.Ports, apitypes.OpenPort{AppID: s.App.ID, AppName: portName(s.App), Path: s.App.Path, Port: port,
 			Protocol: s.Protocol, Addr: addr, Service: Service(port, s.Protocol), Blocked: s.Blocked, System: s.App.System,
-			Quiet: Quiet(port, s.Protocol, s.App.System)})
+			// a Windows service's endpoint on a dynamic port (RPC) is plumbing
+			Quiet: Quiet(port, s.Protocol, s.App.System) || s.App.System && port >= dynamicPorts})
 	}
 
 	// the router's mappings: who gets them
@@ -159,4 +161,14 @@ func findings(rep apitypes.ExposureReport) []apitypes.ExposureFinding {
 		})
 	}
 	return out
+}
+
+// portName is who listens, as the list shows it: a Windows component by
+// its file (its own description is in the system's language and says
+// little: "Microsoft® Windows® Operating System").
+func portName(a apitypes.App) string {
+	if strings.HasPrefix(a.ID, "platform:") && a.Path != "" {
+		return "系统组件 · " + filepath.Base(strings.ReplaceAll(a.Path, `\`, "/"))
+	}
+	return a.Name
 }

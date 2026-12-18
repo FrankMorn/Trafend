@@ -2,6 +2,7 @@ package engine
 
 import (
 	"time"
+	"trafend.local/core/internal/apps"
 
 	"trafend.local/core/internal/config"
 	"trafend.local/core/internal/telemetry"
@@ -37,6 +38,10 @@ func (e *Engine) telemetryReport(fresh bool) (apitypes.TelemetryReport, error) {
 		for _, h := range telemetry.Detect(rows) {
 			v, _ := telemetry.VendorByID(h.Vendor)
 			n, p := name(h.App)
+			if h.App == apps.SystemID && h.Conns == 0 {
+				// only lookups, which Windows makes for every app: whose is not known
+				n = "某个应用（经系统 DNS 查询）"
+			}
 			r.Apps = append(r.Apps, apitypes.TelemetryApp{AppID: h.App, AppName: n, Path: p, Vendor: h.Vendor, VendorName: v.Name,
 				Domains: h.Domains, Conns: h.Conns, Out: h.Out, Last: h.Last, BlockedToday: h.BlockedToday})
 			r.Conns += h.Conns
