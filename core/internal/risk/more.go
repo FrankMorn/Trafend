@@ -345,7 +345,8 @@ func more(in Inputs, out *Output, add func(apitypes.RiskFinding), app func(strin
 			Advice:   "部分恶意软件会批量生成域名来寻找控制服务器；网络测试和安全软件偶尔也会如此。如不认识此应用，建议拒绝它联网。"})
 	}
 
-	// ⑮ someone outside probing this computer
+	// ⑮ someone outside probing this computer: each round its own finding
+	// (an ID with when it began), so a new round is told again
 	for _, at := range in.Attacks {
 		who := "局域网设备 " + at.Remote
 		if !at.LAN {
@@ -383,7 +384,7 @@ func more(in Inputs, out *Output, add func(apitypes.RiskFinding), app func(strin
 				more = fmt.Sprintf(" 等 %d 个", at.NPorts)
 			}
 			ev = append(ev, "尝试的端口："+strings.Join(ps, "、")+more)
-			add(apitypes.RiskFinding{ID: "scan:" + at.Remote, Kind: "scan", Level: "notice", Domain: at.Remote,
+			add(apitypes.RiskFinding{ID: "scan:" + at.Remote + ":" + at.First.Format("0102T1504"), Kind: "scan", Level: "notice", Domain: at.Remote,
 				Title:    "本机正被扫描端口",
 				Detail:   fmt.Sprintf("%s · 10 分钟内尝试了 %d 个端口", who, at.NPorts),
 				Evidence: ev,
@@ -391,7 +392,7 @@ func more(in Inputs, out *Output, add func(apitypes.RiskFinding), app func(strin
 		case "brute":
 			svc := LoginService(at.Port)
 			ev = append(ev, fmt.Sprintf("端口：%d（%s）", at.Port, svc))
-			add(apitypes.RiskFinding{ID: fmt.Sprintf("brute:%s:%d", at.Remote, at.Port), Kind: "brute", Level: "notice", Domain: at.Remote,
+			add(apitypes.RiskFinding{ID: fmt.Sprintf("brute:%s:%d:%s", at.Remote, at.Port, at.First.Format("0102T1504")), Kind: "brute", Level: "notice", Domain: at.Remote,
 				Title:    "有人在反复尝试登录本机的" + svc,
 				Detail:   fmt.Sprintf("%s · 10 分钟内 %d 次", who, at.Tries),
 				Evidence: ev,

@@ -461,15 +461,35 @@ func (st *state) notifyRisk(r apitypes.RiskReport) {
 		known[k] = true
 	}
 	var cur []string
-	var fresh []apitypes.RiskFinding
+	var fresh, probes []apitypes.RiskFinding
 	for _, f := range r.Findings {
 		if f.Acked || f.Level != "notice" {
 			continue
 		}
 		cur = append(cur, f.ID)
-		if !known[f.ID] {
+		switch {
+		case known[f.ID]:
+		case probing(f):
+			probes = append(probes, f)
+		default:
 			fresh = append(fresh, f)
 		}
+	}
+	if len(probes) > 0 && st.win != nil {
+		// someone probing from outside: told at once, wherever the user
+		// is, each new one (quiet time and the ten minutes do not apply)
+		st.prefs.RiskKnown = cur
+		st.savePrefs()
+		f := probes[0]
+		body := f.Detail
+		if len(probes) > 1 {
+			body += fmt.Sprintf(" · 另有 %d 项", len(probes)-1)
+		}
+		mygo.NewNotification(mygo.NotificationOptions{ID: "probe", Title: f.Title, Body: body}).Show()
+		if st.win.IsVisible() && st.alertFn != nil {
+			st.alertFn(f.Title, body, func() { st.goTo(route{page: "privacy"}) })
+		}
+		return
 	}
 	if len(fresh) == 0 || st.win == nil || st.quiet() != "" || time.Since(st.riskToldAt) < 10*time.Minute {
 		return // told later, when it is still there

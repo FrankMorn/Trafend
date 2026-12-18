@@ -162,6 +162,7 @@ type state struct {
 	ctx     *ui.Context
 	toastFn func(title, desc string)
 	undoFn  func(title string, undo func())
+	alertFn func(title, desc string, look func())
 	quit    func()
 	dataDir string
 	lastLQ  string    // the log query last asked for
@@ -325,7 +326,7 @@ func main() {
 				st.postUI(func() { st.openApp(app) })
 			}
 			switch id {
-			case "privacy":
+			case "privacy", "probe":
 				st.postUI(func() { st.goTo(route{page: "privacy"}) })
 			case "weekly":
 				st.postUI(func() { q := allLogs(); q.kind, q.rng = 1, "7d"; st.openLog(q) })

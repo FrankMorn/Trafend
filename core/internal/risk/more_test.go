@@ -168,11 +168,11 @@ func TestInboundWatch(t *testing.T) {
 		t.Fatalf("attacks %+v told %d", as, len(told))
 	}
 	o := Analyze(Inputs{Now: clock, Apps: moreApps, Attacks: as, Country: func(string) string { return "荷兰" }})
-	s, ok := find(o, "scan:192.168.1.50")
+	s, ok := findPrefix(o, "scan:192.168.1.50:")
 	if !ok || !strings.Contains(s.Detail, "局域网设备") || s.Level != "notice" {
 		t.Fatalf("scan: %+v", s)
 	}
-	b, ok := find(o, "brute:203.0.113.66:3389")
+	b, ok := findPrefix(o, "brute:203.0.113.66:3389:")
 	if !ok || !strings.Contains(b.Title, "远程桌面") || !strings.Contains(b.Detail, "荷兰") || !strings.Contains(b.Advice, "端口转发") {
 		t.Fatalf("brute: %+v", b)
 	}
@@ -187,4 +187,13 @@ func TestInboundWatch(t *testing.T) {
 	if len(w.Attacks()) != 0 {
 		t.Fatal("kept past a day")
 	}
+}
+
+func findPrefix(o Output, p string) (apitypes.RiskFinding, bool) {
+	for _, f := range o.Findings {
+		if strings.HasPrefix(f.ID, p) {
+			return f, true
+		}
+	}
+	return apitypes.RiskFinding{}, false
 }
