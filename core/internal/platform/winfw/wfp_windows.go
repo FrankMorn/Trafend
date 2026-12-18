@@ -174,6 +174,7 @@ type blockFilter struct {
 	lastHit time.Time
 	lastAsk time.Time
 	asking  bool
+	guard   bool // stops an app's inbound ahead (guardInbound): kept while it holds
 }
 
 // WFP is the platform that uses Windows' filtering engine directly.
@@ -574,6 +575,86 @@ func (w *WFP) blockApp(appID string) {
 	}
 }
 
+// guardInbound stops connections coming in to the programs that listen
+// and that the core says may not be reached, before any is made: one
+// app-wide filter each at the accept layers. Without it a connection is
+// cut only once ETW reports it, and an IPv6 one is not cut at all. Run
+// every couple of seconds: a program that starts listening in between
+// is handled the old way until the next run.
+func (w *WFP) guardInbound(g platform.InboundGuard) {
+	want := map[string]bool{}
+	asked := map[uint32]bool{}
+	for _, pid := range listeners() {
+		if asked[pid] || pid <= 4 || pid == w.self {
+			continue
+		}
+		asked[pid] = true
+		proc := w.procs.get(pid)
+		if proc == nil || proc.Path == "" {
+			continue
+		}
+		if !g.BlockInbound(proc) {
+			continue
+		}
+		if id := w.appID(proc.Path); id != "" {
+			want[id] = true
+		}
+	}
+	w.mu.Lock()
+	var gone []blockKey
+	for k, b := range w.blocks {
+		if b.guard && !want[k.appID] {
+			gone = append(gone, k)
+		}
+	}
+	for id := range want {
+		if _, ok := w.blocks[blockKey{appID: id, inbound: true}]; ok {
+			delete(want, id)
+		}
+	}
+	w.mu.Unlock()
+	for _, k := range gone {
+		w.unblock(k)
+	}
+	for id := range want {
+		w.guardApp(id)
+	}
+}
+
+// guardApp stops all connections coming in to an app but those from this
+// computer.
+func (w *WFP) guardApp(appID string) {
+	k := blockKey{appID: appID, inbound: true}
+	b := &blockFilter{kernel: map[uint64]bool{}, lastHit: time.Now(), guard: true}
+	w.mu.Lock()
+	w.blocks[k] = b
+	sess := w.sess
+	w.mu.Unlock()
+	if sess == nil {
+		return
+	}
+	for _, layer := range []wf.LayerID{wf.LayerALEAuthRecvAcceptV4, wf.LayerALEAuthRecvAcceptV6} {
+		guid, err := windows.GenerateGUID()
+		if err != nil {
+			continue
+		}
+		r := &wf.Rule{ID: wf.RuleID(guid), Name: "Trafend 阻止连入", Layer: layer, Sublayer: wfpSublayer, Provider: wfpProvider,
+			Weight: 1000, Action: wf.ActionBlock, Conditions: []*wf.Match{
+				{Field: wf.FieldALEAppID, Op: wf.MatchTypeEqual, Value: appID},
+				{Field: wf.FieldFlags, Op: wf.MatchTypeFlagsNoneSet, Value: wf.ConditionFlagIsLoopback},
+			}}
+		if err := sess.AddRule(r); err != nil {
+			w.Log.Warn("WFP: inbound guard filter", "app", appID, "err", err)
+			continue
+		}
+		w.mu.Lock()
+		b.ids = append(b.ids, r.ID)
+		b.kernel[r.KernelID] = true
+		w.byRule[r.KernelID] = k
+		w.mu.Unlock()
+	}
+}
+
 // ReleaseApp lifts the filters that stop the app at path: the user
 // allowed it (platform.AppReleaser).
 func (w *WFP) ReleaseApp(path string) {
@@ -583,8 +664,8 @@ func (w *WFP) ReleaseApp(path string) {
 	}
 	w.mu.Lock()
 	var keys []blockKey
-	for k := range w.blocks {
-		if k.appID == id {
+	for k, b := range w.blocks {
+		if k.appID == id && !b.guard {
 			keys = append(keys, k)
 		}
 	}
@@ -868,6 +949,9 @@ func (w *WFP) housekeeping(ctx context.Context) {
 		case <-t.C:
 		}
 		var live map[tuple]bool
+		if g, ok := w.h.(platform.InboundGuard); ok && n%2 == 0 {
+			w.guardInbound(g)
+		}
 		if n%15 == 0 {
 			live = tcpConnections() // a missed disconnect
 		}
@@ -906,7 +990,7 @@ func (w *WFP) housekeeping(ctx context.Context) {
 			}
 		}
 		for k, b := range w.blocks {
-			if now.Sub(b.lastHit) > 10*time.Minute && !b.asking {
+			if now.Sub(b.lastHit) > 10*time.Minute && !b.asking && !b.guard {
 				stale = append(stale, k)
 			}
 		}

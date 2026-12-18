@@ -983,6 +983,22 @@ type handler struct{ e *Engine }
 
 func (h handler) NewFlow(f platform.Flow) platform.Decision { return h.e.newFlow(f) }
 func (h handler) Prejudge(p *platform.Process) bool         { return h.e.prejudge(p) }
+func (h handler) BlockInbound(p *platform.Process) bool     { return h.e.blockInbound(p) }
+
+// blockInbound: are connections coming in to this program stopped? As
+// the pipeline says for an inbound flow: system components never, denied
+// apps always, others by the setting (the app's own, else the global one).
+func (e *Engine) blockInbound(p *platform.Process) bool {
+	if p == nil || p.Path == "" || e.isPaused() {
+		return false
+	}
+	a := e.apps.Peek(p)
+	if a.System || a.ID == apps.SelfID {
+		return false
+	}
+	// a denied app is stopped both ways
+	return a.State == apitypes.Denied || e.cfg.Bool(config.BlockInbound, a.Overrides)
+}
 
 // prejudge: would every connection of this program, just started, be
 // stopped — it is denied, or undecided and would be asked about? Then a

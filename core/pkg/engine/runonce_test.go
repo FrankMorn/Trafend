@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"trafend.local/core/internal/config"
 	"trafend.local/core/internal/platform"
 	"trafend.local/core/pkg/apitypes"
 )
@@ -70,5 +71,28 @@ func TestPrejudgeDenied(t *testing.T) {
 	e.apps.SetState(a.ID, apitypes.Denied)
 	if !e.prejudge(zoom) {
 		t.Fatal("a denied app is not stopped ahead")
+	}
+}
+
+// TestBlockInbound: inbound is stopped ahead by the setting, for denied
+// apps, never for system components.
+func TestBlockInbound(t *testing.T) {
+	e, _, _ := start(t)
+	if e.blockInbound(zoom) {
+		t.Fatal("blocked with the setting off")
+	}
+	e.cfg.Set(config.BlockInbound, true)
+	if !e.blockInbound(zoom) {
+		t.Fatal("not blocked with the setting on")
+	}
+	sys := &platform.Process{PID: 900, Path: `C:\Windows\System32\svchost.exe`, Platform: true, SigningID: "svchost.exe"}
+	if e.blockInbound(sys) {
+		t.Fatal("a system service blocked")
+	}
+	e.cfg.Set(config.BlockInbound, false)
+	a, _ := e.apps.Resolve(zoom)
+	e.apps.SetState(a.ID, apitypes.Denied)
+	if !e.blockInbound(zoom) {
+		t.Fatal("a denied app is reachable")
 	}
 }

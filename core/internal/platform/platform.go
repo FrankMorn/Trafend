@@ -113,6 +113,13 @@ type Prejudger interface {
 	Prejudge(p *Process) bool
 }
 
+// InboundGuard is a Handler that says whether connections coming in to a
+// program that listens are stopped (the user blocks inbound). A platform
+// that cannot hold connections stops them before they are made.
+type InboundGuard interface {
+	BlockInbound(p *Process) bool
+}
+
 // AppReleaser is an Interceptor that stops apps ahead (see Prejudger):
 // the core says when the app at path may connect again.
 type AppReleaser interface {

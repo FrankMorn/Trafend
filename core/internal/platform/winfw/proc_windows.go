@@ -5,6 +5,7 @@ package winfw
 import (
 	"encoding/binary"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -177,10 +178,11 @@ var (
 )
 
 const (
-	tcpTableOwnerPIDAll = 5
-	udpTableOwnerPID    = 1
-	afInet              = 2
-	afInet6             = 23
+	tcpTableOwnerPIDAll      = 5
+	tcpTableOwnerPIDListener = 3
+	udpTableOwnerPID         = 1
+	afInet                   = 2
+	afInet6                  = 23
 )
 
 func table(proc *windows.LazyProc, af, class uintptr) ([]byte, error) {
@@ -206,6 +208,33 @@ func port(dw uint32) uint16 { return uint16(dw&0xff)<<8 | uint16(dw>>8&0xff) }
 // ownerFromTables finds the process with local port open for proto. Both
 // tables are searched: a dual-stack (IPv6) socket's IPv4 connections are
 // listed in the IPv6 table.
+// listeners are the PIDs of the TCP sockets waiting for connections from
+// other computers (not those bound to loopback only), IPv4 and IPv6.
+func listeners() []uint32 {
+	le := binary.LittleEndian
+	var out []uint32
+	for _, v6 := range []bool{false, true} {
+		af, row, addrAt, addrLen, pidAt := uintptr(afInet), 24, 4, 4, 20
+		if v6 {
+			af, row, addrAt, addrLen, pidAt = afInet6, 56, 0, 16, 52
+		}
+		b, err := table(procGetExtendedTcp, af, tcpTableOwnerPIDListener)
+		if err != nil || len(b) < 4 {
+			continue
+		}
+		n := int(le.Uint32(b))
+		for i := 0; i < n && 4+(i+1)*row <= len(b); i++ {
+			r := b[4+i*row:]
+			a, _ := netip.AddrFromSlice(r[addrAt : addrAt+addrLen])
+			if a.Unmap().IsLoopback() {
+				continue
+			}
+			out = append(out, le.Uint32(r[pidAt:]))
+		}
+	}
+	return out
+}
+
 func ownerFromTables(proto uint8, lport uint16, v6 bool) uint32 {
 	if pid := ownerFromTable(proto, lport, v6); pid != 0 {
 		return pid
