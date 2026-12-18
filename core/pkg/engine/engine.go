@@ -37,6 +37,7 @@ import (
 	"trafend.local/core/internal/runtime"
 	"trafend.local/core/internal/status"
 	"trafend.local/core/internal/store"
+	"trafend.local/core/internal/telemetry"
 	"trafend.local/core/internal/verdict"
 	"trafend.local/core/pkg/apitypes"
 )
@@ -94,6 +95,7 @@ type Engine struct {
 	geo      *geo.DB
 	priv     privacyState
 	risk     riskState
+	extras   extrasState // camera and microphone, telemetry, leftovers (extras.go)
 	pipe     *verdict.Pipeline
 	prompts  *prompt.Manager
 	netlog   *netlog.Log
@@ -217,7 +219,7 @@ func (e *Engine) loadCatalog() {
 		return errors.Join(known.Load(b.Files["agents.json"]), lists.LoadCatalog(b.Files["lists.json"]),
 			privacy.LoadCatalog(b.Files["privacy.json"]), dns.LoadCatalog(b.Files["dns.json"]),
 			verdict.LoadCatalog(b.Files["dns.json"]), known.LoadApps(b.Files["apps.json"]),
-			risk.LoadCatalog(b.Files["risk.json"]))
+			risk.LoadCatalog(b.Files["risk.json"]), telemetry.LoadCatalog(b.Files["telemetry.json"]))
 	}
 	if err := load(b); err != nil {
 		e.log.Warn("catalog: using the built-in one", "from", b.Source, "err", err)

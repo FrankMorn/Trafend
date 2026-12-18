@@ -670,3 +670,86 @@ type SimScenario struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
 }
+
+// ---- privacy: camera and microphone, telemetry, leftovers ----
+
+const (
+	MCapAccess    = "capaccess.get" // → CapReport
+	MTelemetryGet = "telemetry.get" // → TelemetryReport
+	MTelemetrySet = "telemetry.set" // {vendors: [id], on} → TelemetryReport; vendors empty: every detected one
+	ListTelemetry = "telemetry"     // Reason.List of a blocked telemetry address
+)
+
+// CapReport is which apps used the camera, microphone and location in the
+// last 7 days, from Windows' own record (摄像头与麦克风).
+type CapReport struct {
+	At        time.Time `json:"at,omitzero"`
+	Supported bool      `json:"supported"` // the system keeps such a record (Windows)
+	Apps      []CapApp  `json:"apps"`
+}
+
+// CapApp is one app with the capabilities it used, in use now first.
+type CapApp struct {
+	Name     string    `json:"name"`
+	Path     string    `json:"path,omitempty"`
+	Package  string    `json:"package,omitempty"` // Store apps
+	AppID    string    `json:"appId,omitempty"`   // when Trafend knows it
+	Uses     []CapUse  `json:"uses"`
+	Last     time.Time `json:"last"`
+	Unsigned bool      `json:"unsigned,omitempty"` // a desktop program without a signature
+}
+
+// CapUse is one capability's last use: "webcam", "microphone", "location".
+type CapUse struct {
+	Cap    string    `json:"cap"`
+	Start  time.Time `json:"start"`
+	Stop   time.Time `json:"stop,omitzero"`
+	Active bool      `json:"active,omitempty"` // in use now
+}
+
+// TelemetryReport is the telemetry seen on this computer over 7 days and
+// what is blocked (遥测).
+type TelemetryReport struct {
+	At           time.Time         `json:"at,omitzero"`
+	Vendors      []TelemetryVendor `json:"vendors"`
+	Apps         []TelemetryApp    `json:"apps"`
+	Guesses      []TelemetryGuess  `json:"guesses,omitempty"`
+	Conns        int               `json:"conns"`        // contacts let through, 7 days
+	BlockedToday int               `json:"blockedToday"` // stopped today, all vendors
+}
+
+// TelemetryVendor is one vendor's switch.
+type TelemetryVendor struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Note         string `json:"note,omitempty"`
+	Domains      int    `json:"domains"`
+	On           bool   `json:"on"`
+	Detected     bool   `json:"detected,omitempty"` // seen on this computer
+	BlockedToday int    `json:"blockedToday,omitempty"`
+}
+
+// TelemetryApp is an app seen sending one vendor's telemetry.
+type TelemetryApp struct {
+	AppID        string    `json:"appId"`
+	AppName      string    `json:"appName"`
+	Path         string    `json:"path,omitempty"`
+	Vendor       string    `json:"vendor"`
+	VendorName   string    `json:"vendorName"`
+	Domains      []string  `json:"domains"`
+	Conns        int       `json:"conns"` // let through, 7 days
+	Out          int64     `json:"out"`
+	Last         time.Time `json:"last,omitzero"`
+	Blocked      bool      `json:"blocked,omitempty"` // the vendor's switch is on
+	BlockedToday int       `json:"blockedToday,omitempty"`
+}
+
+// TelemetryGuess is a host whose name suggests telemetry, not on the list:
+// only mentioned, never blocked.
+type TelemetryGuess struct {
+	AppID   string `json:"appId"`
+	AppName string `json:"appName"`
+	Host    string `json:"host"`
+	Conns   int    `json:"conns"`
+	Out     int64  `json:"out"`
+}

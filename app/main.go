@@ -110,6 +110,7 @@ type state struct {
 
 	fl       flowUI          // home's flow picture
 	privOpen map[string]bool // privacy findings showing their evidence
+	px       extrasUI        // camera and microphone, telemetry (capaccess.go)
 	// riskConns: the recent connections of an open finding, by its ID
 	// (nil entry: loading)
 	riskConns map[string]*apitypes.LogPage

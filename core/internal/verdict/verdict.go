@@ -133,6 +133,7 @@ func New(cfg *config.Config, l *lists.Lists) *Pipeline {
 		{apitypes.DeciderScope, decideScope},
 		{apitypes.DeciderBypass, decideBypass},
 		{apitypes.DeciderList, decideLists},
+		{apitypes.DeciderList, decideTelemetry},
 		{apitypes.DeciderUnknown, decideUnknown},
 		{apitypes.DeciderDev, decideDev},
 		{apitypes.DeciderPrompt, decideUndecided},

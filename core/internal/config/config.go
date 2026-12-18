@@ -41,6 +41,10 @@ const (
 	DevMode         = "dev.mode"             // toolchains reach package registries without asking
 	RiskEnabled     = "risk.enabled"         // the behaviour analysis (连接风险)
 	RiskAlerts      = "risk.alerts"          // how much it says: few, normal, many
+
+	// telemetry: the vendors whose telemetry addresses are blocked
+	// (telemetry.json IDs, comma separated; "" none)
+	TelemetryBlock = "lists.telemetry"
 )
 
 // Presets.
@@ -132,6 +136,9 @@ var Registry = []Option{
 		Help: "禁止公网域名解析到局域网地址，防止网页借此攻击路由器等设备"},
 	{Key: ListsUpdateHrs, Type: "int", Category: "拦截", Advanced: true, Label: "拦截列表更新间隔", Unit: "小时", Min: 1, Max: 168,
 		Help: "自动下载最新拦截列表的间隔", Default: 24},
+	// telemetry: shown as its own list of vendors under 拦截, not as text
+	{Key: TelemetryBlock, Type: "string", Category: "拦截", Label: "拦截遥测",
+		Help: "按厂商拦截使用统计、诊断数据和崩溃报告的上报地址，不影响更新和登录", Default: ""},
 	// Shown under DNS when the provider is "custom", not in Advanced.
 	{Key: DNSCustom, Type: "string", Category: "DNS", Label: "自定义 DNS 地址",
 		Help: "例如 doh://dns.example.com/dns-query?bootstrap=1.2.3.4 或 dot://dns.example.com?bootstrap=1.2.3.4，多个以空格分隔", Default: ""},

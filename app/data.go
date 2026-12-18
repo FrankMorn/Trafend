@@ -29,6 +29,8 @@ type remote struct {
 	privacy      apitypes.PrivacyReport
 	privacyAsked bool // asked for a first check
 	risk         apitypes.RiskReport
+	capaccess    apitypes.CapReport       // 摄像头与麦克风
+	telemetry    apitypes.TelemetryReport // 遥测, also 设置 → 拦截遥测
 	agents       []apitypes.AgentSession
 	agentsSeen   bool                 // an AI agent connected this week: the page shows
 	behavior     apitypes.AppBehavior // of the open app
@@ -224,9 +226,12 @@ func (st *state) refreshPage() {
 		}
 	case "settings":
 		st.loadUsage()
+		st.loadTelemetry()
 	case "privacy":
 		st.loadPrivacy()
 		st.loadRisk()
+		st.loadCapAccess()
+		st.loadTelemetry()
 	case "agents":
 		st.loadAgents()
 	}

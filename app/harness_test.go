@@ -176,3 +176,57 @@ func samplePrivacy() apitypes.PrivacyReport {
 			Evidence: []string{"正在运行：RustDesk.exe"}, Advice: "自行安装使用的无需处理。"},
 	}, Checks: []apitypes.PrivacyCheck{{Group: "behavior", Text: "已分析 42 个应用近 24 小时的联网行为：上传量、深夜活动、定时上报"}}}
 }
+
+// sampleCapAccess: a call going on, a recorder in Downloads, a Store app.
+func sampleCapAccess() apitypes.CapReport {
+	now := time.Now()
+	return apitypes.CapReport{At: now, Supported: true, Apps: []apitypes.CapApp{
+		{Name: "腾讯会议", Path: `C:\Program Files\Tencent\WeMeet\wemeetapp.exe`, AppID: "wemeet", Last: now.Add(-20 * time.Minute),
+			Uses: []apitypes.CapUse{{Cap: "webcam", Start: now.Add(-20 * time.Minute), Active: true}, {Cap: "microphone", Start: now.Add(-20 * time.Minute), Active: true}}},
+		{Name: "rec", Path: `C:\Users\a\Downloads\rec.exe`, Unsigned: true, Last: now.Add(-26 * time.Hour),
+			Uses: []apitypes.CapUse{{Cap: "microphone", Start: now.Add(-27 * time.Hour), Stop: now.Add(-26 * time.Hour)}}},
+		{Name: "Microsoft Edge", Path: `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`, AppID: "edge", Last: now.Add(-3 * time.Hour),
+			Uses: []apitypes.CapUse{{Cap: "microphone", Start: now.Add(-4 * time.Hour), Stop: now.Add(-3 * time.Hour)}, {Cap: "location", Start: now.Add(-5 * time.Hour), Stop: now.Add(-5 * time.Hour)}}},
+		{Name: "WindowsMaps", Package: "Microsoft.WindowsMaps_8wekyb3d8bbwe", Last: now.Add(-50 * time.Hour),
+			Uses: []apitypes.CapUse{{Cap: "location", Start: now.Add(-50 * time.Hour), Stop: now.Add(-50 * time.Hour)}}},
+	}}
+}
+
+// captureFinding is the camera and microphone group's finding.
+func captureFinding() apitypes.RiskFinding {
+	return apitypes.RiskFinding{ID: "capture:origin:rec", Kind: "capture", Level: "notice", AppName: "rec", Path: `C:\Users\a\Downloads\rec.exe`,
+		Title: "从下载文件夹运行的无签名程序使用过麦克风", Detail: "rec · 最近一次 12 月 17 日 10:20",
+		Evidence: []string{`程序：C:\Users\a\Downloads\rec.exe`},
+		Advice:   "正规软件通常带有数字签名并安装在程序目录。如不认识此程序，请在「设置 → 隐私和安全性」中关闭它的麦克风权限，拒绝它联网并查杀病毒。"}
+}
+
+// sampleTelemetry: Windows, Office and NVIDIA reporting; a guess. With
+// blocked, every vendor is on.
+func sampleTelemetry(blocked bool) apitypes.TelemetryReport {
+	now := time.Now()
+	r := apitypes.TelemetryReport{At: now, Conns: 1630, Vendors: []apitypes.TelemetryVendor{
+		{ID: "microsoft", Name: "Microsoft", Note: "Windows、Office、Edge 等的诊断数据与错误报告", Domains: 6, Detected: true},
+		{ID: "nvidia", Name: "NVIDIA", Note: "显卡驱动与 GeForce Experience / NVIDIA App 的使用统计", Domains: 3, Detected: true},
+		{ID: "mozilla", Name: "Mozilla", Note: "Firefox 与 Thunderbird 的遥测", Domains: 1},
+		{ID: "tencent", Name: "腾讯", Note: "腾讯灯塔（Beacon）统计 SDK 的上报", Domains: 1},
+	}, Apps: []apitypes.TelemetryApp{
+		{AppID: "svchost", AppName: "Windows 遥测服务", Path: `C:\Windows\System32\svchost.exe`, Vendor: "microsoft", VendorName: "Microsoft",
+			Domains: []string{"v10.events.data.microsoft.com", "v20.events.data.microsoft.com", "umwatsonc.events.data.microsoft.com"}, Conns: 1204, Out: 38 << 20, Last: now.Add(-4 * time.Minute)},
+		{AppID: "word", AppName: "Microsoft Word", Vendor: "microsoft", VendorName: "Microsoft",
+			Domains: []string{"self.events.data.microsoft.com"}, Conns: 318, Out: 6 << 20, Last: now.Add(-2 * time.Hour)},
+		{AppID: "nv", AppName: "NVIDIA Container", Vendor: "nvidia", VendorName: "NVIDIA",
+			Domains: []string{"telemetry.gfe.nvidia.com"}, Conns: 108, Out: 900 << 10, Last: now.Add(-30 * time.Minute)},
+	}, Guesses: []apitypes.TelemetryGuess{{AppID: "x", AppName: "SomeTool", Host: "metrics.sometool.example", Conns: 42, Out: 80 << 10}}}
+	if blocked {
+		for i := range r.Vendors[:2] {
+			r.Vendors[i].On = true
+		}
+		for i := range r.Apps {
+			r.Apps[i].Blocked = true
+			r.Apps[i].BlockedToday = []int{96, 21, 9}[i]
+		}
+		r.BlockedToday = 126
+		r.Vendors[0].BlockedToday, r.Vendors[1].BlockedToday = 117, 9
+	}
+	return r
+}

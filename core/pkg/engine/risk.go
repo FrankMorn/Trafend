@@ -309,6 +309,7 @@ func (e *Engine) runRisk(ctx context.Context) {
 		return
 	}
 	out := risk.Analyze(in)
+	e.extraFindings(ctx, in, &out)
 	for _, f := range out.Flags {
 		var err error
 		switch {
