@@ -697,8 +697,17 @@ func (w *WFP) judge(f *wfpFlow, again bool) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	if proc == nil && f.appID != "" {
-		proc = &platform.Process{Path: w.dosPath(f.appID)}
+	if (proc == nil || proc.Path == "") && f.appID != "" {
+		// a connection stopped before it was made is in no table: the
+		// filter's app ID names the program; its file says the rest
+		// (signature, name), as for any process
+		if path := w.dosPath(f.appID); path != "" {
+			if d := w.described(path); d != nil {
+				p := *d
+				p.Path = path
+				proc = &p
+			}
+		}
 	}
 	if f.appID == "" && proc != nil {
 		id := w.appID(proc.Path)
