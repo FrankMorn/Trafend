@@ -26,3 +26,12 @@ func TestAdvise(t *testing.T) {
 		t.Errorf("signerName: %q", got)
 	}
 }
+
+func TestAdviseStoreAndSystem(t *testing.T) {
+	if a, _ := advise(apitypes.App{Path: `C:\Program Files\WindowsApps\Foo_1.0_x64__abc\foo.exe`}); a != "allow" {
+		t.Errorf("Store app: %q", a)
+	}
+	if a, _ := advise(apitypes.App{ID: "platform:explorer.exe", Path: `C:\Windows\explorer.exe`}); a != "allow" {
+		t.Errorf("Windows component: %q", a)
+	}
+}

@@ -32,10 +32,10 @@ var legal = map[string]bool{
 	"kg": true, "spa": true, "lp": true, "llp": true, "the": true,
 }
 
-// normPublisher writes a signer's name the way winget writes publishers:
+// NormPublisher writes a signer's name the way winget writes publishers:
 // lower case, no punctuation, spaces or legal words ("Docker, Inc." → docker).
 // A part in brackets (a city) goes too.
-func normPublisher(s string) string {
+func NormPublisher(s string) string {
 	var b strings.Builder
 	depth := 0
 	word := []rune{}
@@ -69,7 +69,7 @@ func normPublisher(s string) string {
 // publishes software through winget: the same name, or a known one
 // followed by more words ("Zoom Communications" → zoom).
 func Publisher(signer string) bool {
-	n := normPublisher(signer)
+	n := NormPublisher(signer)
 	if len([]rune(n)) < 3 {
 		return false
 	}

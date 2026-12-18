@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"trafend.local/core/internal/installed"
 	"trafend.local/core/internal/known"
 	"trafend.local/core/internal/runtime"
 	"trafend.local/core/pkg/apitypes"
@@ -65,10 +66,12 @@ func advise(app apitypes.App) (advice, why string) {
 	switch {
 	case caution(app) != "":
 		return "deny", "没签名，不像正常安装"
+	case installed.Store(app.Path):
+		return "allow", "从微软商店安装"
+	case app.System || strings.HasPrefix(app.ID, "platform:"):
+		return "allow", "系统组件"
 	case app.TeamID == "" || app.Path == "" || !known.Trusted(app.Path):
 		return "", ""
-	case app.System:
-		return "allow", "系统组件"
 	case known.Publisher(app.TeamID):
 		if n := signerName(app.TeamID); len([]rune(n)) <= 14 {
 			return "allow", n + " 签名的正规软件"
@@ -77,6 +80,8 @@ func advise(app apitypes.App) (advice, why string) {
 		}
 	case known.Ordinary(app.Name, app.Path):
 		return "allow", "常见软件，有数字签名"
+	case installed.Signed(app.TeamID, app.Path):
+		return "allow", "已正规安装，签名一致"
 	}
 	return "", ""
 }
