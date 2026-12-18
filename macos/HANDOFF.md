@@ -146,3 +146,16 @@ Mac 上更好的依据，按效果排序。都在 `macos/TrafendExtension/Proces
 - 只在本地提交，攒够一批、经用户同意再推送。
 - 界面文字不要让人以为是内置的 AI 聊天；那个页面叫「智能体网控」。
 - 构建、目录和名单文件的说明见 [docs/dev.md](../docs/dev.md)。
+
+### 安全体检新增项在 Mac 上的缺口（2026-12-18）
+
+Windows 已实现，Mac 目前是空实现，界面会隐藏对应分组或显示「此平台暂不支持」：
+
+- **对外开放**：UPnP 读取是跨平台的，可以直接用。Mac 拦截器还没实现 `platform.PortLister`，需要用 `proc_pidinfo`（`PROC_PIDLISTFDS` 和 socket 信息）列出 TCP 监听和 UDP 绑定的端口。底部「Windows 防火墙」那句提示也要换成 Mac 的说法。
+- **开机启动与后台**（`internal/persist`）：需要读 LaunchAgents / LaunchDaemons（`/Library/…` 和 `~/Library/…`）、登录项（SMAppService / BTM，`sfltool dumpbtm`）、cron 和 periodic；签名沿用现有的 codesign 辅助函数。
+- **网络环境与局域网设备**（`internal/netenv`）：`Read()` 现在返回空。需要读默认路由和网关（sysctl `NET_RT_DUMP`）、邻居表（`RTF_LLINFO`）、DNS（SystemConfiguration）、SSID（CoreWLAN，要定位权限）。Mac 没有网络分类，只能让用户自己标。「公共网络自动收紧入站」还要在 verdict 的 `decideScope` 里接上。
+- **摄像头与麦克风**（`internal/capaccess`）：需要读 TCC 数据库或统一日志（`kTCCServiceCamera` / `Microphone`），要完全磁盘访问权限。
+- **残留后台**：`installed.Products` 在 Mac 上是空的。需要 /Applications 加 receipts 作为已装清单，再查 LaunchAgents / LaunchDaemons 里的残留。
+- **计费网络**：`detect_other.go` 现在永远返回非计费，需要用 NWPathMonitor 的 `isExpensive` / `isConstrained`。定时规则本身不分平台，切断已有连接要求拦截层支持 CanRetroDrop。
+- **网络诊断**：`links_other.go` 返回「无法判断」，「网络连接」这一步要补上默认路由和网卡类型。
+- 遥测识别与拦截、导出报告都是跨平台的。

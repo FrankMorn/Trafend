@@ -216,7 +216,8 @@ func (st *state) privacyVerdict(c *ui.Context, tk *theme.Tokens, r apitypes.Priv
 		}
 	}
 	probes := st.probes()
-	warns += st.exposureAlerts() // ports the router forwards from the internet
+	opened := st.exposureAlerts() // ports the router forwards from the internet
+	warns += opened
 	icon, color := lucide.ShieldCheck(), tk.Success
 	title, desc := "未发现异常", "未发现外部探测、监控软件、HTTPS 解密或可疑上报。"
 	if acked > 0 {
@@ -247,6 +248,9 @@ func (st *state) privacyVerdict(c *ui.Context, tk *theme.Tokens, r apitypes.Priv
 		icon, color = lucide.ShieldAlert(), tk.Warning
 		title = fmt.Sprintf("%d 项值得留意", warns)
 		desc = "通常是自行安装的软件或公司设置，请逐项确认。"
+		if opened == warns {
+			desc = "路由器把本机的端口开放到了互联网，请确认是否需要。"
+		}
 	}
 	now := time.Now()
 	busy := r.Running || now.Before(st.privScanAt.Add(privMinScan))
@@ -496,7 +500,7 @@ func (st *state) privacyFinding(c *ui.Context, tk *theme.Tokens, f apitypes.Priv
 						st.openLog(q)
 					}
 				}
-				if action.Button(c, "导出报告", action.ButtonProps{Size: theme.Small}).Tooltip("存成 Markdown 文件到「下载」，可以发给 IT 或留档").Clicked() {
+				if open && action.Button(c, "导出报告", action.ButtonProps{Size: theme.Small}).Tooltip("存成 Markdown 文件到「下载」，可以发给 IT 或留档").Clicked() {
 					st.exportReport([]reportItem{privacyItem(f)})
 				}
 				ui.Box(c).Grow(1)

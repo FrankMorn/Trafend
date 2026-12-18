@@ -234,7 +234,7 @@ func (st *state) riskFinding(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFin
 						st.openLog(q)
 					}
 				}
-				if action.Button(c, "导出报告", action.ButtonProps{Size: theme.Small}).Tooltip("存成 Markdown 文件到「下载」，可以发给 IT 或留档").Clicked() {
+				if open && action.Button(c, "导出报告", action.ButtonProps{Size: theme.Small}).Tooltip("存成 Markdown 文件到「下载」，可以发给 IT 或留档").Clicked() {
 					st.exportReport([]reportItem{riskItem(f)})
 				}
 				ui.Box(c).Grow(1)
@@ -472,7 +472,7 @@ func (st *state) notifyRisk(r apitypes.RiskReport) {
 		cur = append(cur, f.ID)
 		switch {
 		case known[f.ID]:
-		case probing(f):
+		case probing(f) || f.Kind == "arp": // someone outside, or posing as the gateway
 			probes = append(probes, f)
 		default:
 			fresh = append(fresh, f)
