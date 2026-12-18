@@ -173,6 +173,7 @@ func (coreService) Execute(_ []string, req <-chan svc.ChangeRequest, status chan
 	if secureErr != nil {
 		log.Warn("could not limit access to the data folder", "err", secureErr)
 	}
+	exe, _ := os.Executable()
 	icpt, err := engine.WFP()
 	if err != nil {
 		report("Trafend: %v", err)
