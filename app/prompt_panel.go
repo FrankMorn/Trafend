@@ -22,7 +22,7 @@ import (
 // 应用留在「待决定」里，之后还能在主窗口回答。
 
 const (
-	panelW, panelH = 340, 148
+	panelW, panelH = 340, 158
 	panelMargin    = 16
 )
 
