@@ -28,7 +28,7 @@ func TestPromptPanel(t *testing.T) {
 		t.Fatalf("panel texts: %s", texts)
 	}
 	// the path is a detail
-	if err := pt.Click("查看详情"); err != nil {
+	if err := pt.Click("详情"); err != nil {
 		t.Fatal(err)
 	}
 	pt.Frame()

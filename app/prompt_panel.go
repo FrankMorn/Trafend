@@ -22,7 +22,7 @@ import (
 // 应用留在「待决定」里，之后还能在主窗口回答。
 
 const (
-	panelW, panelH = 340, 180
+	panelW, panelH = 340, 148
 	panelMargin    = 16
 )
 
@@ -197,8 +197,6 @@ func (st *state) panelHeight(p apitypes.Prompt) int {
 			h += 18
 		}
 	}
-	// the note: about 22 characters a line
-	h += 18 * ((len([]rune(st.promptNote(p, 15))) - 1) / 22)
 	return h
 }
 
@@ -208,10 +206,7 @@ func (st *state) promptNote(p apitypes.Prompt, secs int) string {
 	if p.Expired {
 		note = "你不在时已先拒绝，现在选择下次照办"
 	}
-	if n := len(st.r.prompts) - 1; n > 0 {
-		note += fmt.Sprintf(" · 还有 %d 个", n)
-	}
-	return note
+	return note // how many wait: 全部拒绝（N） next to it
 }
 
 func (st *state) panelView(c *ui.Context) {
@@ -296,26 +291,6 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 					ui.Text(c, fromVia(viaName(p.StartedBy))).FontSize(12).TextColor(tk.TextTertiary)
 				}
 			}
-			ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-				label := "查看详情"
-				if st.promptMore == p.ID {
-					label = "收起详情"
-				}
-				if action.Button(c.Key("more"), label, action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
-					if st.promptMore == p.ID {
-						st.promptMore = ""
-					} else {
-						st.promptMore = p.ID
-					}
-					st.syncPanel() // taller or shorter
-				}
-				if len(st.r.prompts) >= 2 {
-					if action.Button(c.Key("deny-all"), fmt.Sprintf("全部拒绝（%d 个）", len(st.r.prompts)), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
-						Tooltip(denyAllNote).Clicked() {
-						st.answerAll(st.r.prompts, apitypes.DecideDeny)
-					}
-				}
-			})
 			if g, ok := st.groupOf(p); ok && len(st.r.prompts) >= 2 {
 				ui.Row(c).Children(func() {
 					if action.Button(c.Key("group"), g.allowLabel(), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
@@ -333,7 +308,28 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			}
 		})
 		ui.Box(c).Grow(1)
-		ui.Text(c, st.promptNote(p, secs)).FontSize(12).TextColor(tk.TextTertiary).Margin(0, 0, 0, 42)
+		// time left, then the links: one line
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Margin(0, 0, 0, 42).Children(func() {
+			ui.Text(c, st.promptNote(p, secs)).FontSize(12).TextColor(tk.TextTertiary).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+			label := "详情"
+			if st.promptMore == p.ID {
+				label = "收起"
+			}
+			if action.Button(c.Key("more"), label, action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
+				if st.promptMore == p.ID {
+					st.promptMore = ""
+				} else {
+					st.promptMore = p.ID
+				}
+				st.syncPanel() // taller or shorter
+			}
+			if len(st.r.prompts) >= 2 {
+				if action.Button(c.Key("deny-all"), fmt.Sprintf("全部拒绝（%d）", len(st.r.prompts)), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
+					Tooltip(denyAllNote).Clicked() {
+					st.answerAll(st.r.prompts, apitypes.DecideDeny)
+				}
+			}
+		})
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			// unticked for every new question: a lasting rule is a
 			// choice made on purpose, not under a countdown
