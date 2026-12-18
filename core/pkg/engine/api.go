@@ -415,6 +415,11 @@ func (e *Engine) appStats() ([]apitypes.AppStats, error) {
 			continue
 		}
 		s.Pending = e.prompts.Pending(s.ID)
+		if s.State == apitypes.Undecided {
+			if allow, ok := e.runs.get(s.ID, nil); ok {
+				s.RunChoice = map[bool]string{true: "allow", false: "deny"}[allow]
+			}
+		}
 		out = append(out, s)
 	}
 	return out, nil

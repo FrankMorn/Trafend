@@ -66,6 +66,11 @@ type appQuery struct {
 	tab  int    // 0 全部 1 已允许 2 已阻止 3 待决定
 	sort string // traffic / blocked / conns / name
 	text string
+	// kept: rows whose state changed here stay where they are until the
+	// tab, the search or the order changes (keptFor), so a switch flipped
+	// by mistake is still under the pointer
+	kept    map[string]bool
+	keptFor string
 }
 
 // logQuery 是记录页的筛选。从别的页面点进来时会带上 app、domain、hour、reason。
@@ -150,6 +155,7 @@ type state struct {
 	trayKey string // the menu last set (trayChanged)
 	ctx     *ui.Context
 	toastFn func(title, desc string)
+	undoFn  func(title string, undo func())
 	quit    func()
 	dataDir string
 	lastLQ  string    // the log query last asked for
@@ -211,6 +217,13 @@ func (st *state) openLog(q logQuery) {
 func (st *state) openApps(q appQuery) {
 	st.aq = q
 	st.goTo(route{page: "apps"})
+}
+
+// toastUndo says what was just done, with 撤销.
+func (st *state) toastUndo(title string, undo func()) {
+	if st.undoFn != nil {
+		st.undoFn(title, undo)
+	}
 }
 
 func (st *state) toast(title, desc string) {

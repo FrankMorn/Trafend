@@ -96,6 +96,9 @@ type AppStats struct {
 	Blocked  int       `json:"blocked"`
 	LastSeen time.Time `json:"lastSeen,omitzero"`
 	Pending  bool      `json:"pending,omitempty"` // has an unanswered prompt
+	// RunChoice is what the user chose for this run of an undecided app
+	// (这次允许 / 这次拒绝): "allow", "deny" or "".
+	RunChoice string `json:"runChoice,omitempty"`
 }
 
 // Bytes is the total traffic.

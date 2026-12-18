@@ -349,6 +349,26 @@ func (st *state) setAppState(id string, allow bool) {
 	if allow {
 		s = apitypes.Allowed
 	}
+	st.putAppState(id, s)
+}
+
+// switchApp flips an app's switch in the list: its row stays put until
+// the view changes, and the toast can take it back.
+func (st *state) switchApp(a apitypes.AppStats, on bool) {
+	if st.aq.kept == nil {
+		st.aq.kept = map[string]bool{}
+	}
+	st.aq.kept[a.ID] = true
+	prev := a.State
+	st.setAppState(a.ID, on)
+	verb := "已禁止 "
+	if on {
+		verb = "已允许 "
+	}
+	st.toastUndo(verb+a.Name+" 联网", func() { st.putAppState(a.ID, prev) })
+}
+
+func (st *state) putAppState(id string, s apitypes.AppState) {
 	// optimistic: show it at once
 	for i := range st.r.apps {
 		if st.r.apps[i].ID == id {

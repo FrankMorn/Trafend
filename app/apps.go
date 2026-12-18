@@ -62,22 +62,25 @@ func emptyState(c *ui.Context, title, desc string) ui.Element {
 
 func (st *state) filterApps() {
 	q := strings.ToLower(strings.TrimSpace(st.aq.text))
+	if k := fmt.Sprint(st.aq.tab, st.aq.sort, st.aq.text); k != st.aq.keptFor {
+		st.aq.kept, st.aq.keptFor = nil, k
+	}
 	st.appRows = st.appRows[:0]
 	for _, a := range st.r.apps {
-		switch st.aq.tab {
-		case 1:
+		switch {
+		case st.aq.kept[a.ID]:
+		case st.aq.tab == 1:
 			if a.State != apitypes.Allowed {
 				continue
 			}
-		case 2:
+		case st.aq.tab == 2:
 			if a.State != apitypes.Denied {
 				continue
 			}
-		case 3:
-			// 待决定: the apps with a question open, as many as its badge
-			// says. Undecided apps nobody was asked about (the preset let
-			// them through, 认不出来的程序) are under 全部 as 还没决定.
-			if !a.Pending {
+		case st.aq.tab == 3:
+			// 待决定: every app without a lasting decision; those with a
+			// question open first (the badge counts only them)
+			if a.State != apitypes.Undecided {
 				continue
 			}
 		}
@@ -87,6 +90,12 @@ func (st *state) filterApps() {
 		st.appRows = append(st.appRows, a)
 	}
 	slices.SortStableFunc(st.appRows, func(a, b apitypes.AppStats) int {
+		if a.Pending != b.Pending && st.aq.tab == 3 {
+			if a.Pending {
+				return -1
+			}
+			return 1
+		}
 		switch st.aq.sort {
 		case "blocked":
 			return b.Blocked - a.Blocked
@@ -110,6 +119,12 @@ func appDesc(a apitypes.AppStats) string {
 	switch {
 	case a.Pending:
 		state = "等你决定"
+	case a.State == apitypes.Denied:
+		state = "已阻止"
+	case a.RunChoice == "allow":
+		state = "这次运行已允许"
+	case a.RunChoice == "deny":
+		state = "这次运行已拒绝"
 	case a.State == apitypes.Undecided:
 		state = "还没决定"
 	case a.Kind == "vpn":
@@ -128,14 +143,14 @@ func (st *state) appsPage(c *ui.Context, tk *theme.Tokens) {
 		toolbar(c, &st.aq.text, "搜索应用或开发者", func() {
 			selectBox(c, &st.aq.sort, 140, "traffic", "按流量排序", "blocked", "按拦截次数", "conns", "按连接次数", "name", "按名称")
 		})
-		section(c, tk, "今天联过网的应用", num(len(st.appRows))+" 个", nil)
+		section(c, tk, [4]string{"全部应用", "已允许的应用", "已阻止的应用", "待决定的应用"}[st.aq.tab], num(len(st.appRows))+" 个", nil)
 	}, func(row func(func())) ui.Element {
 		if len(st.appRows) == 0 {
 			if st.r.apps == nil {
 				return emptyState(c, "正在读取…", "")
 			}
 			if st.aq.tab == 3 && st.aq.text == "" {
-				return emptyState(c, "没有在等你决定的应用", "有应用第一次联网时，会在这里和右下角问你。")
+				return emptyState(c, "没有待决定的应用", "有应用第一次联网时，会在这里和右下角问你。")
 			}
 			return emptyState(c, "没有找到应用", "换个关键词或筛选试试")
 		}
@@ -148,7 +163,7 @@ func (st *state) appsPage(c *ui.Context, tk *theme.Tokens) {
 						before := on
 						choice.Switch(c, &on, choice.SwitchProps{Size: theme.Small}).Label("允许 " + a.Name + " 联网")
 						if on != before {
-							st.setAppState(a.ID, on)
+							st.switchApp(a, on)
 						}
 					},
 					func() { st.openApp(a.ID) })

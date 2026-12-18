@@ -97,6 +97,31 @@ Developer ID 签名、公证和带签名的应用内更新都已接通（`script
 - [x] （v0.1.1 已解决：Mac 上重新打了 Windows 包，见 [docs/HANDOFF-windows.md](../docs/HANDOFF-windows.md)）**v0.1.0 的 Windows 文件只换了一半：** `trafend-setup-0.1.0-amd64.exe` 已经换成保留符号表、没签名的新包，`SHA256SUMS` 也重新生成了；但 `trafend-0.1.0-windows-amd64.tar.gz` 和 `update-windows-amd64.json` 还是旧的（去掉了符号表）。生成这两个文件要用更新签名私钥，私钥只在 Mac 上。下次在 Mac 上执行 `scripts/build-windows.sh --upload` 会一起换掉。
 - 给火绒的误报申报材料还没提交。
 
+### 6. 弹窗的“建议允许”在 Mac 上几乎没有（要实现，2026-12-18）
+
+Windows 上，弹窗按签名给建议（`core/internal/prompt/prompt.go` 的 `advise`）：签名者在 winget 厂商名单里（`known.Publisher`），或者签名者和“已安装的程序”里登记的发布者一致（`core/internal/installed`，只在 Windows 上有）。Mac 上这两条都用不上：`teamId` 是 10 位团队编号（如 `EQHXZ8M8AV`），不是公司名。所以 Mac 现在只有“系统组件”“建议拒绝”和少数常见软件会给建议。
+
+Mac 上更好的依据，按效果排序。都在 `macos/TrafendExtension/ProcessInfo.swift` 的 `describe` 里读，结果随进程信息交给核心：
+
+1. **苹果公证（最重要）**：用 `SecRequirementCreateWithString("notarized", …)`，再用 `SecStaticCodeCheckValidity(staticCode, [], req)` 检查。通过就在 info 里加 `"notarized": true`。macOS 10.15 起，App Store 以外分发的软件基本都经过公证，苹果在公证时扫描恶意软件，所以这一条相当于 Windows 上的“名单加已安装的程序”。
+2. **App Store 应用**：用要求 `anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.9]` 检查，通过就加 `"appStore": true`。
+3. **开发者名字**：`SecCodeCopySigningInformation` 的 `kSecCodeInfoCertificates` 第一个证书，用 `SecCertificateCopySubjectSummary` 读出名字，比如 “Developer ID Application: Google LLC (EQHXZ8M8AV)”，去掉前缀和括号得到 “Google LLC”，填进 `vendor`。弹窗显示的是名字，不是编号。用这个名字查 `known.Publisher`，winget 名单也能用上一部分。
+
+核心要配合改的：
+- `platform.Process` 加 `Notarized`、`AppStore`；
+- `apitypes.App` 存这两项（`apps.describe`）；
+- `advise` 里加两条：App Store →“从 App Store 安装”；已公证、位置可信 →“已通过苹果公证”。Windows 的 `installed.Store` 那一条在 Mac 上换成 `AppStore` 字段。
+
+公证检查要读文件做签名校验，比较慢：按可执行文件路径和修改时间缓存，不要每个连接都查。
+
+可选的补充：Homebrew Cask 名单（BSD-2）里有约 7000 个常见 Mac 软件的应用标识，可以当作名单用。有了公证检查，这一条意义不大，先不做。
+
+验证：
+- 打开一个从官网下载的应用（比如 Chrome），弹窗应该是“✓ 建议允许 · 已通过苹果公证”，显示 Google 的名字；
+- App Store 的应用显示“从 App Store 安装”；
+- 自己编译、没签名的程序不给建议；
+- 放在“下载”文件夹里的未签名程序“建议拒绝”。
+
 ## 已知缺口
 
 - Apple 自带的远程管理（ARD、屏幕共享）开没开，现在不检测：清单会跳过 Apple 的程序。可以检测的线索：`ARDAgent` 进程在跑、`com.apple.screensharing` 这个 launchd 任务被启用、存在 `/Library/Preferences/com.apple.RemoteManagement.plist`。这些都没核实过。

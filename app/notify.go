@@ -113,6 +113,9 @@ func (st *state) toastHost(c *ui.Context) {
 	st.toastFn = func(title, desc string) {
 		feedback.ShowToast(c, feedback.ToastProps{Title: title, Description: desc})
 	}
+	st.undoFn = func(title string, undo func()) {
+		feedback.ShowToast(c, feedback.ToastProps{ID: "undo", Title: title, Action: "撤销", OnAction: undo})
+	}
 	feedback.ToastHost(c, feedback.ToastHostProps{})
 }
 
