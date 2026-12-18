@@ -144,7 +144,7 @@ func (st *state) homePage(c *ui.Context, tk *theme.Tokens) {
 		statCard(c, tk,
 			stat{"今日联网应用", num(sum.AppsToday), top,
 				func() { st.openApps(appQuery{sort: "traffic"}) }},
-			stat{"已禁止联网的应用", num(sum.DeniedApps), "共 " + num(sum.TotalApps) + " 个应用",
+			stat{"已拒绝联网的应用", num(sum.DeniedApps), "共 " + num(sum.TotalApps) + " 个应用",
 				func() { st.openApps(appQuery{tab: 2, sort: "blocked"}) }},
 			stat{"今日拦截地址", num(sum.BlockedSitesToday), blocked,
 				func() { q := allLogs(); q.kind = 1; st.openLog(q) }},
@@ -590,7 +590,7 @@ func (st *state) learnedReview(c *ui.Context, tk *theme.Tokens, s apitypes.Statu
 					func() {
 						if action.Button(c.Key("deny:"+a.ID), "拒绝联网", action.ButtonProps{Size: theme.Small}).Clicked() {
 							call(st, apitypes.MAppSetState, map[string]string{"id": a.ID, "state": string(apitypes.Denied)}, func(apitypes.App) {
-								st.toast("已禁止 "+a.Name+" 联网", "")
+								st.toast("已拒绝 "+a.Name+" 联网", "")
 								st.loadApps()
 							})
 						}

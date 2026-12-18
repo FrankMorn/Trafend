@@ -63,7 +63,7 @@ type route struct {
 
 // appQuery 是应用页的筛选和排序。
 type appQuery struct {
-	tab  int    // 0 全部 1 已允许 2 已阻止 3 待决定
+	tab  int    // 0 全部 1 已允许 2 已拒绝 3 待决定
 	sort string // traffic / blocked / conns / name
 	text string
 	// kept: rows whose state changed here stay where they are until the

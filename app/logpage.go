@@ -17,7 +17,7 @@ var reasonOptions = []string{
 	apitypes.ListAds, "广告与追踪列表",
 	apitypes.ListMalware, "恶意网站列表",
 	apitypes.ListAdult, "成人内容列表",
-	apitypes.DeciderAppOff, "应用已禁止联网",
+	apitypes.DeciderAppOff, "应用已拒绝联网",
 	apitypes.DeciderBypass, "绕过 DNS",
 	apitypes.DeciderScope, "超出允许的范围",
 	apitypes.DeciderPromptMiss, "待决定期间拦截",

@@ -86,7 +86,7 @@ Trafend 想做的事很简单：**把你电脑上每一次联网翻译成人话�
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/privacy-dark.png">
-  <img src="docs/media/privacy-light.png" width="780" alt="隐私体检：按行为发现">
+  <img src="docs/media/privacy-light.png" width="780" alt="隐私体检：联网行为">
 </picture>
 
 **还有：**

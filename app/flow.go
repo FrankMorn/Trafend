@@ -859,7 +859,7 @@ func (st *state) flowCaption(m apitypes.FlowMap) string {
 	}
 	switch h := fl.hover; {
 	case h == "block":
-		return "被 Trafend 拦截的连接：广告追踪、恶意网站和已禁止联网的应用。点击查看详情。"
+		return "被 Trafend 拦截的连接：广告追踪、恶意网站和已拒绝联网的应用。点击查看详情。"
 	case strings.HasPrefix(h, "a:"):
 		k := h[2:]
 		if n, ok := find(m.Apps, k); ok {

@@ -364,7 +364,7 @@ func (st *state) switchApp(a apitypes.AppStats, on bool) {
 	st.aq.kept[a.ID] = true
 	prev := a.State
 	st.setAppState(a.ID, on)
-	verb := "已禁止 "
+	verb := "已拒绝 "
 	if on {
 		verb = "已允许 "
 	}

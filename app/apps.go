@@ -143,7 +143,7 @@ func appDesc(a apitypes.AppStats) string {
 	case a.Pending:
 		state = "待决定"
 	case a.State == apitypes.Denied:
-		state = "已阻止"
+		state = "已拒绝"
 	case a.RunChoice == "allow":
 		state = "这次运行已允许"
 	case a.RunChoice == "deny":
@@ -171,7 +171,7 @@ func (st *state) appsPage(c *ui.Context, tk *theme.Tokens) {
 		if st.aq.tab == 3 && st.aq.asking > 0 {
 			section(c, tk, "需要你决定", num(st.aq.asking)+" 个", nil)
 		} else {
-			section(c, tk, [4]string{"全部应用", "已允许的应用", "已阻止的应用", "待决定的应用"}[st.aq.tab], num(len(st.appRows))+" 个", nil)
+			section(c, tk, [4]string{"全部应用", "已允许的应用", "已拒绝的应用", "待决定的应用"}[st.aq.tab], num(len(st.appRows))+" 个", nil)
 		}
 	}, func(row func(func())) ui.Element {
 		if len(st.appRows) == 0 {
@@ -276,7 +276,7 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 			label := "允许联网"
 			switch a.State {
 			case apitypes.Denied:
-				label = "已禁止联网"
+				label = "已拒绝联网"
 			case apitypes.Undecided:
 				label = "未决定"
 			}
@@ -289,7 +289,7 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 		hint := "允许联网。广告、追踪和恶意网站仍会按列表拦截。"
 		switch {
 		case a.State == apitypes.Denied:
-			hint = "已禁止联网，所有连接都会被拦截。"
+			hint = "已拒绝联网，所有连接都会被拦截。"
 		case a.Pending:
 			hint = "正在等待你决定是否允许联网。"
 		case a.State == apitypes.Undecided:
