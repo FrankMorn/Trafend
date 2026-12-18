@@ -22,6 +22,7 @@ import (
 
 var privacyGroups = []struct{ key, title, desc string }{
 	{"probe", "外部探测", "端口扫描和反复尝试登录本机"},
+	{"exposure", "对外开放", "其他设备能连接的端口，以及路由器转发到互联网的端口"},
 	{"monitor", "监控和管控软件", "员工监控、终端管控、数据防泄漏、家长控制和间谍软件"},
 	{"https", "HTTPS 解密", "加密连接是否被中途解密查看"},
 	{"remote", "远程控制和设备管理", "他人能否远程连入，或由组织统一管理"},
@@ -82,7 +83,7 @@ func (st *state) privacyEvent(ev string, data json.RawMessage) {
 
 // privacyAlerts is how many findings deserve a look (alert or warn).
 func (st *state) privacyAlerts() int {
-	n := st.probes()
+	n := st.probes() + st.exposureAlerts()
 	for _, f := range st.r.privacy.Findings {
 		if f.Level != "info" && !f.Acked {
 			n++
@@ -109,6 +110,9 @@ func (st *state) privacyPage(c *ui.Context, tk *theme.Tokens) {
 				}
 			}
 			switch g.key {
+			case "exposure":
+				st.exposureGroup(c, tk, g.title)
+				continue
 			case "probe":
 				st.riskGroup(c, tk, g.title, g.desc, "实时监测连入本机的连接，发现扫描或反复登录会立即提醒", probing)
 				continue
@@ -186,6 +190,7 @@ func (st *state) privacyVerdict(c *ui.Context, tk *theme.Tokens, r apitypes.Priv
 		}
 	}
 	probes := st.probes()
+	warns += st.exposureAlerts() // ports the router forwards from the internet
 	icon, color := lucide.ShieldCheck(), tk.Success
 	title, desc := "未发现异常", "未发现外部探测、监控软件、HTTPS 解密或可疑上报。"
 	if acked > 0 {

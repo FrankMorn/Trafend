@@ -670,3 +670,93 @@ type SimScenario struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
 }
+
+// ---- exposure ----
+
+// Exposure check (安全体检 → 对外开放): what this computer lets other
+// devices reach, and whether the router forwards any of it to the
+// internet. Read only: it never changes the router or the system.
+const (
+	MExposureGet  = "exposure.get"  // → ExposureReport (the router as last read; read again when stale)
+	MExposureScan = "exposure.scan" // read the router again → ExposureReport; the result comes on TExposure
+	MExposureAck  = "exposure.ack"  // {id, ok}: the user says a finding is fine (or takes that back) → ExposureReport
+	TExposure     = "exposure"      // the router was read (event "done")
+)
+
+// ExposureReport is the exposure check's result.
+type ExposureReport struct {
+	At       time.Time         `json:"at"` // when the ports were read
+	Ports    []OpenPort        `json:"ports,omitempty"`
+	Router   RouterInfo        `json:"router"`
+	Findings []ExposureFinding `json:"findings,omitempty"`
+	// Supported: this platform lists open ports (false: the list is
+	// unknown, not empty).
+	Supported bool `json:"supported,omitempty"`
+}
+
+// OpenPort is one app waiting for connections on one port.
+type OpenPort struct {
+	AppID    string `json:"appId"`
+	AppName  string `json:"appName"`
+	Path     string `json:"path,omitempty"`
+	Port     int    `json:"port"`
+	Protocol string `json:"protocol"` // tcp, udp
+	// Addr is the one address it is bound to; "" for all of this
+	// computer's addresses.
+	Addr    string `json:"addr,omitempty"`
+	Service string `json:"service,omitempty"` // 远程桌面, 文件共享（SMB）…
+	// Blocked: Trafend stops connections coming in to it (阻止入站连接,
+	// or the app is denied).
+	Blocked bool `json:"blocked,omitempty"`
+	System  bool `json:"system,omitempty"`
+	// Quiet: a system component announcing or finding devices (mDNS,
+	// SSDP, LLMNR, NetBIOS): always there, listed last.
+	Quiet bool `json:"quiet,omitempty"`
+	// Forwarded: the router forwards a port from the internet to it.
+	Forwarded bool `json:"forwarded,omitempty"`
+}
+
+// RouterInfo is what the router (an Internet Gateway Device, over UPnP)
+// says about forwarding ports from the internet.
+type RouterInfo struct {
+	At      time.Time `json:"at,omitzero"` // last read; zero: not yet
+	Running bool      `json:"running,omitempty"`
+	// State: "upnp" (it answered), "noupnp" (no router answered over
+	// UPnP), "offline" (this computer is on no local network), "error"
+	// (it answered but could not be read), "" (not read).
+	State      string        `json:"state,omitempty"`
+	Name       string        `json:"name,omitempty"` // its model, as it says
+	ExternalIP string        `json:"externalIp,omitempty"`
+	Mappings   []PortMapping `json:"mappings,omitempty"` // to this computer
+	Others     int           `json:"others,omitempty"`   // mappings to other devices
+	Error      string        `json:"error,omitempty"`
+}
+
+// PortMapping is a port the router forwards from the internet to this
+// computer.
+type PortMapping struct {
+	Protocol     string `json:"protocol"` // tcp, udp
+	ExternalPort int    `json:"externalPort"`
+	InternalPort int    `json:"internalPort"`
+	Client       string `json:"client"`               // this computer's address it goes to
+	RemoteHost   string `json:"remoteHost,omitempty"` // only from this address ("" from anywhere)
+	Description  string `json:"description,omitempty"`
+	Enabled      bool   `json:"enabled"`
+	Lease        int    `json:"lease,omitempty"` // seconds left; 0 for good
+	AppID        string `json:"appId,omitempty"` // who listens on the port now
+	AppName      string `json:"appName,omitempty"`
+	Service      string `json:"service,omitempty"`
+}
+
+// ExposureFinding is something about the exposure worth telling.
+type ExposureFinding struct {
+	ID      string `json:"id"`
+	Level   string `json:"level"` // notice: worth a look; info: for reference
+	Title   string `json:"title"`
+	Detail  string `json:"detail,omitempty"`
+	Advice  string `json:"advice,omitempty"`
+	AppID   string `json:"appId,omitempty"`
+	AppName string `json:"appName,omitempty"`
+	Port    int    `json:"port,omitempty"`
+	Acked   bool   `json:"acked,omitempty"`
+}
