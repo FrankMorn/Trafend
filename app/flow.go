@@ -488,7 +488,7 @@ func (st *state) flowGraph(c *ui.Context, tk *theme.Tokens, m apitypes.FlowMap) 
 		var buf [][2]float32
 		mid.Draw(func(p *ui.Painter, r ui.Rect) {
 			now := p.Now()
-			still := p.Preferences().ReduceMotion
+			still := p.Preferences().ReduceMotion || st.winBlurred.Load()
 			cx, cy := r.X+r.W/2, r.Y+h/2
 			lap := float32(float64(now.UnixMilli()%int64(flowLap/time.Millisecond)) / float64(flowLap/time.Millisecond))
 			fps := float32(0)
@@ -756,7 +756,7 @@ func (st *state) flowNode(c *ui.Context, tk *theme.Tokens, n apitypes.FlowNode, 
 					ui.Icon(c, lucide.LockOpen()).FontSize(11).TextColor(tk.TextTertiary).Shrink(0)
 				}
 			})
-			ui.Text(c, st.flowSub(n, dest)).FontSize(11).TextColor(tk.TextTertiary).SingleLine()
+			ui.Text(c, st.flowSub(n, dest)).FontSize(12).TextColor(tk.TextTertiary).SingleLine()
 		})
 	})
 	return b, y
@@ -821,7 +821,7 @@ func flowLegend(c *ui.Context, tk *theme.Tokens, m apitypes.FlowMap, fl *flowUI)
 		}
 		if m.Geo != "" {
 			ui.Box(c).Grow(1)
-			ui.Text(c, "国家/地区："+m.Geo).FontSize(11).TextColor(tk.TextQuaternary)
+			ui.Text(c, "国家/地区："+m.Geo).FontSize(12).TextColor(tk.TextTertiary)
 		}
 	})
 }
@@ -943,7 +943,7 @@ func (st *state) flowCaption(m apitypes.FlowMap) string {
 	case st.r.flowIdle:
 		return "现在没有应用在联网，上面是今天的：" + fmt.Sprintf("%d 个应用连向 %d 处", count(m.Apps), count(m.Dests)) + blocked + "。"
 	case m.Live:
-		return fmt.Sprintf("现在有 %d 个应用在联网，连向 %d 处", count(m.Apps), count(m.Dests)) + blocked + "。鼠标移到上面看细节。"
+		return fmt.Sprintf("现在有 %d 个应用在联网，连向 %d 处", count(m.Apps), count(m.Dests)) + blocked + "。悬停查看连接详情。"
 	}
 	return fmt.Sprintf("今天 %d 个应用连向 %d 处，共 %s", count(m.Apps), count(m.Dests), humanBytes(m.Bytes)) + blocked + "。点 ▶ 回放今天。"
 }

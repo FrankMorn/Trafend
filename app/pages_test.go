@@ -14,7 +14,7 @@ import (
 func TestPagesAgainstCore(t *testing.T) {
 	h := newHarness(t, true)
 	st := h.st
-	h.must("今天拦下的地址")
+	h.must("今日拦截地址")
 	// a slow machine (CI) may not have the simulator's traffic yet
 	h.until(15*time.Second, func() bool { return st.r.summary.ConnsToday > 0 && len(st.r.prompts) > 0 })
 	if st.r.summary.ConnsToday == 0 {
@@ -59,12 +59,12 @@ func TestPagesAgainstCore(t *testing.T) {
 		t.Fatalf("prompts left: %d", len(st.r.prompts))
 	}
 
-	// 今天拦下的地址 → log filtered to blocked; the same counts as the summary
+	// 今日拦截地址 → log filtered to blocked; the same counts as the summary
 	st.loadSummary()
 	st.loadFlow()
 	h.settle()
 	blocked := st.r.summary.BlockedToday
-	h.click("今天拦下的地址")
+	h.click("今日拦截地址")
 	if st.route.page != "log" || st.lq.kind != 1 {
 		t.Fatalf("drill-down to log: %+v %+v", st.route, st.lq)
 	}
@@ -173,7 +173,7 @@ func TestWelcome(t *testing.T) {
 		t.Fatal("welcome did not finish")
 	}
 	h.settle()
-	h.must("今天拦下的地址")
+	h.must("今日拦截地址")
 }
 
 func TestBlockSiteFromAppPage(t *testing.T) {
@@ -271,7 +271,7 @@ func TestAgentsPage(t *testing.T) {
 	h.until(10*time.Second, func() bool { return len(st.r.agents) > 0 && len(st.r.agents[0].Places) >= 5 })
 	h.tt.SetSize(1120, 1400)
 	h.settle()
-	for _, s := range []string{"有 1 件事值得看一眼", "paste.example.net", "代码和对话发去了哪", "api.anthropic.com", "官方",
+	for _, s := range []string{"有 1 项活动需要确认", "paste.example.net", "代码和对话发去了哪", "api.anthropic.com", "官方",
 		"智能体自己的上报", "http-intake.logs.us5.datadoghq.com", "在哪里用过", "shop"} {
 		h.must(s)
 	}
@@ -281,7 +281,7 @@ func TestAgentsPage(t *testing.T) {
 		t.Fatalf("not remembered: %v", st.prefs.AgentOK)
 	}
 	h.must("都正常")
-	h.click("不让它发")
+	h.click("阻止发送")
 	h.until(5*time.Second, func() bool { h.settle(); return h.has("恢复") })
 	h.must("恢复")
 	h.click("shop")

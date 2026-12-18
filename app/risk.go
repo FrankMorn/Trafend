@@ -17,7 +17,7 @@ import (
 )
 
 // 连接风险：核心按每个应用平时的样子，留意定时上报、上传突增、陌生去处、
-// 藏数据的 DNS 查询这些行为。只提醒，不拦截；认识就点「没问题」。
+// 藏数据的 DNS 查询这些行为。只提醒，不拦截；认识就点「我已确认」。
 
 func (st *state) loadRisk() {
 	call(st, apitypes.MRiskGet, nil, func(r apitypes.RiskReport) { st.r.risk = r })
@@ -68,7 +68,7 @@ func (st *state) riskCard(c *ui.Context, tk *theme.Tokens) {
 	if len(fs) == 0 {
 		return
 	}
-	ui.Column(c).Margin(32, 0, 0, 0).Gap(8).Children(func() {
+	ui.Column(c).Margin(0, 0, 28, 0).Gap(8).Children(func() {
 		section(c, tk, "值得留意", fmt.Sprint(len(fs)), func() {
 			more(c, "全部", func() { st.goTo(route{page: "privacy"}) })
 		})
@@ -109,7 +109,7 @@ func (st *state) riskRow(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFinding
 		if f.AppID != "" && action.Button(c, "看看它", action.ButtonProps{Size: theme.Small}).Clicked() {
 			st.openApp(f.AppID)
 		}
-		if action.Button(c, "没问题", action.ButtonProps{Size: theme.Small, Variant: action.Text}).Tooltip("我认识它，这样没问题：以后不再提这件事").Clicked() {
+		if action.Button(c, "我已确认", action.ButtonProps{Size: theme.Small, Variant: action.Text}).Tooltip("我认识它：以后不再提这件事").Clicked() {
 			st.ackRisk(f.ID, true)
 		}
 	})
@@ -164,7 +164,7 @@ func (st *state) riskFinding(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFin
 		layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Padding(10, 16).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, lucide.CircleCheck()).FontSize(16).TextColor(tk.TextTertiary).Shrink(0)
 			ui.Text(c, f.AppName+"："+f.Title).FontSize(14).TextColor(tk.TextSecondary).SingleLine().Shrink(1).MinWidth(0)
-			ui.Text(c, "你已确认没问题").FontSize(12).TextColor(tk.TextTertiary).Shrink(0)
+			ui.Text(c, "你已确认").FontSize(12).TextColor(tk.TextTertiary).Shrink(0)
 			ui.Box(c).Grow(1)
 			if action.Button(c, "撤销", action.ButtonProps{Variant: action.Text, Size: theme.Small}).Clicked() {
 				st.ackRisk(f.ID, false)
@@ -211,14 +211,14 @@ func (st *state) riskFinding(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFin
 				if f.Level != "notice" {
 					v = action.Default
 				}
-				if action.Button(c, "我认识它，没问题", action.ButtonProps{Variant: v, Size: theme.Small}).Clicked() {
+				if action.Button(c, "我已确认", action.ButtonProps{Variant: v, Size: theme.Small}).Clicked() {
 					st.ackRisk(f.ID, true)
 				}
 				if f.AppID != "" {
-					if action.Button(c, "管理它的联网", action.ButtonProps{Size: theme.Small}).Clicked() {
+					if action.Button(c, "查看应用信息", action.ButtonProps{Size: theme.Small}).Clicked() {
 						st.openApp(f.AppID)
 					}
-					if action.Button(c, "在记录里看全部", action.ButtonProps{Size: theme.Small}).Clicked() {
+					if action.Button(c, "查看全部记录", action.ButtonProps{Size: theme.Small}).Clicked() {
 						q := allLogs()
 						q.appID, q.domain, q.rng = f.AppID, f.Domain, "7d"
 						if f.Domain == "" {
@@ -484,7 +484,7 @@ func flagTags(c *ui.Context, tk *theme.Tokens, flags []string) {
 			continue
 		}
 		ui.Row(c.Key("flag"+f)).Height(18).PaddingX(5).Radius(4).Border(1, tk.Border).Center().Shrink(0).Children(func() {
-			ui.Text(c, label).FontSize(11).TextColor(tk.TextSecondary)
+			ui.Text(c, label).FontSize(12).TextColor(tk.TextSecondary)
 		})
 	}
 }

@@ -218,7 +218,7 @@ func Analyze(in Inputs) Output {
 		add(apitypes.RiskFinding{ID: "beacon:" + a.ID, Kind: "beacon", Level: level, AppID: a.ID, AppName: a.Name, Path: a.Path, Domain: h.Beacon,
 			Title:  fmt.Sprintf("每 %s往同一个地址发一次数据", Every(h.BeaconGap)),
 			Detail: fmt.Sprintf("%s · 过去 24 小时 %d 次", h.Beacon, h.BeaconN), Evidence: ev, Chart: "hours", Series: hourly(h.BeaconHours),
-			Advice: "检查更新、同步都会定时联网。认识它就点「没问题」；不认识，可以先关掉它的联网，看哪里坏了。"})
+			Advice: "可能是在检查更新或同步数据。不熟悉这个应用的话，先查看它的来源，再决定是否限制它联网。"})
 		out.Flags = append(out.Flags, Flag{App: a.ID, Dests: []string{h.Beacon}, Flag: apitypes.FlagBeat, From: in.Now.Add(-24 * time.Hour)})
 	}
 
@@ -240,7 +240,7 @@ func Analyze(in Inputs) Output {
 					Title:    fmt.Sprintf("过去 24 小时上传了 %s", Size(h.Out)),
 					Detail:   fmt.Sprintf("只下载了 %s，还不知道它平时怎样", Size(h.In)),
 					Evidence: []string{"没有数字签名"}, Chart: "series", Series: series(b.DailyOut),
-					Advice: "备份、同步、上传视频也会这样。认识它就点「没问题」。"})
+					Advice: "可能是在备份、同步或上传视频。不熟悉这个应用的话，先查看它的来源，再决定是否限制它联网。"})
 				flagUploads = true
 			}
 			continue
@@ -261,7 +261,7 @@ func Analyze(in Inputs) Output {
 		add(apitypes.RiskFinding{ID: "upload:" + id, Kind: "upload", Level: level, AppID: id, AppName: a.Name, Path: a.Path,
 			Title:  fmt.Sprintf("今天上传了 %s", Size(up)),
 			Detail: fmt.Sprintf("平时一天约 %s", Size(b.TypicalOut)), Evidence: ev, Chart: "series", Series: series(b.DailyOut),
-			Advice: "今天用它备份、同步或传过大文件就正常；没有的话，看看它最近连了哪里。"})
+			Advice: "如果你今天用它备份、同步或传过大文件，这在意料之中。否则建议查看它最近连接了哪些地址。"})
 		flagUploads = true
 	}
 	if flagUploads {
@@ -286,7 +286,7 @@ func Analyze(in Inputs) Output {
 			Title:    fmt.Sprintf("今天连了 %d 个以前没去过的地方", n),
 			Detail:   fmt.Sprintf("平时一天连 %d 个地方", b.Places),
 			Evidence: b.NewPlaces[:min(n, 8)],
-			Advice:   "更新后常会这样。地址看着奇怪，就先关掉它的联网再观察。"})
+			Advice:   "可能是更新后启用了新服务。地址看起来不熟悉的话，可以先限制它联网，再观察。"})
 		var dests []string
 		for _, s := range b.NewPlaces {
 			dests = append(dests, places[id][HistoryDays][s]...)
@@ -305,7 +305,7 @@ func Analyze(in Inputs) Output {
 			Title:    "大量古怪的 DNS 查询发往 " + d.Domain,
 			Detail:   fmt.Sprintf("1 小时内查了 %d 个又长又乱的名字", d.Count),
 			Evidence: d.Examples,
-			Advice:   "安全软件也会这样查，但这也是借 DNS 偷传数据的常见手法。认识这个网站就点「没问题」。"})
+			Advice:   "部分安全软件会这样查询；这种方式也可能被用来通过 DNS 传出数据。认识这个网站的话，可以标记为已确认。"})
 	}
 
 	// ⑤ connections that skip the system DNS: browsers and well-known
@@ -319,7 +319,7 @@ func Analyze(in Inputs) Output {
 			Title:    fmt.Sprintf("今天有 %d 次绕过系统 DNS 直接联网", n),
 			Detail:   "它用自己的办法找到了地址（自带的加密 DNS，或写死的地址）",
 			Evidence: in.NoDNSNames[id],
-			Advice:   "绕过 DNS 的连接，网站拦截管不到，只能按应用管。认识它就没关系。"})
+			Advice:   "这些连接不经过网站拦截，只能按应用管理。认识这个应用的话，一般无需处理。"})
 		out.Flags = append(out.Flags, Flag{App: id, Flag: apitypes.FlagNoDNS, From: dayStart(in.Now)})
 	}
 
@@ -358,7 +358,7 @@ func Analyze(in Inputs) Output {
 			Title:    "没有签名，联网时却装成浏览器",
 			Detail:   fmt.Sprintf("过去 24 小时 %d 次连接的加密握手和本机浏览器完全相同", n),
 			Evidence: []string{"握手指纹：" + strings.Join(same, "、")},
-			Advice:   "用浏览器内核做的工具也会这样。不认识它就要小心：这是混进网页流量的常见手法。"})
+			Advice:   "基于浏览器内核的工具也会这样。不熟悉这个应用的话需要留意：这种方式也可能被用来混入正常网页流量。"})
 		out.Flags = append(out.Flags, Flag{App: id, JA4s: same, Flag: apitypes.FlagBrowserLike, From: in.Now.Add(-24 * time.Hour)})
 	}
 

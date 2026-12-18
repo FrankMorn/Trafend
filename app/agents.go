@@ -287,7 +287,7 @@ func (st *state) agentsPage(c *ui.Context, tk *theme.Tokens) {
 
 func (st *state) agentsVerdict(v agentView, alerts []agentAlertItem) string {
 	if len(alerts) > 0 {
-		return fmt.Sprintf("有 %d 件事值得看一眼", len(alerts))
+		return fmt.Sprintf("有 %d 项活动需要确认", len(alerts))
 	}
 	third := false
 	for _, d := range v.models {
@@ -454,7 +454,7 @@ func (st *state) agentReports(c *ui.Context, tk *theme.Tokens, v agentView) {
 				if d.AppID == "" {
 					return
 				}
-				label := "不让它发"
+				label := "阻止发送"
 				if stopped {
 					label = "恢复"
 				}

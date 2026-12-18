@@ -64,7 +64,7 @@ func barChart(c *ui.Context, tk *theme.Tokens, hours []apitypes.HourStat, onPick
 				onPick(i)
 			}
 		}
-	}).Height(160).FontSize(11).TextColor(tk.TextTertiary)
+	}).Height(160).FontSize(12).TextColor(tk.TextTertiary)
 }
 
 // chartLegend 是图表右上角的图例。
@@ -95,15 +95,15 @@ func (st *state) homePage(c *ui.Context, tk *theme.Tokens) {
 			off := s.Paused || s.Stopped
 			switch {
 			case s.Stopped:
-				title = "拦截已完全停止"
+				title = "网络保护已关闭"
 			case s.Paused:
 				title = "保护已暂停"
 			case s.Level == "red":
-				title = "保护出了问题"
+				title = "保护服务异常"
 			case s.Level == "yellow":
-				title = "保护不完整"
+				title = "部分保护功能未启用"
 			}
-			ui.Text(c, title).FontSize(22).LineHeight(1.4).LetterSpacing(-0.22).FontWeight(600).Grow(1)
+			ui.Text(c, title).FontSize(26).LineHeight(1.35).LetterSpacing(-0.26).FontWeight(600).Grow(1)
 			if off {
 				if action.Button(c, "恢复保护", action.ButtonProps{Variant: action.Filled, Size: theme.Small}).Clicked() {
 					st.resume()
@@ -130,6 +130,8 @@ func (st *state) homePage(c *ui.Context, tk *theme.Tokens) {
 		if len(st.r.prompts) > 0 {
 			st.pendingSection(c, tk)
 		}
+		// what needs the user first, then what happened today
+		st.riskCard(c, tk)
 
 		// what is going on, and what the user decided, before what was
 		// blocked: blocks are mostly a few addresses retried all day
@@ -140,21 +142,20 @@ func (st *state) homePage(c *ui.Context, tk *theme.Tokens) {
 		case sum.ConnsToday > 0:
 			top = "共 " + num(sum.ConnsToday) + " 次连接"
 		}
-		blocked := "今天还没拦过"
+		blocked := "今天暂无拦截记录"
 		if sum.BlockedToday > 0 {
 			blocked = "共 " + num(sum.BlockedToday) + " 次 · 昨天 " + num(sum.BlockedSitesYesterday) + " 个"
 		}
 		statCard(c, tk,
-			stat{"今天联网的应用", num(sum.AppsToday), top,
+			stat{"今日联网应用", num(sum.AppsToday), top,
 				func() { st.openApps(appQuery{sort: "traffic"}) }},
-			stat{"你禁止联网的应用", num(sum.DeniedApps), "共 " + num(sum.TotalApps) + " 个应用",
+			stat{"已禁止联网的应用", num(sum.DeniedApps), "共 " + num(sum.TotalApps) + " 个应用",
 				func() { st.openApps(appQuery{tab: 2, sort: "blocked"}) }},
-			stat{"今天拦下的地址", num(sum.BlockedSitesToday), blocked,
+			stat{"今日拦截地址", num(sum.BlockedSitesToday), blocked,
 				func() { q := allLogs(); q.kind = 1; st.openLog(q) }},
 		)
 		st.flowSection(c, tk)
 		st.dnsCard(c, tk, sum.DNS)
-		st.riskCard(c, tk)
 		st.privacyHint(c, tk)
 
 		ui.Column(c).Margin(32, 0, 0, 0).Gap(32).Children(func() {
@@ -236,8 +237,13 @@ func (st *state) pendingSection(c *ui.Context, tk *theme.Tokens) {
 				}
 			})
 		}
+		shown := st.r.prompts
+		const few = 3
+		if len(shown) > few+1 && !st.pendingAll {
+			shown = shown[:few]
+		}
 		ui.Column(c).Gap(2).Children(func() {
-			for _, p := range st.r.prompts {
+			for _, p := range shown {
 				desc := "想要联网"
 				if p.Domain != "" {
 					desc = "想连接 " + p.Domain
@@ -246,16 +252,27 @@ func (st *state) pendingSection(c *ui.Context, tk *theme.Tokens) {
 				item(c.Key(p.ID), tk, func() { st.appIcon(c, apitypes.App{ID: p.AppID, Name: p.AppName, Path: p.AppPath}, 28) }, strong(p.AppName), desc,
 					func() {
 						ui.Row(c).Gap(6).Children(func() {
-							if action.Button(c, "拒绝", action.ButtonProps{Size: theme.Small}).Clicked() {
+							if action.Button(c, "拒绝", action.ButtonProps{Size: theme.Small}).Tooltip("以后都不许它联网").Clicked() {
 								st.answer(p, apitypes.DecideDeny)
 							}
-							if action.Button(c, "允许", action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Clicked() {
+							if action.Button(c, "允许", action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Tooltip("以后都允许它联网").Clicked() {
 								st.answer(p, apitypes.DecideAllow)
 							}
 						})
 					}, nil)
 			}
 		})
+		if len(st.r.prompts) > few+1 {
+			label := fmt.Sprintf("另有 %d 项待确认，展开", len(st.r.prompts)-few)
+			if st.pendingAll {
+				label = "收起"
+			}
+			ui.Row(c).Children(func() {
+				if action.Button(c.Key("pending-more"), label, action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
+					st.pendingAll = !st.pendingAll
+				}
+			})
+		}
 	})
 }
 

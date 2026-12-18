@@ -35,7 +35,7 @@ func (st *state) trayChanged() {
 	case !st.r.connected:
 		head = "没有连上 Trafend 核心"
 	case s.Stopped:
-		head = "拦截已完全停止（游戏模式）"
+		head = "网络保护已关闭（游戏模式）"
 	case s.Paused:
 		head = "保护已暂停"
 	case s.Level == "green":

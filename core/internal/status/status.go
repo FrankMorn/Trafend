@@ -72,7 +72,7 @@ func Compute(in Inputs) apitypes.Status {
 	if in.Problem != "" {
 		mod("firewall", apitypes.Red, in.Problem)
 	} else if in.Stopped {
-		mod("firewall", apitypes.Yellow, "拦截已完全停止（游戏模式）")
+		mod("firewall", apitypes.Yellow, "网络保护已关闭（游戏模式）")
 	} else if in.Intercepting && in.FailOpens > 0 {
 		mod("firewall", apitypes.Yellow, failOpenText(in.FailOpens))
 	} else if in.Intercepting {
@@ -97,9 +97,9 @@ func Compute(in Inputs) apitypes.Status {
 	case in.Stopped:
 		s.Level, s.Protecting = apitypes.Yellow, false
 		if in.StoppedUntil.IsZero() {
-			s.Text = "拦截已完全停止（游戏模式），直到你手动恢复。"
+			s.Text = "网络保护已关闭（游戏模式），直到你手动恢复。"
 		} else {
-			s.Text = fmt.Sprintf("拦截已完全停止（游戏模式），%s 自动恢复。", in.StoppedUntil.Local().Format("15:04"))
+			s.Text = fmt.Sprintf("网络保护已关闭（游戏模式），%s 自动恢复。", in.StoppedUntil.Local().Format("15:04"))
 		}
 	case in.Paused:
 		s.Level, s.Protecting = apitypes.Yellow, false

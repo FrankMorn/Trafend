@@ -324,7 +324,7 @@ func (st *state) privacyFinding(c *ui.Context, tk *theme.Tokens, f apitypes.Priv
 		layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Padding(10, 16).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, lucide.CircleCheck()).FontSize(16).TextColor(tk.TextTertiary).Shrink(0)
 			ui.Text(c, f.Title).FontSize(14).TextColor(tk.TextSecondary).SingleLine().Shrink(1).MinWidth(0)
-			ui.Text(c, "你已确认没问题").FontSize(12).TextColor(tk.TextTertiary).Shrink(0)
+			ui.Text(c, "你已确认").FontSize(12).TextColor(tk.TextTertiary).Shrink(0)
 			ui.Box(c).Grow(1)
 			if action.Button(c, "撤销", action.ButtonProps{Variant: action.Text, Size: theme.Small}).Clicked() {
 				st.ackPrivacy(f.ID, false)
@@ -460,11 +460,11 @@ func cmpBool(a, b bool) int {
 func ackLabel(f apitypes.PrivacyFinding) string {
 	switch {
 	case f.Group == "behavior":
-		return "我认识它，没问题"
+		return "我已确认"
 	case f.Group == "https", f.ID == "mdm", f.ID == "domain", f.ID == "kernel":
-		return "我知道，没问题"
+		return "我知道了"
 	}
-	return "是我装的，没问题"
+	return "确认由我安装"
 }
 
 // notifyPrivacy tells the user when a check finds something new that

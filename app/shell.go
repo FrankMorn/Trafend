@@ -25,7 +25,7 @@ type navEntry struct {
 var navItems = []navEntry{
 	{"home", "概览", lucide.House},
 	{"apps", "应用", lucide.LayoutGrid},
-	{"log", "记录", lucide.ScrollText},
+	{"log", "网络活动", lucide.ScrollText},
 	{"agents", "智能体网控", lucide.SquareTerminal},
 	{"privacy", "隐私体检", lucide.ScanEye},
 	{"settings", "设置", lucide.Settings},
@@ -469,7 +469,7 @@ func statCard(c *ui.Context, tk *theme.Tokens, stats ...stat) {
 						ui.Icon(c, lucide.ChevronRight()).FontSize(12).TextColor(tk.TextQuaternary)
 					}
 				})
-				ui.Text(c, s.value).FontSize(24).FontWeight(600).FontFeatures("tnum")
+				ui.Text(c, s.value).FontSize(28).FontWeight(600).FontFeatures("tnum")
 				ui.Text(c, s.sub).FontSize(12).TextColor(tk.TextTertiary).SingleLine()
 			})
 			if s.onClick != nil && col.Clicked() {

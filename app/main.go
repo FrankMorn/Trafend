@@ -129,6 +129,8 @@ type state struct {
 	forceSim    bool              // -simulator
 	dataDirSet  bool              // -data given
 	quitting    atomic.Bool       // a quit is under way: windows may close
+	winBlurred  atomic.Bool       // the main window is not in front
+	pendingAll  bool              // home: every waiting app shown, not the first few
 	rememberFor string            // the prompt whose 以后都这样 is ticked
 	promptMore  string            // the prompt showing its details
 	quietTest   string            // tests: stands in for quietReason
@@ -353,6 +355,10 @@ func (st *state) openWindow() *mygo.Window {
 		Content:              ui.View(st.view),
 	})
 	st.win = win
+	// the flow picture moves only while someone looks at it
+	st.winBlurred.Store(!win.IsFocused())
+	win.OnFocus(func() { st.winBlurred.Store(false); win.Update(func() {}) })
+	win.OnBlur(func() { st.winBlurred.Store(true) })
 	// Every state change may start or end a prompt: keep the panel in step.
 	st.post = func(fn func()) { win.Update(func() { fn(); st.syncPanel() }) }
 	// Closing the window keeps Trafend in the menu bar.

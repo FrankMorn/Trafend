@@ -108,7 +108,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 				}
 			})
 
-			form.Group(c, f, form.GroupProps{Title: "记录", Fixed: true}, func() {
+			form.Group(c, f, form.GroupProps{Title: "网络活动记录", Fixed: true}, func() {
 				s, _ := st.setting("history.retentionDays")
 				st.enumField(c, fld, s, 120)
 				desc := fmt.Sprintf("占用 %s，共 %s 条", humanBytes(st.r.usage.Bytes), num(int(st.r.usage.Rows)))

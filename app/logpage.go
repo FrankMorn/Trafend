@@ -225,7 +225,7 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 								ui.Box(c).Grow(float32(top - it.Count)).Basis(0)
 							}
 						})
-						ui.Text(c, num(it.Count)).FontSize(11).FontFeatures("tnum").TextColor(tk.TextTertiary).Width(36).TextAlign(ui.End)
+						ui.Text(c, num(it.Count)).FontSize(12).FontFeatures("tnum").TextColor(tk.TextTertiary).Width(36).TextAlign(ui.End)
 					})
 					if row.Hovered() {
 						row.Opacity(0.7)
