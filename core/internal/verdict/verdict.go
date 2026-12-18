@@ -367,7 +367,7 @@ func decideUndecided(p *Pipeline, s *Subject) (Result, bool) {
 	if s.App.State != apitypes.Undecided || s.App.System || s.Kind != "flow" || s.Inbound {
 		return Result{}, false
 	}
-	if p.Config.String(config.NewApps, nil) == "ask" {
+	if m := p.Config.String(config.NewApps, nil); m == "ask" || m == "verified" { // verified: the core allows those on its own
 		return Result{apitypes.Ask, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "等你决定"}}, true
 	}
 	return Result{}, false

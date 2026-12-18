@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	goruntime "runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,6 +40,7 @@ type remote struct {
 	prompts      []apitypes.Prompt
 	usage        apitypes.HistoryUsage
 	allowed      []string
+	trust        []string // developers whose new programs are allowed without asking
 	listInfo     []apitypes.ListInfo
 	scenarios    []apitypes.SimScenario // dev mode: "模拟联网"
 	// intercept is the built-in core's interception layer: "wfp"
@@ -276,6 +278,7 @@ func (st *state) loadPrompts() {
 func (st *state) loadUsage() {
 	call(st, apitypes.MHistoryUsage, nil, func(u apitypes.HistoryUsage) { st.r.usage = u })
 	call(st, apitypes.MAllowedDomain, nil, func(d []string) { st.r.allowed = d })
+	call(st, apitypes.MTrustList, nil, func(l []string) { st.r.trust = l })
 	call(st, apitypes.MListsInfo, nil, func(l []apitypes.ListInfo) { st.r.listInfo = l })
 }
 
@@ -524,4 +527,27 @@ func (st *state) watchAllowed(p apitypes.Prompt, at time.Time) {
 			})
 		})
 	})
+}
+
+// trustDeveloper adds or removes a developer whose new programs are
+// allowed without asking; trusting one also allows its open questions.
+func (st *state) trustDeveloper(signer string, trust bool) {
+	call(st, apitypes.MTrustSet, map[string]any{"signer": signer, "trust": trust}, func(l []string) {
+		st.r.trust = l
+		st.loadPrompts()
+		st.r.dirty = true
+		if trust {
+			st.toast("已信任 "+signerShort(signer), "它的程序以后直接允许联网，不再询问")
+		}
+	})
+}
+
+func (st *state) trusts(signer string) bool { return slices.Contains(st.r.trust, signer) }
+
+// signerShort is a developer's name for a glance.
+func signerShort(s string) string {
+	if i := strings.IndexAny(s, "(（,"); i > 0 {
+		s = s[:i]
+	}
+	return strings.TrimSpace(s)
 }

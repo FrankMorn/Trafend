@@ -140,7 +140,13 @@ func TestPagesAgainstCore(t *testing.T) {
 	if st.settingString("preset") != "relaxed" || st.settingBool("lists.ads") {
 		t.Fatalf("preset not applied: %s ads=%v", st.settingString("preset"), st.settingBool("lists.ads"))
 	}
-	h.click("拦截成人内容")
+	// its switch, at the right end of its row (the text names the row's
+	// title first), scrolled up from the bottom edge
+	h.tt.Wheel(600, 400, 0, 300)
+	h.settle()
+	if r, ok := h.tt.Find("拦截成人内容"); ok {
+		h.tt.ClickAt(1008, r.Y+r.H/2)
+	}
 	h.settle()
 	if !st.settingBool("lists.adult") {
 		t.Fatal("adult switch not applied")

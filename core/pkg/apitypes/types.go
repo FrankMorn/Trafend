@@ -35,6 +35,7 @@ const (
 	DeciderBypass     = "bypass"
 	DeciderScope      = "scope"   // inbound / LAN / internet / direct-IP restrictions
 	DeciderLearned    = "learned" // allowed on its own in the first-run learning period
+	DeciderAuto       = "auto"    // a new app allowed without asking: verified, or its developer trusted
 	DeciderVPN        = "vpn"     // a VPN or proxy client, allowed on its own
 	DeciderDev        = "dev"     // developer mode: a toolchain reaching a package registry
 	DeciderList       = "list"
@@ -82,6 +83,9 @@ type App struct {
 	Meta      map[string]string `json:"meta,omitempty"`
 	// Learned: allowed on its own while Trafend was learning (first run).
 	Learned bool `json:"learned,omitempty"`
+	// Auto: allowed on its own, without asking, and why: 已验证开发者
+	// (the setting allows verified apps) or 你信任的开发者.
+	Auto string `json:"auto,omitempty"`
 	// BlockedSites are domains this app may not reach (with their
 	// subdomains), e.g. one site in a browser that is otherwise allowed.
 	BlockedSites []string `json:"blockedSites,omitempty"`
@@ -591,6 +595,8 @@ const (
 	MAppBlockSite  = "apps.blockSite" // {id, domain, block} → App
 	MPrompts       = "prompts.list"
 	MPromptAnswer  = "prompts.answer" // {id, decision}
+	MTrustList     = "trust.list"     // → signers whose new programs are allowed without asking
+	MTrustSet      = "trust.set"      // {signer, trust} → the list
 	MSummary       = "summary.today"
 	MPrivacyGet    = "privacy.get"     // the last report
 	MPrivacyScan   = "privacy.scan"    // check again; the report comes on TPrivacy

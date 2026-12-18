@@ -13,6 +13,7 @@ import (
 	mdns "github.com/miekg/dns"
 
 	"trafend.local/core/internal/lists"
+	"trafend.local/core/internal/config"
 	"trafend.local/core/internal/platform"
 	"trafend.local/core/pkg/apitypes"
 	"trafend.local/core/pkg/client"
@@ -90,6 +91,7 @@ func start(t *testing.T) (*Engine, *fakePlatform, *client.Client) {
 	if err := e.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
+	e.cfg.Set(config.NewApps, "ask") // the tests are about questions; TestAutoAllowVerified sets its own
 	e.lists.Load(map[string]ioReader{
 		apitypes.ListAds:     strings.NewReader("ads.example.com\n"),
 		apitypes.ListMalware: strings.NewReader("evil.example.org\n"),
@@ -418,6 +420,7 @@ func TestSimulateScenarios(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer e.Stop()
+	e.cfg.Set(config.NewApps, "ask") // Telegram is signed by a known publisher
 	sc, err := e.Handle(ctx, apitypes.MSimScenarios, nil)
 	if err != nil || len(sc.([]apitypes.SimScenario)) == 0 {
 		t.Fatalf("scenarios: %v %v", sc, err)

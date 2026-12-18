@@ -228,12 +228,15 @@ func (st *state) decideButtons(c *ui.Context, p apitypes.Prompt) {
 				st.answer(p, apitypes.DecideOnce)
 			}
 			open := st.decideMenu == p.ID
-			k := overlay.DropdownMenu(c.Key("menu:"+p.ID), &open, overlay.DropdownMenuProps{Items: []overlay.MenuItem{
+			items := []overlay.MenuItem{
 				{Key: "allow", Label: "始终允许"},
 				{Key: "deny", Label: "始终拒绝"},
-				{Divider: true},
-				{Key: "app", Label: "查看应用信息"},
-			}}, func(t ui.Element) {
+			}
+			if p.Signer != "" {
+				items = append(items, overlay.MenuItem{Key: "trust", Label: "信任 " + signerShort(p.Signer), Extra: "它的程序都直接允许"})
+			}
+			items = append(items, overlay.MenuItem{Divider: true}, overlay.MenuItem{Key: "app", Label: "查看应用信息"})
+			k := overlay.DropdownMenu(c.Key("menu:"+p.ID), &open, overlay.DropdownMenuProps{Items: items}, func(t ui.Element) {
 				action.StyleButton(c, t, "", av).PaddingX(5).Label("更多选择").Children(func() {
 					ui.Icon(c, lucide.ChevronDown()).FontSize(12)
 				})
@@ -248,6 +251,8 @@ func (st *state) decideButtons(c *ui.Context, p apitypes.Prompt) {
 				st.answer(p, apitypes.DecideAllow)
 			case "deny":
 				st.answer(p, apitypes.DecideDeny)
+			case "trust":
+				st.trustDeveloper(p.Signer, true)
 			case "app":
 				st.openApp(p.AppID)
 			}

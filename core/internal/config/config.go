@@ -20,7 +20,7 @@ import (
 // Setting keys.
 const (
 	Preset          = "preset"
-	NewApps         = "filter.newApps"        // "ask" or "allow"
+	NewApps         = "filter.newApps"        // "ask", "verified" (allow the verified, ask the rest) or "allow"
 	UnknownProcess  = "filter.unknownProcess" // "allow" or "deny"
 	BlockBypass     = "filter.blockBypass"
 	ListMalware     = "lists.malware"
@@ -74,9 +74,11 @@ var Registry = []Option{
 	{Key: Preset, Type: "enum", Category: "保护", Label: "保护强度", Default: Standard,
 		Help:    "标准适合大多数人。严格会拒绝认不出来的程序。",
 		Options: []apitypes.Option{{Value: Relaxed, Label: "宽松"}, {Value: Standard, Label: "标准"}, {Value: Strict, Label: "严格"}}},
-	{Key: NewApps, Type: "enum", Category: "保护", Label: "新应用第一次联网时", Default: "ask",
-		Presets: map[string]any{Relaxed: "allow", Standard: "ask", Strict: "ask"},
-		Options: []apitypes.Option{{Value: "ask", Label: "先问我"}, {Value: "allow", Label: "直接允许"}}},
+	{Key: NewApps, Type: "enum", Category: "保护", Label: "新应用第一次联网时", Default: "verified",
+		Presets: map[string]any{Relaxed: "allow", Standard: "verified", Strict: "ask"},
+		Options: []apitypes.Option{{Value: "ask", Label: "先问我"},
+			{Value: "verified", Label: "已验证的自动允许，其余问我", Help: "系统组件、商店应用、知名厂商和签名与安装一致的软件直接允许；认不出来的照样问你"},
+			{Value: "allow", Label: "直接允许"}}},
 	{Key: RiskEnabled, Type: "bool", Category: "保护", Label: "留意可疑的联网行为", Default: true,
 		Help: "定时上报、上传突增、陌生去处、可疑的 DNS 查询。只在这台电脑上分析，只提醒，不拦截"},
 	{Key: RiskAlerts, Type: "enum", Category: "保护", Label: "提醒多少", Default: "normal",

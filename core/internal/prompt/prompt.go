@@ -62,6 +62,10 @@ func caution(app apitypes.App) string {
 
 // advise says what the facts about app suggest, with the facts in a few
 // words; nothing when they say nothing either way. It never decides.
+// Advise is advise for others: the core allows on its own what it
+// advises allowing, when the user chose so.
+func Advise(app apitypes.App) (advice, why string) { return advise(app) }
+
 func advise(app apitypes.App) (advice, why string) {
 	switch {
 	case caution(app) != "":

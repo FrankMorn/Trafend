@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -762,7 +763,7 @@ func (e *Engine) Status() apitypes.Status {
 		Paused: paused, PausedUntil: until, Captive: e.portal.Last().Captive,
 		ListsReady: e.lists.Ready(), UpstreamOK: ok, UpstreamName: name, SelfCheck: sc,
 		Platform: e.caps.Name, Intercepting: e.caps.Name != "none",
-		AskNewApps: e.cfg.String(config.NewApps, nil) == "ask", Pending: len(e.prompts.List()),
+		AskNewApps: e.cfg.String(config.NewApps, nil) != "allow", Pending: len(e.prompts.List()),
 		DNSFallback: e.resolver.FallingBack(), LearningUntil: learnUntil, Stopped: stopped, StoppedUntil: stopUntil,
 		Problem: problem, ListsProblem: e.lists.Problem(time.Now()), FailOpens: e.failOpens(time.Now()),
 	})
@@ -882,6 +883,70 @@ func (e *Engine) learn(app apitypes.App) verdict.Result {
 		}
 	})
 	return verdict.Result{Verdict: apitypes.Allow, Reason: apitypes.Reason{Decider: apitypes.DeciderLearned, Text: "刚安装 Trafend 时自动允许"}}
+}
+
+// autoAllow: why an undecided app is allowed without asking, or "": its
+// developer is one the user trusts, or the setting allows what the
+// advice says to allow (signed by a known publisher, installed by its
+// signer, from the Store, a system component).
+func (e *Engine) autoAllow(a apitypes.App) string {
+	if a.State != apitypes.Undecided || a.System || strings.HasPrefix(a.ID, apps.DevPrefix) {
+		return ""
+	}
+	if a.TeamID != "" && e.trusted(a.TeamID) {
+		return "你信任的开发者"
+	}
+	if e.cfg.String(config.NewApps, nil) == "verified" {
+		if adv, why := prompt.Advise(a); adv == "allow" {
+			return why
+		}
+	}
+	return ""
+}
+
+// allowAuto allows an app on its own and marks it, with why, so the user
+// can see it and change it.
+func (e *Engine) allowAuto(app apitypes.App, why string) verdict.Result {
+	e.apps.Update(app.ID, func(a *apitypes.App) {
+		if a.State == apitypes.Undecided {
+			a.State, a.Auto = apitypes.Allowed, why
+		}
+	})
+	return verdict.Result{Verdict: apitypes.Allow, Reason: apitypes.Reason{Decider: apitypes.DeciderAuto, Text: "自动允许：" + why}}
+}
+
+// trustKey keeps the developers the user trusts (signers, one per line).
+const trustKey = "trust.signers"
+
+func (e *Engine) trustList() []string {
+	var out []string
+	for _, s := range strings.Split(e.apps.KV(trustKey), "\n") {
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func (e *Engine) trusted(signer string) bool { return slices.Contains(e.trustList(), signer) }
+
+// setTrust adds or removes a developer; trusting one allows the questions
+// open about its programs at once.
+func (e *Engine) setTrust(signer string, trust bool) []string {
+	list := slices.DeleteFunc(e.trustList(), func(s string) bool { return s == signer })
+	if trust {
+		list = append(list, signer)
+	}
+	e.apps.SetKV(trustKey, strings.Join(list, "\n"))
+	if trust {
+		for _, p := range e.prompts.List() {
+			if a, ok := e.apps.Get(p.AppID); ok && a.TeamID == signer {
+				e.apps.Update(a.ID, func(a *apitypes.App) { a.Auto = "你信任的开发者" })
+				e.prompts.Answer(p.ID, apitypes.DecideAllow)
+			}
+		}
+	}
+	return list
 }
 
 // ---- game mode ----
@@ -1012,7 +1077,10 @@ func (e *Engine) prejudge(p *platform.Process) bool {
 	if a.State == apitypes.Denied && !a.System && a.ID != apps.SelfID {
 		return true
 	}
-	if e.cfg.String(config.NewApps, nil) != "ask" {
+	if m := e.cfg.String(config.NewApps, nil); m != "ask" && m != "verified" {
+		return false
+	}
+	if e.autoAllow(a) != "" {
 		return false
 	}
 	if a.State != apitypes.Undecided || a.System || a.ID == apps.SelfID || strings.HasPrefix(a.ID, apps.DevPrefix) {
@@ -1101,6 +1169,12 @@ func (e *Engine) newFlow(f platform.Flow) platform.Decision {
 	if res.Verdict == apitypes.Ask && e.learning() && e.learnable(f.Proc) {
 		res = e.learn(app)
 		conn.Verdict, conn.Reason = res.Verdict, res.Reason
+	}
+	if res.Verdict == apitypes.Ask {
+		if why := e.autoAllow(app); why != "" {
+			res = e.allowAuto(app, why)
+			conn.Verdict, conn.Reason = res.Verdict, res.Reason
+		}
 	}
 	switch res.Verdict {
 	case apitypes.Block:

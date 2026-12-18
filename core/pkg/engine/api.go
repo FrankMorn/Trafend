@@ -253,6 +253,18 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 		}
 		return true, nil
 
+	case apitypes.MTrustList:
+		return e.trustList(), nil
+	case apitypes.MTrustSet:
+		p, err := decode[struct {
+			Signer string `json:"signer"`
+			Trust  bool   `json:"trust"`
+		}](params)
+		if err != nil || p.Signer == "" {
+			return nil, apiError("bad_value", "signer required")
+		}
+		return e.setTrust(p.Signer, p.Trust), nil
+
 	case apitypes.MRiskGet:
 		return e.riskReport(), nil
 	case apitypes.MRiskAck:

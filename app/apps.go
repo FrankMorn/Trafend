@@ -156,6 +156,8 @@ func appDesc(a apitypes.AppStats) string {
 		state = "开发工具"
 	case a.Learned && a.State == apitypes.Allowed:
 		state = "刚装好时自动允许"
+	case a.Auto != "" && a.State == apitypes.Allowed:
+		state = "自动允许"
 	}
 	return joinDesc(state, vendorOf(a.App), humanBytes(a.Bytes()), "拦截 "+num(a.Blocked)+" 次")
 }
@@ -252,6 +254,19 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 				} else if a.Learned && a.State == apitypes.Allowed {
 					ui.Text(c, "刚装好 Trafend 时自动允许的。不想让它联网，关掉右边的开关就行。").
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
+				} else if a.Auto != "" && a.State == apitypes.Allowed {
+					ui.Text(c, "没有问你，自动允许的："+a.Auto+"。不想让它联网，关掉右边的开关就行。").
+						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
+				}
+				if a.TeamID != "" && !a.System {
+					label, trust := "信任这个开发者", true
+					if st.trusts(a.TeamID) {
+						label, trust = "不再信任这个开发者", false
+					}
+					if action.Button(c.Key("trust"), label, action.ButtonProps{Variant: action.Link, Size: theme.Small}).
+						Tooltip(signerShort(a.TeamID) + " 的程序第一次联网时直接允许，不再询问").Clicked() {
+						st.trustDeveloper(a.TeamID, trust)
+					}
 				}
 				if a.ID == "unknown" {
 					ui.Text(c, "查不到来自哪个程序，多半是刚退出的程序或系统组件。不会弹窗，按「设置 → 保护」里的规则放行或拦截。").
@@ -465,5 +480,6 @@ func (st *state) appOn(a apitypes.AppStats) bool {
 	case apitypes.Denied:
 		return false
 	}
-	return a.System || st.settingString("filter.newApps") != "ask"
+	m := st.settingString("filter.newApps")
+	return a.System || (m != "ask" && m != "verified")
 }

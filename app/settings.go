@@ -24,7 +24,7 @@ var settingsForm = form.New(struct{}{})
 // presets in display order.
 var presets = []struct{ key, label, desc string }{
 	{"relaxed", "宽松", "新应用直接允许，只拦恶意网站"},
-	{"standard", "标准", "新应用先问你，拦广告、追踪和恶意网站"},
+	{"standard", "标准", "已验证的新应用直接允许，其余先问；拦截广告、追踪和恶意网站"},
 	{"strict", "严格", "在标准之上，拒绝认不出来的程序"},
 }
 
@@ -62,7 +62,21 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 						st.setPreset(presets[idx].key)
 					}
 				})
-				st.boolField(c, fld, "filter.newApps", "新应用联网前先问我", "关掉后，新应用直接允许联网", "ask", "allow")
+				if s, ok := st.setting("filter.newApps"); ok {
+					st.enumField(c, fld, s, 240)
+				}
+				if len(st.r.trust) > 0 {
+					fld("trust", "信任的开发者", "它们的程序第一次联网时直接允许，不再询问", "", func() {
+						ui.Row(c).Gap(6).Wrap().MaxWidth(360).Children(func() {
+							for _, d := range st.r.trust {
+								if action.Button(c.Key("trust:"+d), signerShort(d)+"  ×", action.ButtonProps{Size: theme.Small}).
+									Tooltip("不再信任 " + d).Clicked() {
+									st.trustDeveloper(d, false)
+								}
+							}
+						})
+					})
+				}
 			})
 
 			form.Group(c, f, form.GroupProps{Title: "拦截", Fixed: true}, func() {
