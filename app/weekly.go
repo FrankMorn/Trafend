@@ -33,7 +33,7 @@ func (st *state) weekly() {
 			st.prefs.WeeklyAt = now
 			st.savePrefs()
 			if body := weeklyText(b.Stats, a.Stats); body != "" {
-				mygo.NewNotification(mygo.NotificationOptions{ID: "weekly", Title: "Trafend 一周小结", Body: body, Silent: true}).Show()
+				mygo.NewNotification(mygo.NotificationOptions{ID: "weekly", Title: "Trafend 每周摘要", Body: body, Silent: true}).Show()
 			}
 		})
 	})
@@ -44,7 +44,7 @@ func (st *state) weekly() {
 func weeklyText(blocked, allowed *apitypes.LogStats) string {
 	var parts []string
 	if blocked != nil && blocked.Blocked > 0 {
-		s := "过去 7 天拦下 " + num(blocked.Blocked) + " 次"
+		s := "过去 7 天拦截 " + num(blocked.Blocked) + " 次"
 		var why []string
 		for _, r := range blocked.Reasons {
 			switch r.Key {
@@ -60,12 +60,12 @@ func weeklyText(blocked, allowed *apitypes.LogStats) string {
 		parts = append(parts, s+"。")
 		if len(blocked.TopApps) > 0 {
 			t := blocked.TopApps[0]
-			parts = append(parts, fmt.Sprintf("被拦最多的是 %s（%s 次）。", t.Name, num(t.Count)))
+			parts = append(parts, fmt.Sprintf("被拦截最多：%s（%s 次）。", t.Name, num(t.Count)))
 		}
 	}
 	if allowed != nil && len(allowed.TopApps) > 0 {
 		t := allowed.TopApps[0]
-		parts = append(parts, fmt.Sprintf("最爱联网的是 %s，连了 %s 次。", t.Name, num(t.Count)))
+		parts = append(parts, fmt.Sprintf("联网最多：%s（%s 次）。", t.Name, num(t.Count)))
 	}
 	return strings.Join(parts, "")
 }

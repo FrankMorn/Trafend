@@ -77,7 +77,7 @@ func (r *runChoices) clear(app string) {
 
 func runReason(allow bool) (apitypes.Verdict, apitypes.Reason) {
 	if allow {
-		return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "你允许了它这次运行"}
+		return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "已允许这次运行"}
 	}
-	return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "你拒绝了它这次运行"}
+	return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "已拒绝这次运行"}
 }

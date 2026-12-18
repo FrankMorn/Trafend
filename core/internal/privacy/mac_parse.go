@@ -159,10 +159,10 @@ func parseEnrollment(out string) string {
 		return ""
 	}
 	if server == "" {
-		server = "一个设备管理（MDM）服务器"
+		server = "设备管理（MDM）服务器"
 	}
 	if dep {
-		server += "（Apple 自动设备注册：开机时就登记了）"
+		server += "（Apple 自动设备注册，开机即登记）"
 	}
 	return server
 }

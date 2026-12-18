@@ -398,14 +398,14 @@ func (l *Lists) Problem(now time.Time) string {
 	var oldest time.Time
 	for _, i := range l.Info() {
 		if errors.Is(errorOf(i.Error), errShrank) {
-			return "「" + i.Source + "」这次下载到的内容少了一大半，可能是坏的，先继续用上一版"
+			return "「" + i.Source + "」本次下载的内容大幅减少，可能已损坏，继续使用上一版"
 		}
 		if i.Domains > 0 && !i.Updated.IsZero() && (oldest.IsZero() || i.Updated.Before(oldest)) {
 			oldest = i.Updated
 		}
 	}
 	if l.updated.Load() && !oldest.IsZero() && now.Sub(oldest) > StaleAfter {
-		return fmt.Sprintf("拦截列表已经 %d 天没更新成功，新出现的恶意网站可能拦不住", int(now.Sub(oldest).Hours()/24))
+		return fmt.Sprintf("拦截列表已 %d 天未能更新，可能无法拦截新出现的恶意网站", int(now.Sub(oldest).Hours()/24))
 	}
 	return ""
 }

@@ -57,7 +57,7 @@ func caution(app apitypes.App) string {
 	if app.Path == "" || app.TeamID != "" || app.System || app.Kind == "vpn" || app.Kind == "dev" || known.Trusted(app.Path) {
 		return ""
 	}
-	return "无法验证开发者，又从下载或临时文件夹运行，不像正常安装的软件。不认识就拒绝。"
+	return "开发者未经验证，且从下载或临时文件夹运行，不像正常安装的应用。如不认识，请拒绝。"
 }
 
 // advise says what the facts about app suggest, with the facts in a few
@@ -81,12 +81,12 @@ func advise(app apitypes.App) (advice, why string) {
 		return "", ""
 	case known.Publisher(app.TeamID):
 		if n := signerName(app.TeamID); len([]rune(n)) <= 14 {
-			return "allow", n + " 签名的正规软件"
+			return "allow", n + " 签名的正规应用"
 		} else {
 			return "allow", n + " 签名"
 		}
 	case known.Ordinary(app.Name, app.Path):
-		return "allow", "常见软件，有数字签名"
+		return "allow", "常见应用，已数字签名"
 	case installed.Signed(app.TeamID, app.Path):
 		return "allow", "已正规安装，签名一致"
 	}

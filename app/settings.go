@@ -23,9 +23,9 @@ var settingsForm = form.New(struct{}{})
 
 // presets in display order.
 var presets = []struct{ key, label, desc string }{
-	{"relaxed", "宽松", "新应用直接允许，只拦恶意网站"},
-	{"standard", "标准", "已验证的新应用直接允许，其余先问；拦截广告、追踪和恶意网站"},
-	{"strict", "严格", "在标准之上，拒绝认不出来的程序"},
+	{"relaxed", "宽松", "新应用直接允许，仅拦截恶意网站"},
+	{"standard", "标准", "已验证的新应用直接允许，其余询问；拦截广告、追踪和恶意网站"},
+	{"strict", "严格", "在标准基础上，拒绝无法识别的程序"},
 }
 
 // settingsPage：外观（界面自己的）、保护、拦截、安全查网址（DNS）、记录、通知与启动、高级。
@@ -38,7 +38,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 	page(c, 760, 24, func() {
 		form.View(c, f, form.Props[struct{}]{Variant: form.Filled, ItemMinWidth: 240, ItemMinWidthPercent: 34, Gap: 36}, func() {
 			form.Group(c, f, form.GroupProps{Title: "外观", Fixed: true}, func() {
-				fld("appearance", "深浅色", "跟随系统时，随 macOS / Windows 的设置自动切换", st.prefs.Appearance, func() {
+				fld("appearance", "深浅色", "跟随系统时自动切换", st.prefs.Appearance, func() {
 					before := st.prefs.Appearance
 					action.Segmented(c, &st.prefs.Appearance, []string{"跟随系统", "浅色", "深色"}, action.SegmentedProps{})
 					if st.prefs.Appearance != before {
@@ -66,7 +66,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 					st.enumField(c, fld, s, 240)
 				}
 				if len(st.r.trust) > 0 {
-					fld("trust", "信任的开发者", "它们的程序第一次联网时直接允许，不再询问", "", func() {
+					fld("trust", "信任的开发者", "这些开发者的应用首次联网时直接允许", "", func() {
 						ui.Row(c).Gap(6).Wrap().MaxWidth(360).Children(func() {
 							for _, d := range st.r.trust {
 								if action.Button(c.Key("trust:"+d), signerShort(d)+"  ×", action.ButtonProps{Size: theme.Small}).
@@ -85,7 +85,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 					st.boolField(c, fld, k, s.Label, s.Help, nil, nil)
 				}
 				if len(st.r.allowed) > 0 {
-					fld("allowed", "放行的网站", "你在记录里点过“这个网站坏了”的网站，不再拦截", "", func() {
+					fld("allowed", "放行的网站", "已在记录中解除拦截的网站", "", func() {
 						ui.Row(c).Gap(6).Wrap().MaxWidth(360).Children(func() {
 							for _, d := range st.r.allowed {
 								if action.Button(c.Key(d), d+"  ×", action.ButtonProps{Size: theme.Small}).Clicked() {
@@ -105,9 +105,9 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 				})
 			})
 
-			form.Group(c, f, form.GroupProps{Title: "安全查网址（DNS）", Fixed: true,
-				Desc: "保护你的上网隐私，并挡掉广告和恶意网站"}, func() {
-				ui.Text(c, "查网址这一步加密后交给下面的服务商：运营商看不到你去了哪些网站，也没法把你骗到假网站；广告和恶意网站在这一步就被挡掉。一般不用改。").FontSize(13).LineHeight(1.7).TextColor(tk.TextTertiary).Padding(14, 0, 4, 0)
+			form.Group(c, f, form.GroupProps{Title: "加密 DNS", Fixed: true,
+				Desc: "加密域名查询，并拦截广告和恶意网站"}, func() {
+				ui.Text(c, "域名查询经加密后发往下方服务商，运营商无法查看或篡改；广告和恶意网站在此环节即被拦截。通常无需更改。").FontSize(13).LineHeight(1.7).TextColor(tk.TextTertiary).Padding(14, 0, 4, 0)
 				s, _ := st.setting("dns.provider")
 				for _, o := range s.Options {
 					if fmt.Sprint(o.Value) == fmt.Sprint(s.Value) && o.Help != "" {
@@ -134,13 +134,13 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 			})
 
 			form.Group(c, f, form.GroupProps{Title: "通知与启动", Fixed: true}, func() {
-				fld("notify", "拦截时通知我", "每次拦截都发一条系统通知（最多 10 秒一条）", st.prefs.Notify, func() {
+				fld("notify", "拦截时通知我", "每次拦截时发送系统通知，至多每 10 秒一条", st.prefs.Notify, func() {
 					if switchChanged(c, &st.prefs.Notify, "拦截时通知我") {
 						st.savePrefs()
 					}
 				})
 				weekly := !st.prefs.NoWeekly
-				fld("weekly", "每周小结", "每周一条通知：拦下了多少广告和追踪、哪个应用最爱联网", weekly, func() {
+				fld("weekly", "每周小结", "每周汇总拦截的广告与追踪，以及联网最多的应用", weekly, func() {
 					if switchChanged(c, &weekly, "每周小结") {
 						st.prefs.NoWeekly = !weekly
 						st.savePrefs()
@@ -154,7 +154,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 				fld("autostart", "开机自动启动", where, login, func() {
 					if switchChanged(c, &login, "开机自动启动") && st.win != nil {
 						if err := mygo.App.SetOpenAtLogin(login); err != nil {
-							st.toast("没能设置开机启动", err.Error())
+							st.toast("无法设置开机启动", err.Error())
 						}
 						st.loginAt = time.Time{} // ask again
 					}
@@ -165,7 +165,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 				form.Group(c, f, form.GroupProps{Title: "模拟联网（开发模式）", Fixed: true}, func() {
 					for _, sc := range st.r.scenarios {
 						fld("sim:"+sc.Key, sc.Label, "", "", func() {
-							if action.Button(c.Key(sc.Key), "试一下", action.ButtonProps{Size: theme.Small}).Clicked() {
+							if action.Button(c.Key(sc.Key), "模拟", action.ButtonProps{Size: theme.Small}).Clicked() {
 								st.simulate(sc.Key)
 								st.toast("已模拟："+sc.Label, "")
 							}
@@ -203,16 +203,16 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 						st.textField(c, adv, s)
 					}
 				}
-				fld("selfcheck", "自检", "检查 DNS 是否真的经过 Trafend："+selfCheckText(st.r.status.SelfCheck), "", func() {
-					if action.Button(c, "再检查一次", action.ButtonProps{Size: theme.Small}).Clicked() {
+				fld("selfcheck", "自检", "确认 DNS 查询经过 Trafend："+selfCheckText(st.r.status.SelfCheck), "", func() {
+					if action.Button(c, "重新检查", action.ButtonProps{Size: theme.Small}).Clicked() {
 						call(st, apitypes.MSelfCheck, nil, func(r string) { st.toast("自检："+selfCheckText(r), "") })
 					}
 				})
 				if st.r.intercept == "service" {
-					fld("service", "后台服务", "开机就开始保护的 Trafend 核心。卸载后只能在以管理员身份运行时拦截", "", func() {
+					fld("service", "后台服务", "开机即生效的 Trafend 核心组件。卸载后仅在以管理员身份运行时拦截", "", func() {
 						label := "卸载…"
 						if st.r.serviceBusy {
-							label = "等待管理员同意…"
+							label = "等待管理员授权…"
 						}
 						if action.Button(c, label, action.ButtonProps{Size: theme.Small}).Clicked() && !st.r.serviceBusy {
 							st.disableService()
@@ -220,7 +220,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 					})
 				}
 				if !st.r.embedded && st.r.sysextID != "" {
-					fld("sysext", "系统扩展", "真正拦截联网的 Trafend 核心，开机就开始保护。卸载后只处理「模拟联网」", "", func() {
+					fld("sysext", "系统扩展", "执行拦截的 Trafend 核心组件，开机即生效。卸载后仅处理模拟联网", "", func() {
 						label := "卸载…"
 						if st.r.sysextStep == "removing" {
 							label = "正在卸载…"
@@ -231,7 +231,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 					})
 				}
 				st.updateField(c, fld)
-				fld("diag", "诊断信息", "复制一份运行情况，方便反馈问题（不含浏览记录）", "", func() {
+				fld("diag", "诊断信息", "复制运行状态用于反馈问题，不含浏览记录", "", func() {
 					if action.Button(c, "复制", action.ButtonProps{Size: theme.Small}).Clicked() {
 						call(st, apitypes.MDiagnostics, nil, func(s string) {
 							mygo.Clipboard.WriteText(s + st.uiDiagnostics())
@@ -332,7 +332,7 @@ func (st *state) textField(c *ui.Context, fld func(string, string, string, any, 
 			if strings.TrimSpace(v) != cur && action.Button(c, "保存", action.ButtonProps{Size: theme.Small}).Clicked() {
 				if s.Type == "int" {
 					if bad {
-						st.toast(fmt.Sprintf("%s要在 %d 到 %d %s之间", s.Label, s.Min, s.Max, s.Unit), "")
+						st.toast(fmt.Sprintf("%s应在 %d 到 %d %s之间", s.Label, s.Min, s.Max, s.Unit), "")
 						return
 					}
 					st.setSetting(s.Key, n)
@@ -368,7 +368,7 @@ func selfCheckText(s string) string {
 	case "ok":
 		return "通过"
 	case "failed":
-		return "没通过"
+		return "未通过"
 	}
 	return "进行中"
 }

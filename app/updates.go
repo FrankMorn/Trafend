@@ -80,20 +80,20 @@ func (st *state) checkUpdate(byHand bool) {
 			u.checking, u.checkAt = false, time.Now()
 			if err != nil {
 				log.Printf("update check: %v", err)
-				u.err = "没能检查更新，请检查网络后再试"
+				u.err = "检查更新失败，请检查网络连接"
 				if byHand {
-					st.toast("没能检查更新", "请检查网络后再试")
+					st.toast("检查更新失败", "请检查网络连接")
 				}
 				return
 			}
 			u.found = found
 			switch {
 			case found == nil && byHand:
-				st.toast("已经是最新版本", "Trafend "+mygo.App.Version())
+				st.toast("已是最新版本", "Trafend "+mygo.App.Version())
 			case found != nil && u.notified != found.Version:
 				u.notified = found.Version
-				mygo.NewNotification(mygo.NotificationOptions{ID: "update", Title: "Trafend " + found.Version + " 可以更新了",
-					Body: "打开 Trafend，点「更新并重启」，只需几秒。", Silent: true}).Show()
+				mygo.NewNotification(mygo.NotificationOptions{ID: "update", Title: "Trafend " + found.Version + " 可用",
+					Body: "在 Trafend 中点「更新并重启」即可安装。", Silent: true}).Show()
 			}
 			st.trayChanged()
 		})
@@ -119,8 +119,8 @@ func (st *state) installUpdate() {
 			u.busy = false
 			if err != nil {
 				log.Printf("update install: %v", err)
-				u.err = "更新没装上：" + err.Error()
-				st.toast("更新没装上", "可以稍后再试，或从 GitHub 下载新版安装")
+				u.err = "更新失败：" + err.Error()
+				st.toast("更新失败", "请稍后重试，或从 GitHub 下载安装")
 				return
 			}
 			mygo.App.Relaunch()
@@ -147,11 +147,11 @@ func (st *state) updateBanner(c *ui.Context) {
 		return
 	}
 	ui.Column(c).Gap(8).Margin(0, 0, 24, 0).Children(func() {
-		how := "更新只需几秒：装好后 Trafend 自动重启，保护不会中断。"
+		how := "安装后自动重启，保护不中断。"
 		if goruntime.GOOS == "windows" {
-			how = "更新只需几秒：装好后 Trafend 自动重启，再请你同意一次，更新后台服务。"
+			how = "安装后自动重启，并需管理员授权一次以更新后台服务。"
 		}
-		feedback.Alert(c, "Trafend "+u.found.Version+" 可以更新了", feedback.AlertProps{Type: feedback.Info,
+		feedback.Alert(c, "Trafend "+u.found.Version+" 可用", feedback.AlertProps{Type: feedback.Info,
 			Description: how + notesLine(u.found.Notes)})
 		ui.Row(c).Children(func() {
 			if action.Button(c, st.updateLabel(), action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Clicked() {
@@ -167,15 +167,15 @@ func (st *state) updateField(c *ui.Context, fld func(name, label, desc string, v
 	desc := "Trafend " + mygo.App.Version()
 	switch {
 	case !st.updatesEnabled():
-		desc += "。这个版本不能自己更新（开发版，或装在了没有写权限的位置）"
+		desc += "。此版本不支持自动更新（开发版或安装位置不可写）"
 	case u.found != nil:
-		desc += "，可以更新到 " + u.found.Version + notesLine(u.found.Notes)
+		desc += "，可更新至 " + u.found.Version + notesLine(u.found.Notes)
 	case u.err != "":
 		desc += "。" + u.err
 	case !u.checkAt.IsZero():
-		desc += "，已是最新（" + u.checkAt.Format("15:04") + " 检查过）"
+		desc += "，已是最新（" + u.checkAt.Format("15:04") + " 检查）"
 	default:
-		desc += "。每 6 小时自动检查一次新版本"
+		desc += "。每 6 小时自动检查更新"
 	}
 	fld("update", "版本", desc, "", func() {
 		if !st.updatesEnabled() {

@@ -15,9 +15,9 @@ func purpose(alt int) (string, bool) {
 	case alt >= 360000 && alt <= 389999:
 		return "监视文件操作", true // FSFilter Activity Monitor
 	case alt >= 320000 && alt <= 329999:
-		return "查毒时检查文件", false // Anti-Virus
+		return "查毒时扫描文件", false // Anti-Virus
 	case alt >= 140000 && alt <= 149999:
-		return "给文件加解密", true // Encryption: DLP
+		return "文件加解密", true // Encryption: DLP
 	case alt >= 260000 && alt <= 269999:
 		return "审查文件内容", true // Content Screener
 	case alt >= 300000 && alt <= 309999:
@@ -43,13 +43,13 @@ func kernelFindings(hooks []Hook, info func(string) (string, string, string), fo
 		case "wfp":
 			what = fmt.Sprintf("检查网络流量（%d 个钩子）", h.Count)
 		case "net":
-			what = "看到每一个网络数据包"
+			what = "可见全部网络数据包"
 		case "es":
-			what = "看到每个程序的启动和文件读写（端点安全扩展）"
+			what = "可见程序启动和文件读写（端点安全扩展）"
 		case "ne":
-			what = "看到或过滤网络连接（网络扩展）"
+			what = "查看或过滤网络连接（网络扩展）"
 		case "kext":
-			what = "在内核里运行（内核扩展）"
+			what = "在内核中运行（内核扩展）"
 		}
 		signer, product, company := "", "", ""
 		if info != nil && h.Path != "" {
@@ -73,7 +73,7 @@ func kernelFindings(hooks []Hook, info func(string) (string, string, string), fo
 			}
 		}
 		if npcap(h) {
-			av = append(av, "抓包驱动 Npcap：装 Wireshark 这类工具时带的，能看到所有网络流量")
+			av = append(av, "抓包驱动 Npcap：随 Wireshark 等工具安装，可见全部网络流量")
 			continue
 		}
 		if isAV(label + " " + signer + " " + company) {
@@ -97,23 +97,23 @@ func kernelFindings(hooks []Hook, info func(string) (string, string, string), fo
 	var out []apitypes.PrivacyFinding
 	if len(unknown) > 0 {
 		out = append(out, apitypes.PrivacyFinding{ID: "kernel", Group: "monitor", Level: "warn", Kind: pick("内核驱动", "系统扩展"),
-			Title: fmt.Sprintf(pick("有 %d 个不认识的第三方组件在内核里监视", "有 %d 个不认识的第三方组件在系统底层监视"), len(unknown)), Evidence: unknown,
-			Sees: pick("内核组件比所有应用都先看到文件读写和网络流量，Trafend 拦不住它在本机看",
-				"系统底层组件比所有应用都先看到程序启动、文件读写和网络流量，Trafend 拦不住它在本机看"),
-			Advice: pick("多是备份、加密盘、虚拟机、VPN、游戏反作弊这类软件装的。不认识的搜一下名字，或到「设置 → 应用」里找。",
-				"多是 VPN、备份、虚拟机这类软件装的。不认识的搜一下名字，或到「系统设置 → 通用 → 登录项与扩展」里看。")})
+			Title: fmt.Sprintf(pick("%d 个未知第三方组件在内核层监视", "%d 个未知第三方组件在系统底层监视"), len(unknown)), Evidence: unknown,
+			Sees: pick("内核组件先于所有应用看到文件读写和网络流量，Trafend 无法阻止其在本机查看",
+				"系统底层组件先于所有应用看到程序启动、文件读写和网络流量，Trafend 无法阻止其在本机查看"),
+			Advice: pick("多由备份、加密盘、虚拟机、VPN、游戏反作弊等软件安装。不认识的可搜索名称，或在「设置 → 应用」中查找。",
+				"多由 VPN、备份、虚拟机等软件安装。不认识的可搜索名称，或在「系统设置 → 通用 → 登录项与扩展」中查看。")})
 	}
 	if len(nets) > 0 {
 		out = append(out, apitypes.PrivacyFinding{ID: "sysext-net", Group: "monitor", Level: "info", Kind: "系统扩展",
-			Title: fmt.Sprintf("装了 %d 个网络扩展", len(nets)), Evidence: nets,
-			Sees:   "网络扩展能看到或改走这台电脑的网络连接，VPN、代理和防火墙都靠它工作",
-			Advice: "自己装的 VPN 或代理就没问题。不认识的到「系统设置 → 通用 → 登录项与扩展 → 网络扩展」里看。"})
+			Title: fmt.Sprintf("已安装 %d 个网络扩展", len(nets)), Evidence: nets,
+			Sees:   "网络扩展可查看或改道本机网络连接，VPN、代理和防火墙均依赖它",
+			Advice: "自行安装的 VPN 或代理无需处理。不认识的可在「系统设置 → 通用 → 登录项与扩展 → 网络扩展」中查看。"})
 	}
 	if len(av) > 0 {
 		out = append(out, apitypes.PrivacyFinding{ID: "kernel-av", Group: "monitor", Level: "info", Kind: "内核驱动",
 			Title: "杀毒和抓包软件的内核组件", Evidence: av,
-			Sees:   "杀毒软件要在内核里检查文件和网络才能拦病毒；抓包驱动能看到全部流量",
-			Advice: "你自己装的就没问题。"})
+			Sees:   "杀毒软件需在内核层检查文件和网络以拦截病毒；抓包驱动可见全部流量",
+			Advice: "自行安装的无需处理。"})
 	}
 	return out
 }

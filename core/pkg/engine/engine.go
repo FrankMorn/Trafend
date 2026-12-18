@@ -568,7 +568,7 @@ func (e *Engine) autoName(name string) string {
 	l := e.autoLatency
 	e.mu.Unlock()
 	if l > 0 {
-		return fmt.Sprintf("%s（自动选的，%d 毫秒）", name, l.Milliseconds())
+		return fmt.Sprintf("%s（自动选择，%d 毫秒）", name, l.Milliseconds())
 	}
 	return name + "（自动）"
 }
@@ -882,7 +882,7 @@ func (e *Engine) learn(app apitypes.App) verdict.Result {
 			a.State, a.Learned = apitypes.Allowed, true
 		}
 	})
-	return verdict.Result{Verdict: apitypes.Allow, Reason: apitypes.Reason{Decider: apitypes.DeciderLearned, Text: "刚安装 Trafend 时自动允许"}}
+	return verdict.Result{Verdict: apitypes.Allow, Reason: apitypes.Reason{Decider: apitypes.DeciderLearned, Text: "熟悉期自动允许"}}
 }
 
 // autoAllow: why an undecided app is allowed without asking, or "": its
@@ -894,7 +894,7 @@ func (e *Engine) autoAllow(a apitypes.App) string {
 		return ""
 	}
 	if a.TeamID != "" && e.trusted(a.TeamID) {
-		return "你信任的开发者"
+		return "受信任的开发者"
 	}
 	if e.cfg.String(config.NewApps, nil) == "verified" {
 		if adv, why := prompt.Advise(a); adv == "allow" {
@@ -941,7 +941,7 @@ func (e *Engine) setTrust(signer string, trust bool) []string {
 	if trust {
 		for _, p := range e.prompts.List() {
 			if a, ok := e.apps.Get(p.AppID); ok && a.TeamID == signer {
-				e.apps.Update(a.ID, func(a *apitypes.App) { a.Auto = "你信任的开发者" })
+				e.apps.Update(a.ID, func(a *apitypes.App) { a.Auto = "受信任的开发者" })
 				e.prompts.Answer(p.ID, apitypes.DecideAllow)
 			}
 		}
@@ -956,7 +956,7 @@ func (e *Engine) setTrust(signer string, trust bool) []string {
 // games whose anti-cheat dislikes it. Only restartable interceptors can.
 func (e *Engine) StopInterception(d time.Duration) error {
 	if _, ok := e.icpt.(platform.Restartable); !ok {
-		return apiError("unsupported", "这个平台不能完全停止拦截，请用暂停")
+		return apiError("unsupported", "此平台不支持完全停止拦截，请使用暂停")
 	}
 	e.mu.Lock()
 	if e.stopTimer != nil {
@@ -1255,27 +1255,27 @@ func (e *Engine) ask(f platform.Flow, s verdict.Subject, conn apitypes.Connectio
 		e.netlog.SetVerdict(f.ID, apitypes.Allow, launcherReason(by))
 		return platform.Allow
 	}
-	e.netlog.SetVerdict(f.ID, apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPromptMiss, Text: "等你决定，这次先拦下"})
+	e.netlog.SetVerdict(f.ID, apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPromptMiss, Text: "待决定，本次已拦截"})
 	return platform.Drop
 }
 
 func outcomeVerdict(o prompt.Outcome) (apitypes.Verdict, apitypes.Reason) {
 	switch o.Decision {
 	case apitypes.DecideAllow:
-		return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "你允许了它"}
+		return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "已始终允许"}
 	case apitypes.DecideOnce:
-		return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "你允许了这一次"}
+		return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "已允许这一次"}
 	case apitypes.DecideDeny:
-		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderAppOff, Text: "你拒绝了它"}
+		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderAppOff, Text: "已始终拒绝"}
 	case apitypes.DecideDenyOnce:
-		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "你拒绝了这一次"}
+		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "已拒绝这一次"}
 	case "switch":
 		if o.Allow {
 			return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderDefault, Text: "已放行"}
 		}
-		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderAppOff, Text: "你关闭了它的联网"}
+		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderAppOff, Text: "已拒绝联网"}
 	}
-	return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPromptMiss, Text: "没等到你的回答，这次先拦下"}
+	return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPromptMiss, Text: "询问超时，本次已拦截"}
 }
 
 // appChanged closes the app's prompt and re-judges its live connections.
@@ -1373,7 +1373,7 @@ func init() {
 	config.Validators[config.DNSCustom] = func(s string) error {
 		for _, raw := range strings.Fields(s) {
 			if _, err := dns.ParseUpstream(raw); err != nil {
-				return fmt.Errorf("DNS 地址 %q 不对：%v", raw, err)
+				return fmt.Errorf("DNS 地址 %q 无效：%v", raw, err)
 			}
 		}
 		return nil

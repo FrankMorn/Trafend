@@ -66,7 +66,7 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 	case apitypes.MResume:
 		e.Resume()
 		if err := e.StartInterception(); err != nil {
-			return nil, apiError("restart_failed", "没能重新开始拦截：%v", err)
+			return nil, apiError("restart_failed", "无法恢复拦截：%v", err)
 		}
 		return e.Status(), nil
 	case apitypes.MLearnStop:
@@ -223,7 +223,7 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 		}
 		site := lists.Normalize(p.Domain)
 		if site == "" {
-			return nil, apiError("bad_params", "网址不对：%q", p.Domain)
+			return nil, apiError("bad_params", "域名无效：%q", p.Domain)
 		}
 		a, ok := e.apps.Update(p.ID, func(a *apitypes.App) {
 			a.BlockedSites = slices.DeleteFunc(a.BlockedSites, func(s string) bool { return s == site })

@@ -104,11 +104,11 @@ func (st *state) callFailed(method string, err error) {
 	if method == apitypes.MSettingSet || method == apitypes.MSettingReset {
 		st.loadSettings() // undo the optimistic change
 		if ae, ok := err.(*apitypes.Error); ok {
-			st.toast("没能保存设置", ae.Message)
+			st.toast("设置保存失败", ae.Message)
 			return
 		}
 	}
-	st.toast("操作没有成功", fmt.Sprintf("%s：%v", method, err))
+	st.toast("操作失败", fmt.Sprintf("%s：%v", method, err))
 }
 
 // attach starts using a connected client: subscribe and load everything.
@@ -177,7 +177,7 @@ func (st *state) attach(c *client.Client) {
 			st.postUI(func() {
 				if st.r.c == c {
 					st.r.c, st.r.connected = nil, false
-					st.r.connErr = "和 Trafend 核心的连接断开了"
+					st.r.connErr = "与 Trafend 核心的连接已断开"
 					st.trayChanged()
 				}
 			})
@@ -386,7 +386,7 @@ func (st *state) putAppState(id string, s apitypes.AppState) {
 
 func (st *state) forgetApp(id, name string) {
 	call(st, apitypes.MAppForget, map[string]string{"id": id}, func(bool) {
-		st.toast("已忘记 "+name, "它下次联网时会重新问你")
+		st.toast("已忘记 "+name, "下次联网时将重新询问")
 		st.back()
 		st.loadApps()
 	})
@@ -467,7 +467,7 @@ func (st *state) allowDomain(domain string, allow bool) {
 	call(st, apitypes.MAllowDomain, map[string]any{"domain": domain, "allow": allow}, func(d []string) {
 		st.r.allowed = d
 		if allow {
-			st.toast("已放行 "+domain, "以后不再拦截这个网站")
+			st.toast("已放行 "+domain, "此网站不再拦截")
 		}
 	})
 }
@@ -523,7 +523,7 @@ func (st *state) watchAllowed(p apitypes.Prompt, at time.Time) {
 						return
 					}
 				}
-				st.notifyApp(p.AppID, "已允许 "+p.AppName+" 联网", "它还没连上，可能要重试一下")
+				st.notifyApp(p.AppID, "已允许 "+p.AppName+" 联网", "尚未连上，可能需要在应用中重试")
 			})
 		})
 	})
@@ -537,7 +537,7 @@ func (st *state) trustDeveloper(signer string, trust bool) {
 		st.loadPrompts()
 		st.r.dirty = true
 		if trust {
-			st.toast("已信任 "+signerShort(signer), "它的程序以后直接允许联网，不再询问")
+			st.toast("已信任 "+signerShort(signer), "其签名的应用将直接允许联网")
 		}
 	})
 }

@@ -100,7 +100,7 @@ func TestUpload(t *testing.T) {
 		"sync":   daily(100*mb, 5000*mb),
 	}})
 	f, ok := find(o, "upload:signed")
-	if !ok || f.Level != "notice" || f.Title != "今天上传了 1.2 GB" || f.Detail != "平时一天约 20 MB" || len(f.Series) != 7 {
+	if !ok || f.Level != "notice" || f.Title != "今日上传 1.2 GB" || f.Detail != "平时每天约 20 MB" || len(f.Series) != 7 {
 		t.Fatalf("spike: %+v %v", f, ok)
 	}
 	if _, ok := find(o, "upload:tool"); ok {
@@ -138,7 +138,7 @@ func TestNewPlaces(t *testing.T) {
 	}
 	o := Analyze(Inputs{Now: now, Apps: apps, Places: ps})
 	f, ok := find(o, "newplaces:signed")
-	if !ok || f.Title != "今天连了 12 个以前没去过的地方" || f.Detail != "平时一天连 4 个地方" {
+	if !ok || f.Title != "今日连接了 12 个新去向" || f.Detail != "平时每天 4 个" {
 		t.Fatalf("%+v %v", f, ok)
 	}
 	if _, ok := find(o, "newplaces:chrome"); ok {

@@ -174,7 +174,7 @@ func (r *Resolver) Resolve(ctx context.Context, q Query) *mdns.Msg {
 		// ⑤ blocked upstream?
 		if upstreamBlocked(ans, up) && !paused {
 			r.record(q.App, domain, apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderUpstream,
-				Text: "DNS 服务商拦截了它"})
+				Text: "DNS 服务商已拦截"})
 			r.Cache.Put(name, qn.Qtype, ans)
 			return r.finish(m, ans)
 		}
@@ -194,7 +194,7 @@ func (r *Resolver) Resolve(ctx context.Context, q Query) *mdns.Msg {
 	// rebinding protection
 	if !paused && !fromNetwork && r.Rebind != nil && r.Rebind() && hasPrivate(ans) {
 		res := verdict.Result{Verdict: apitypes.Block, Reason: apitypes.Reason{Decider: apitypes.DeciderRebind,
-			Text: "公网网址指向了局域网地址"}}
+			Text: "公网域名指向局域网地址"}}
 		return r.blocked(m, q.App, domain, res)
 	}
 

@@ -336,9 +336,9 @@ func itoa(n int) string {
 func destOf(domain, ip string) (key, name string) {
 	if domain == "" {
 		if a, err := netip.ParseAddr(ip); err == nil && (a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsMulticast()) {
-			return "@lan", "家里或公司的局域网"
+			return "@lan", "局域网"
 		}
-		return "@ip", "没有网址的连接"
+		return "@ip", "直连 IP"
 	}
 	domain = strings.TrimSuffix(strings.ToLower(domain), ".")
 	site, err := publicsuffix.EffectiveTLDPlusOne(domain)

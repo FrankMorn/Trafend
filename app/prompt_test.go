@@ -24,7 +24,7 @@ func TestPromptPanel(t *testing.T) {
 	}
 	pt.Frame()
 	texts := strings.Join(pt.Texts(), " | ")
-	if !strings.Contains(texts, p.AppName) || !strings.Contains(texts, "秒后先拒绝这次") {
+	if !strings.Contains(texts, p.AppName) || !strings.Contains(texts, "秒后自动拒绝这次") {
 		t.Fatalf("panel texts: %s", texts)
 	}
 	// the path is a detail
@@ -107,7 +107,7 @@ func TestTrayApproval(t *testing.T) {
 	if !strings.HasPrefix(first.Label, p.AppName) || len(first.Submenu) != 5 {
 		t.Fatalf("item %q with %d choices", first.Label, len(first.Submenu))
 	}
-	first.Submenu[1].Click(first.Submenu[1], nil) // 拒绝，以后都拒绝
+	first.Submenu[1].Click(first.Submenu[1], nil) // 始终拒绝
 	h.settle()
 	for _, q := range st.r.prompts {
 		if q.ID == p.ID {

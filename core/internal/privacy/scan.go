@@ -90,7 +90,7 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 			f.AppID = a.ID
 			matched[a.ID] = true
 			if h, ok := habits[a.ID]; ok && h.Conns > 0 {
-				f.Evidence = appendOnce(f.Evidence, fmt.Sprintf("过去 24 小时联网 %d 次，上传 %s，下载 %s", h.Conns, size(h.Out), size(h.In)))
+				f.Evidence = appendOnce(f.Evidence, fmt.Sprintf("24 小时内联网 %d 次，上传 %s，下载 %s", h.Conns, size(h.Out), size(h.In)))
 			}
 		}
 	}
@@ -122,15 +122,15 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 		add(f)
 	}
 	if m := in.System.Managed; m.MDM != "" {
-		add(apitypes.PrivacyFinding{ID: "mdm", Group: "remote", Level: "warn", Kind: "设备管理", Title: "这台电脑由组织远程管理",
-			Sees:     "管理员能远程装软件、改设置、下发证书，有的还能定位或抹掉数据",
-			Evidence: []string{"已登记到 " + m.MDM}, Advice: pick("公司电脑通常如此。自己的电脑又不记得登记过，去「设置 → 账户 → 访问工作或学校」看看。",
-				"公司的 Mac 通常如此。自己的 Mac 又不记得登记过，去「系统设置 → 通用 → 设备管理」看看。")})
+		add(apitypes.PrivacyFinding{ID: "mdm", Group: "remote", Level: "warn", Kind: "设备管理", Title: "此电脑由组织远程管理",
+			Sees:     "管理员可远程安装软件、更改设置、下发证书，部分还能定位或擦除设备",
+			Evidence: []string{"已登记到 " + m.MDM}, Advice: pick("公司电脑通常如此。个人电脑且未主动登记的，请在「设置 → 账户 → 访问工作或学校」中查看。",
+				"公司 Mac 通常如此。个人 Mac 且未主动登记的，请在「系统设置 → 通用 → 设备管理」中查看。")})
 	}
 	if m := in.System.Managed; m.Domain != "" {
-		add(apitypes.PrivacyFinding{ID: "domain", Group: "remote", Level: "info", Kind: "设备管理", Title: "这台电脑加入了公司的域",
-			Sees:     "域管理员可以下发策略、安装软件和证书，也能登录这台电脑",
-			Evidence: []string{"域：" + m.Domain}, Advice: "公司电脑通常如此；个人电脑一般不会加入域。"})
+		add(apitypes.PrivacyFinding{ID: "domain", Group: "remote", Level: "info", Kind: "设备管理", Title: "此电脑已加入公司域",
+			Sees:     "域管理员可下发策略、安装软件和证书，并可登录此电脑",
+			Evidence: []string{"域：" + m.Domain}, Advice: "公司电脑通常如此，个人电脑一般不会加入域。"})
 	}
 
 	// ② HTTPS: who signs what this network returns, and extra trusted roots
@@ -143,22 +143,22 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 		}
 		reached++
 		if !p.Public {
-			bad = append(bad, fmt.Sprintf("连 %s 时，证书由「%s」签发，不是公共证书机构", p.Host, p.Issuer))
+			bad = append(bad, fmt.Sprintf("%s 的证书由「%s」签发，非公共证书机构", p.Host, p.Issuer))
 			issuer = p.Issuer
 		}
 	}
 	if len(bad) > 0 {
 		known, av := interceptor(issuer)
 		f := apitypes.PrivacyFinding{ID: "https", Group: "https", Level: "alert", Kind: "HTTPS 解密", Evidence: bad,
-			Title: "你的 HTTPS 连接正在被解密", Sees: "你访问的网站和内容，包括搜索、聊天、表单，加密的网页也看得到",
-			Advice: "通常是公司的上网行为管理、监控软件，或你自己装的抓包工具。在公司网络里常见；在家或公共 Wi‑Fi 出现就要当心。"}
+			Title: "HTTPS 连接正被解密", Sees: "访问的网站及内容，包括搜索、聊天和表单",
+			Advice: "通常来自公司上网行为管理、监控软件或自行安装的抓包工具。公司网络中常见；在家或公共 Wi‑Fi 下出现需警惕。"}
 		switch {
 		case av:
-			f.Level, f.Kind, f.Title = "info", "杀毒软件", "杀毒软件在检查你的 HTTPS 连接"
-			f.Sees = "杀毒软件能看到加密网页的内容，用来查病毒，通常无害"
-			f.Advice = "这是「" + issuer + "」的网页防护功能。不想让它检查，可以在它的设置里关掉 HTTPS 扫描。"
+			f.Level, f.Kind, f.Title = "info", "杀毒软件", "杀毒软件在检查 HTTPS 连接"
+			f.Sees = "杀毒软件可查看加密网页内容以检测病毒，通常无害"
+			f.Advice = "来自「" + issuer + "」的网页防护。如不需要，可在其设置中关闭 HTTPS 扫描。"
 		case known:
-			f.Title = "你的 HTTPS 连接正在被「" + issuer + "」解密"
+			f.Title = "HTTPS 连接正被「" + issuer + "」解密"
 		}
 		add(f)
 	}
@@ -167,22 +167,22 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 	for _, c := range extra {
 		n := name(c.Subject)
 		if pluginRoot(n + " " + strings.Join(c.Subject.Organization, " ")) {
-			add(apitypes.PrivacyFinding{ID: "root:" + n, Group: "https", Level: "info", Kind: "网站安全插件", Title: "网站安全插件装的根证书「" + n + "」",
-				Sees:     "网银插件用它在本机和网页通信，不解密你的连接。但它的私钥可能被人从插件里取出，用来伪造网站",
+			add(apitypes.PrivacyFinding{ID: "root:" + n, Group: "https", Level: "info", Kind: "网站安全插件", Title: "网站安全插件的根证书「" + n + "」",
+				Sees:     "网银插件用它在本机与网页通信，不解密连接；但其私钥可能被提取，用于伪造网站",
 				Evidence: []string{fmt.Sprintf("根证书「%s」，有效期到 %s", n, c.NotAfter.Format("2006-01-02"))},
-				Advice: pick("还在用这家网银就留着；不用了，卸载插件后到「管理计算机证书 → 受信任的根证书颁发机构」删掉它（卸载常常不删）。",
-					"还在用这家网银就留着；不用了，卸载插件后到「钥匙串访问 → 系统」删掉它（卸载常常不删）。")})
+				Advice: pick("仍在使用该网银则保留；不再使用时，卸载插件后到「管理计算机证书 → 受信任的根证书颁发机构」中删除（卸载通常不会删除它）。",
+					"仍在使用该网银则保留；不再使用时，卸载插件后到「钥匙串访问 → 系统」中删除（卸载通常不会删除它）。")})
 			continue
 		}
 		if known, av := interceptor(n + " " + strings.Join(c.Subject.Organization, " ")); known {
-			f := apitypes.PrivacyFinding{ID: "root:" + n, Group: "https", Level: "warn", Kind: "根证书", Title: "电脑信任了「" + n + "」的根证书",
-				Sees:     "有了它，配套的设备或软件可以解密你的 HTTPS 连接而不报警",
+			f := apitypes.PrivacyFinding{ID: "root:" + n, Group: "https", Level: "warn", Kind: "根证书", Title: "系统信任了「" + n + "」的根证书",
+				Sees:     "配套设备或软件可借此解密 HTTPS 连接，浏览器不会报警",
 				Evidence: []string{fmt.Sprintf("根证书「%s」，有效期到 %s", n, c.NotAfter.Format("2006-01-02"))},
-				Advice: pick("公司电脑常有。自己的电脑就到「管理计算机证书 → 受信任的根证书颁发机构」删掉它。",
-					"公司电脑常有。自己的 Mac 就到「钥匙串访问 → 系统」删掉它。")}
+				Advice: pick("公司电脑常见。个人电脑可到「管理计算机证书 → 受信任的根证书颁发机构」中删除。",
+					"公司电脑常见。个人 Mac 可到「钥匙串访问 → 系统」中删除。")}
 			if av {
 				f.Level, f.Kind = "info", "杀毒软件"
-				f.Sees = "杀毒软件用它检查加密网页里的病毒，通常无害"
+				f.Sees = "杀毒软件用它检测加密网页中的病毒，通常无害"
 			}
 			add(f)
 			continue
@@ -191,9 +191,9 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 	}
 	if len(odd) > 0 {
 		add(apitypes.PrivacyFinding{ID: "roots", Group: "https", Level: "info", Kind: "根证书",
-			Title: fmt.Sprintf("电脑额外信任了 %d 个非公共根证书", len(odd)), Evidence: odd[:min(len(odd), 10)],
-			Sees:   "浏览器会信任它们签发的网站证书。大多来自电脑厂商、开发工具或公司",
-			Advice: "不认识的可以搜一下名字。上面没有「HTTPS 正在被解密」，说明它们目前没在解密你的连接。"})
+			Title: fmt.Sprintf("系统额外信任了 %d 个非公共根证书", len(odd)), Evidence: odd[:min(len(odd), 10)],
+			Sees:   "浏览器会信任其签发的网站证书，多来自电脑厂商、开发工具或公司",
+			Advice: "不认识的可搜索其名称。未出现「HTTPS 连接正被解密」，说明它们目前未解密你的连接。"})
 	}
 
 	// ③ behaviour (reporting in, uploads, new places) is the behaviour
@@ -201,10 +201,10 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 	// usual, and the privacy page shows its findings in this group.
 
 	r.Checks = []apitypes.PrivacyCheck{
-		{Group: "monitor", Text: fmt.Sprintf("核对了 %d 个程序和系统服务、%d 个内核组件，对照 %d 款监控、管控、远程控制和杀毒软件", len(in.System.Items)+len(in.Apps), len(in.System.Kernel), len(pc().vendors))},
+		{Group: "monitor", Text: fmt.Sprintf("已核对 %d 个程序和系统服务、%d 个内核组件，比对 %d 款监控、管控、远程控制和杀毒软件", len(in.System.Items)+len(in.Apps), len(in.System.Kernel), len(pc().vendors))},
 		{Group: "https", Text: httpsCheck(reached, len(in.System.Roots))},
-		{Group: "behavior", Text: "每 15 分钟检查一次各应用的定时上报、上传突增、陌生去处和可疑 DNS 查询"},
-		{Group: "remote", Text: "检查了远程控制软件、公司域和设备管理（MDM）"},
+		{Group: "behavior", Text: "每 15 分钟分析各应用的定时上报、上传突增、陌生去处和可疑 DNS 查询"},
+		{Group: "remote", Text: "已检查远程控制软件、公司域和设备管理（MDM）"},
 	}
 	order2 := map[string]int{"alert": 0, "warn": 1, "info": 2}
 	slices.SortStableFunc(r.Findings, func(x, y apitypes.PrivacyFinding) int { return order2[x.Level] - order2[y.Level] })
@@ -213,9 +213,9 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 
 func httpsCheck(reached, roots int) string {
 	if reached == 0 {
-		return fmt.Sprintf("没连上测试网站，这次没能检查 HTTPS 有没有被解密；检查了 %d 个受信任的根证书", roots)
+		return fmt.Sprintf("未能连接测试网站，本次未检查 HTTPS 解密；已检查 %d 个受信任的根证书", roots)
 	}
-	return fmt.Sprintf("连了 %d 个知名网站核对证书，检查了 %d 个受信任的根证书", reached, roots)
+	return fmt.Sprintf("已连接 %d 个知名网站核对证书，检查 %d 个受信任的根证书", reached, roots)
 }
 
 func advice(v vendor) string {

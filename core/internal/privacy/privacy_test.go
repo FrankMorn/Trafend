@@ -47,7 +47,7 @@ func TestCheck(t *testing.T) {
 	if f, ok := got["sw:Teramind"]; !ok || f.Level != "alert" || !f.Running {
 		t.Errorf("Teramind: %+v", f)
 	}
-	if f := got["https"]; f.Level != "alert" || f.Title != "你的 HTTPS 连接正在被「Sangfor AC Root CA」解密" {
+	if f := got["https"]; f.Level != "alert" || f.Title != "HTTPS 连接正被「Sangfor AC Root CA」解密" {
 		t.Errorf("https: %+v", f)
 	}
 	if _, ok := got["mdm"]; !ok {

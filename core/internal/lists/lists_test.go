@@ -141,7 +141,7 @@ func TestUpdateGuards(t *testing.T) {
 	if _, _, ok := l.Match("d99.example", func(string) bool { return true }); !ok {
 		t.Error("the old copy is no longer matched")
 	}
-	if p := l.Problem(now); !strings.Contains(p, "少了一大半") {
+	if p := l.Problem(now); !strings.Contains(p, "大幅减少") {
 		t.Errorf("problem = %q", p)
 	}
 	body = domains(80) // a normal change
@@ -151,7 +151,7 @@ func TestUpdateGuards(t *testing.T) {
 	if p := l.Problem(now); p != "" {
 		t.Errorf("problem after a good update = %q", p)
 	}
-	if p := l.Problem(now.Add(8 * 24 * time.Hour)); !strings.Contains(p, "7 天没更新") {
+	if p := l.Problem(now.Add(8 * 24 * time.Hour)); !strings.Contains(p, "7 天未能更新") {
 		t.Errorf("stale problem = %q", p)
 	}
 }

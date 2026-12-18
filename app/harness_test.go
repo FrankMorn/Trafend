@@ -133,16 +133,16 @@ func sampleRisk() apitypes.RiskReport {
 	mb := float64(1 << 20)
 	return apitypes.RiskReport{Updated: time.Now(), Days: 9, Findings: []apitypes.RiskFinding{
 		{ID: "beacon:x", Kind: "beacon", Level: "notice", AppID: "x", AppName: "helper.exe", Path: `C:\Users\a\AppData\Roaming\x\helper.exe`,
-			Title: "每 5 分钟往同一个地址发一次数据", Detail: "report.example-cdn.net · 过去 24 小时 288 次",
-			Evidence: []string{"没有数字签名", "深夜也在上传：92 MB", "上传 310 MB，下载 2 MB"}, Chart: "hours", Series: []float64{12, 12, 12, 11, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 11, 12, 12, 12, 12, 12, 12},
-			Advice: "可能是在检查更新或同步数据。不熟悉这个应用的话，先查看它的来源，再决定是否限制它联网。",
+			Title: "每 5 分钟向同一地址发送数据", Detail: "report.example-cdn.net · 24 小时内 288 次",
+			Evidence: []string{"无数字签名", "深夜 0–6 点上传 92 MB", "上传 310 MB，下载 2 MB"}, Chart: "hours", Series: []float64{12, 12, 12, 11, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 11, 12, 12, 12, 12, 12, 12},
+			Advice: "常见于检查更新或同步数据。如不熟悉此应用，请先核实来源，再决定是否限制联网。",
 			Since:  time.Now().Add(-3 * time.Hour)},
-		{ID: "upload:s", Kind: "upload", Level: "notice", AppID: "s", AppName: "Snipaste", Title: "今天上传了 1.2 GB", Detail: "平时一天约 20 MB",
+		{ID: "upload:s", Kind: "upload", Level: "notice", AppID: "s", AppName: "Snipaste", Title: "今日上传 1.2 GB", Detail: "平时每天约 20 MB",
 			Chart: "series", Series: []float64{18 * mb, 22 * mb, 0, 25 * mb, 19 * mb, 21 * mb, 1200 * mb},
-			Advice: "如果你今天用它备份、同步或者传了大文件，这很正常。没有的话，看看它最近连了哪里。"},
-		{ID: "newplaces:w", Kind: "newplaces", Level: "info", AppID: "w", AppName: "WeChat", Title: "今天连了 14 个以前没去过的地方",
-			Detail: "平时一天连 6 个地方", Evidence: []string{"a.example.net", "b.example.org"}},
-		{ID: "nodns:w", Kind: "nodns", Level: "info", AppID: "w", AppName: "WeChat", Title: "今天有 9 次绕过系统 DNS 直接联网", Acked: true},
+			Advice: "如今天用它备份、同步或传输大文件，属正常情况；否则请查看它最近连接的地址。"},
+		{ID: "newplaces:w", Kind: "newplaces", Level: "info", AppID: "w", AppName: "WeChat", Title: "今日连接了 14 个新去向",
+			Detail: "平时每天 6 个", Evidence: []string{"a.example.net", "b.example.org"}},
+		{ID: "nodns:w", Kind: "nodns", Level: "info", AppID: "w", AppName: "WeChat", Title: "今日 9 次绕过系统 DNS 联网", Acked: true},
 	}}
 }
 
@@ -158,13 +158,13 @@ func sampleBehavior(id string) apitypes.AppBehavior {
 func samplePrivacy() apitypes.PrivacyReport {
 	return apitypes.PrivacyReport{At: time.Now().Add(-5 * time.Minute), Findings: []apitypes.PrivacyFinding{
 		{ID: "sw:x", Group: "monitor", Level: "alert", Kind: "终端管控", Title: "深信服 EDR / aES · 深信服 Sangfor", Running: true,
-			Sees:     "运行的程序、文件、网络连接；管理员可以远程查看、安装或删除软件",
+			Sees:     "运行的程序、文件、网络连接；管理员可远程查看、安装或删除软件",
 			Evidence: []string{"系统服务「Sangfor EDR Agent」正在运行", "数字签名：Sangfor Technologies Inc."},
 			Path:     `C:\Program Files\Sangfor\EDR\agent\bin\edr_agent.exe`,
-			Advice:   "公司电脑上可能是公司按规定装的：先问问 IT。"},
-		{ID: "https", Group: "https", Level: "alert", Kind: "HTTPS 解密", Title: "你的 HTTPS 连接正在被「Sangfor AC Root CA」解密",
-			Sees: "你访问的网站和其中的内容", Evidence: []string{"连 www.baidu.com 时，证书由「Sangfor AC Root CA」签发，不是公共证书机构"}},
-		{ID: "sw:r", Group: "remote", Level: "warn", Kind: "远程控制", Title: "RustDesk", Running: true, Sees: "别人可以远程看到你的屏幕并操作这台电脑",
-			Evidence: []string{"正在运行：RustDesk.exe"}, Advice: "你自己装来用的就没关系。"},
-	}, Checks: []apitypes.PrivacyCheck{{Group: "behavior", Text: "看了 42 个应用过去 24 小时的网络行为：上传量、深夜活动、定时上报"}}}
+			Advice:   "公司电脑上通常属于合规安装，有疑问请咨询 IT。"},
+		{ID: "https", Group: "https", Level: "alert", Kind: "HTTPS 解密", Title: "HTTPS 连接正被「Sangfor AC Root CA」解密",
+			Sees: "访问的网站及内容，包括搜索、聊天和表单", Evidence: []string{"www.baidu.com 的证书由「Sangfor AC Root CA」签发，非公共证书机构"}},
+		{ID: "sw:r", Group: "remote", Level: "warn", Kind: "远程控制", Title: "RustDesk", Running: true, Sees: "他人可远程查看屏幕并操作这台电脑",
+			Evidence: []string{"正在运行：RustDesk.exe"}, Advice: "自行安装使用的无需处理。"},
+	}, Checks: []apitypes.PrivacyCheck{{Group: "behavior", Text: "已分析 42 个应用近 24 小时的联网行为：上传量、深夜活动、定时上报"}}}
 }

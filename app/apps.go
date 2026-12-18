@@ -141,7 +141,7 @@ func appDesc(a apitypes.AppStats) string {
 	state := ""
 	switch {
 	case a.Pending:
-		state = "等你决定"
+		state = "待决定"
 	case a.State == apitypes.Denied:
 		state = "已阻止"
 	case a.RunChoice == "allow":
@@ -149,13 +149,13 @@ func appDesc(a apitypes.AppStats) string {
 	case a.RunChoice == "deny":
 		state = "这次运行已拒绝"
 	case a.State == apitypes.Undecided:
-		state = "还没决定"
+		state = "未决定"
 	case a.Kind == "vpn":
 		state = "VPN / 代理"
 	case a.Kind == "dev":
 		state = "开发工具"
 	case a.Learned && a.State == apitypes.Allowed:
-		state = "刚装好时自动允许"
+		state = "熟悉期内自动允许"
 	case a.Auto != "" && a.State == apitypes.Allowed:
 		state = "自动允许"
 	}
@@ -179,9 +179,9 @@ func (st *state) appsPage(c *ui.Context, tk *theme.Tokens) {
 				return emptyState(c, "正在读取…", "")
 			}
 			if st.aq.tab == 3 && st.aq.text == "" {
-				return emptyState(c, "没有待决定的应用", "有应用第一次联网时，会在这里和右下角问你。")
+				return emptyState(c, "没有待决定的应用", "应用首次联网时，会在这里和弹窗中询问。")
 			}
-			return emptyState(c, "没有找到应用", "换个关键词或筛选试试")
+			return emptyState(c, "没有找到应用", "尝试其他关键词或筛选")
 		}
 		return ui.List(c, &st.appList, len(st.appRows), func(i int) {
 			a := st.appRows[i]
@@ -243,19 +243,19 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 				}
 				st.pathLink(c, tk, a.Path, 12)
 				if a.Kind == "vpn" {
-					ui.Text(c, "VPN 或代理软件，已自动允许联网，也不接管它自己查网址。经过它的流量都算在它名下，看不到最终去向。").
+					ui.Text(c, "VPN 或代理软件：已自动允许联网，不接管它的 DNS 查询。经它转发的流量都计入它名下，无法显示最终去向。").
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				} else if proj := a.Meta["project"]; a.Kind == "dev" && proj != "" {
-					ui.Text(c, "项目 "+proj+" 里的脚本：用这个开发工具运行的、在这个文件夹里的程序都算在这里，和别的项目分开允许或拒绝。").
+					ui.Text(c, "项目 "+proj+" 中的脚本：此开发工具在该文件夹内运行的程序都计入这里，与其他项目分开允许或拒绝。").
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				} else if a.Kind == "dev" {
-					ui.Text(c, "它的各个版本和用它临时运行的程序（如 go run、cargo run）都算在这里。开了「设置 → 开发者模式」后，下载依赖不再询问。").
+					ui.Text(c, "包括它的各个版本及通过它临时运行的程序（如 go run、cargo run）。开启「设置 → 开发者模式」后，下载依赖不再询问。").
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				} else if a.Learned && a.State == apitypes.Allowed {
-					ui.Text(c, "刚装好 Trafend 时自动允许的。不想让它联网，关掉右边的开关就行。").
+					ui.Text(c, "在熟悉期内自动允许。如需禁止，关闭右侧开关。").
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				} else if a.Auto != "" && a.State == apitypes.Allowed {
-					ui.Text(c, "没有问你，自动允许的："+a.Auto+"。不想让它联网，关掉右边的开关就行。").
+					ui.Text(c, "已自动允许："+a.Auto+"。如需禁止，关闭右侧开关。").
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				}
 				if a.TeamID != "" && !a.System {
@@ -269,7 +269,7 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 					}
 				}
 				if a.ID == "unknown" {
-					ui.Text(c, "查不到来自哪个程序，多半是刚退出的程序或系统组件。不会弹窗，按「设置 → 保护」里的规则放行或拦截。").
+					ui.Text(c, "无法识别来源程序，通常是已退出的程序或系统组件。不弹窗询问，按「设置 → 保护」中的规则放行或拦截。").
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				}
 			})
@@ -278,7 +278,7 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 			case apitypes.Denied:
 				label = "已禁止联网"
 			case apitypes.Undecided:
-				label = "还没决定"
+				label = "未决定"
 			}
 			ui.Text(c, label).FontSize(13).TextColor(tk.TextSecondary)
 			on := st.appOn(a)
@@ -289,11 +289,11 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 		hint := "允许联网。广告、追踪和恶意网站仍会按列表拦截。"
 		switch {
 		case a.State == apitypes.Denied:
-			hint = "已禁止联网：它的所有连接都会被拦截。"
+			hint = "已禁止联网，所有连接都会被拦截。"
 		case a.Pending:
-			hint = "它正在等你决定能不能联网。"
+			hint = "正在等待你决定是否允许联网。"
 		case a.State == apitypes.Undecided:
-			hint = "你还没决定它能不能联网，它下次联网时会问你。"
+			hint = "尚未决定，下次联网时会询问你。"
 		case a.System:
 			hint = "系统组件，默认允许联网。广告、追踪和恶意网站仍会按列表拦截。"
 		}
@@ -301,9 +301,9 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 
 		statCard(c, tk,
 			stat{"今日流量", humanBytes(a.Bytes()), "本周 " + humanBytes(d.WeekBytes), nil},
-			stat{"今日连接", num(a.Conns), fmt.Sprintf("连过 %d 个网站", len(d.Domains)),
+			stat{"今日连接", num(a.Conns), fmt.Sprintf("连接过 %d 个网站", len(d.Domains)),
 				func() { q := allLogs(); q.appID = a.ID; st.openLog(q) }},
-			stat{"今日拦截", num(a.Blocked), fmt.Sprintf("占它连接的 %d%%", a.Blocked*100/max(a.Conns, 1)),
+			stat{"今日拦截", num(a.Blocked), fmt.Sprintf("占连接的 %d%%", a.Blocked*100/max(a.Conns, 1)),
 				func() { q := allLogs(); q.appID, q.kind = a.ID, 1; st.openLog(q) }},
 		)
 
@@ -332,7 +332,7 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 					}
 				})
 				if isBrowser(a.App) {
-					ui.Text(c, "浏览器在 Trafend 里只算一个应用。想管住某个网站，在下面点「拦截」，只对这个浏览器生效。").
+					ui.Text(c, "浏览器整体算作一个应用。要限制某个网站，点它右侧的「拦截」，仅对此浏览器生效。").
 						FontSize(12).TextColor(tk.TextTertiary)
 				}
 				ui.Column(c).Gap(2).Children(func() {
@@ -360,7 +360,7 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 				})
 				if len(a.BlockedSites) > 0 {
 					ui.Column(c).Gap(2).Margin(8, 0, 0, 0).Children(func() {
-						small(c, tk, "你对它拦截的网站（含子域名）")
+						small(c, tk, "已拦截的网站（含子域名）")
 						for _, site := range a.BlockedSites {
 							item(c.Key("blocked:"+site), tk, blockedIcon(c, tk, true), plain(site), "",
 								func() {
@@ -393,7 +393,7 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 			})
 			if len(st.r.appSet) > 0 {
 				ui.Column(c).Gap(8).Children(func() {
-					section(c, tk, "只对这个应用", "", nil)
+					section(c, tk, "仅此应用", "", nil)
 					for _, s := range st.r.appSet {
 						if s.Type != "bool" {
 							continue
@@ -413,7 +413,7 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 			}
 			if !a.System && a.ID != "" {
 				ui.Row(c).Children(func() {
-					if action.Button(c, "忘记这个应用", action.ButtonProps{Size: theme.Small}).Clicked() {
+					if action.Button(c, "忘记此应用", action.ButtonProps{Size: theme.Small}).Clicked() {
 						st.forgetOpen = true
 					}
 				})
@@ -462,7 +462,7 @@ func (st *state) blockSite(appID, domain string, block bool) {
 			}
 		}
 		if block {
-			st.toast("已拦截 "+domain, "只对 "+a.Name+" 生效，子域名也一起拦")
+			st.toast("已拦截 "+domain, "仅对 "+a.Name+" 生效，含子域名")
 		} else {
 			st.toast("已取消拦截 "+domain, "")
 		}

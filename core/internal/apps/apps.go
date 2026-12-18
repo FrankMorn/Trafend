@@ -88,7 +88,7 @@ func Open(db *sql.DB, bus *runtime.Bus) (*Store, error) {
 		}
 	}
 	s.ensure(SystemID, "系统服务", "Apple / Microsoft", true, apitypes.Allowed)
-	s.ensure(UnknownID, "认不出来的程序", "", false, apitypes.Undecided)
+	s.ensure(UnknownID, "无法识别的程序", "", false, apitypes.Undecided)
 	s.ensure(SelfID, "Trafend", "Trafend", true, apitypes.Allowed)
 	return s, nil
 }
@@ -347,7 +347,7 @@ func DisplayName(p string) string {
 		b = b[:len(b)-4]
 	}
 	if b == "." || b == "/" || b == "" {
-		return "认不出来的程序"
+		return "无法识别的程序"
 	}
 	return b
 }

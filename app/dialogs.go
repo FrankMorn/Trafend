@@ -20,23 +20,23 @@ func (st *state) dialogs(c *ui.Context, tk *theme.Tokens) {
 	if st.pauseOpen {
 		feedback.Modal(c.Key("pause"), &st.pauseOpen, feedback.ModalProps{Title: "暂停保护", Width: 380, NoFooter: true}, func() {
 			ui.Column(c).Gap(8).Children(func() {
-				ui.Text(c, "暂停期间所有应用都能自由联网，广告和恶意网站也不会被拦截。").FontSize(13).TextColor(tk.TextTertiary).Margin(0, 0, 8, 0)
+				ui.Text(c, "暂停期间，所有应用均可联网，广告和恶意网站也不再拦截。").FontSize(13).TextColor(tk.TextTertiary).Margin(0, 0, 8, 0)
 				for _, o := range []struct {
 					label string
 					min   int
-				}{{"15 分钟", 15}, {"1 小时", 60}, {"直到我手动恢复", 0}} {
+				}{{"15 分钟", 15}, {"1 小时", 60}, {"直到手动恢复", 0}} {
 					if action.Button(c.Key(o.label), o.label, action.ButtonProps{}).AlignSelf(ui.Stretch).FontWeight(400).Clicked() {
 						st.pause(o.min)
 						st.pauseOpen = false
 					}
 				}
 				if st.canStopAll() {
-					ui.Text(c, "玩游戏打不开？有些反作弊不喜欢联网被监控。游戏模式会让 Trafend 完全停下，玩完再恢复。").
+					ui.Text(c, "部分游戏的反作弊程序与网络过滤冲突。游戏模式会完全关闭 Trafend 的网络过滤。").
 						FontSize(13).TextColor(tk.TextTertiary).Margin(12, 0, 4, 0)
 					for _, o := range []struct {
 						label string
 						min   int
-					}{{"游戏模式：3 小时", 180}, {"游戏模式：直到我手动恢复", 0}} {
+					}{{"游戏模式：3 小时", 180}, {"游戏模式：直到手动恢复", 0}} {
 						if action.Button(c.Key(o.label), o.label, action.ButtonProps{}).AlignSelf(ui.Stretch).FontWeight(400).Clicked() {
 							st.stopAll(o.min)
 							st.pauseOpen = false
@@ -50,7 +50,7 @@ func (st *state) dialogs(c *ui.Context, tk *theme.Tokens) {
 	if st.forgetOpen {
 		d := st.r.detail
 		if feedback.Modal(c.Key("forget"), &st.forgetOpen, feedback.ModalProps{Title: "忘记 " + d.Name + "？", Width: 400, OkText: "忘记", CancelText: "取消"}, func() {
-			ui.Text(c, "会删掉你对它的设置。它下次联网时，Trafend 会重新问你。记录不会删除。").FontSize(14).TextColor(tk.TextSecondary)
+			ui.Text(c, "将删除对它的所有设置，下次联网时重新询问。连接记录会保留。").FontSize(14).TextColor(tk.TextSecondary)
 		}) {
 			st.forgetApp(d.ID, d.Name)
 		}
@@ -58,7 +58,7 @@ func (st *state) dialogs(c *ui.Context, tk *theme.Tokens) {
 
 	if st.clearOpen {
 		if feedback.Modal(c.Key("clear"), &st.clearOpen, feedback.ModalProps{Title: "清空全部记录？", Width: 400, OkText: "清空", CancelText: "取消"}, func() {
-			ui.Text(c, "所有连接记录和统计都会删掉，不能恢复。应用的设置不受影响。").FontSize(14).TextColor(tk.TextSecondary)
+			ui.Text(c, "将删除所有连接记录和统计，且无法恢复。应用设置不受影响。").FontSize(14).TextColor(tk.TextSecondary)
 		}) {
 			call(st, apitypes.MLogClear, nil, func(bool) {
 				st.toast("记录已清空", "")
@@ -121,20 +121,20 @@ func (st *state) recordDialog(c *ui.Context, tk *theme.Tokens) {
 				if v := viaLabel(e.AgentVia); v != "" {
 					who += "（" + fromVia(v) + "）"
 				}
-				row("AI 会话", who)
+				row("智能体", who)
 			}
 			row("网站", e.Domain)
 			if e.SNI != "" && e.SNI != e.Domain {
-				row("握手里的", e.SNI)
+				row("握手域名", e.SNI)
 			}
 			if len(e.Flags) > 0 {
 				ui.Row(c.Key("flags")).Gap(12).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "留意").FontSize(13).TextColor(tk.TextTertiary).Width(72).Shrink(0)
+					ui.Text(c, "注意").FontSize(13).TextColor(tk.TextTertiary).Width(72).Shrink(0)
 					ui.Row(c).Gap(6).Children(func() { flagTags(c, tk, e.Flags) })
 				})
 			}
 			if e.Reason.Domain != "" && e.Reason.Domain != e.Domain {
-				row("命中", e.Reason.Domain)
+				row("匹配域名", e.Reason.Domain)
 			}
 			if e.BytesIn+e.BytesOut > 0 {
 				row("流量", fmt.Sprintf("下载 %s，上传 %s", humanBytes(e.BytesIn), humanBytes(e.BytesOut)))
@@ -157,7 +157,7 @@ func (st *state) recordDialog(c *ui.Context, tk *theme.Tokens) {
 				row("命令行", e.Cmdline)
 				row("工作目录", e.Dir)
 				if e.Agent != "" {
-					row("AI 目录", e.AgentDir)
+					row("项目目录", e.AgentDir)
 				}
 				row("地址", e.RemoteIP)
 				if e.RemotePort > 0 {
@@ -175,13 +175,13 @@ func (st *state) recordDialog(c *ui.Context, tk *theme.Tokens) {
 					if d == "" {
 						d = e.Domain
 					}
-					if action.Button(c, "这个网站坏了？放行它", action.ButtonProps{Size: theme.Small}).Clicked() {
+					if action.Button(c, "放行此网站", action.ButtonProps{Size: theme.Small}).Clicked() {
 						st.allowDomain(d, true)
 						st.record = nil
 					}
 				}
 				ui.Box(c).Grow(1)
-				if action.Button(c, "查看这个应用", action.ButtonProps{Size: theme.Small, Variant: action.Filled}).Clicked() {
+				if action.Button(c, "查看应用", action.ButtonProps{Size: theme.Small, Variant: action.Filled}).Clicked() {
 					st.record = nil
 					st.openApp(e.AppID)
 				}
@@ -204,9 +204,9 @@ func (st *state) welcomePage(c *ui.Context, tk *theme.Tokens) {
 			})
 			ui.Column(c).Gap(6).Children(func() {
 				for i, s := range []string{
-					"它能看到哪个应用在联网、连去了哪里。",
-					"新应用第一次联网时，会先问你允不允许。",
-					"广告、追踪和恶意网站会被自动挡掉。",
+					"查看每个应用的联网情况和去向。",
+					"新应用首次联网时，询问你是否允许。",
+					"自动拦截广告、追踪和恶意网站。",
 				} {
 					ui.Row(c.Key(i)).Gap(10).AlignItems(ui.Center).Children(func() {
 						ui.Icon(c, lucide.Check()).FontSize(16).TextColor(tk.TextSecondary)
@@ -242,7 +242,7 @@ func (st *state) welcomePage(c *ui.Context, tk *theme.Tokens) {
 				}
 			})
 			ui.Column(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
-				ui.Text(c, "刚开始，电脑上已有的程序会一下子都来联网").FontSize(13).FontWeight(600).TextColor(tk.TextSecondary)
+				ui.Text(c, "已安装应用的熟悉期").FontSize(13).FontWeight(600).TextColor(tk.TextSecondary)
 				for i, o := range learnChoices {
 					b := ui.ButtonBase(c.Key(fmt.Sprint("learn", i))).Label(o.label).Column().AlignItems(ui.Start).Gap(2).
 						Padding(8, 14).Radius(tk.BorderRadiusLG).Border(1, tk.BorderSecondary).Cursor(ui.CursorPointer)
@@ -265,13 +265,13 @@ func (st *state) welcomePage(c *ui.Context, tk *theme.Tokens) {
 			ui.Column(c).Gap(4).Children(func() {
 				dev := st.settingBool("dev.mode")
 				before := dev
-				choice.Checkbox(c, &dev, "我写代码（开发者模式）", choice.CheckboxProps{}).
-					Tooltip("开发工具下载依赖不再询问；熟悉期里已有的开发工具直接允许")
+				choice.Checkbox(c, &dev, "开发者模式", choice.CheckboxProps{}).
+					Tooltip("开发工具下载依赖时不再询问；熟悉期内已有的开发工具直接允许")
 				if dev != before && st.r.connected {
 					st.setSetting("dev.mode", dev)
 				}
 				if dev {
-					ui.Text(c, "Go、Python、Node.js 等开发工具下载依赖时不再询问；刚开始熟悉的这段时间里，电脑上已有的开发工具也直接允许联网（包括用它们跑的脚本）。").
+					ui.Text(c, "Go、Python、Node.js 等开发工具下载依赖时不再询问；熟悉期内，已有的开发工具及用它们运行的脚本直接允许联网。").
 						FontSize(12).LineHeight(1.5).TextColor(tk.TextTertiary).Margin(0, 0, 0, 24)
 				}
 			})
@@ -286,13 +286,13 @@ func (st *state) welcomeFooter(c *ui.Context, tk *theme.Tokens) {
 	ui.Column(c).AlignItems(ui.Center).Padding(12, 24, 16, 24).Shrink(0).Children(func() {
 		ui.Column(c).Width(560).MaxWidthPercent(100).Gap(10).Children(func() {
 			if st.r.embedded && st.r.sysextID != "" {
-				ui.Text(c, "下一步，系统会请你同意两次：在系统设置里允许 Trafend 的网络扩展，再允许它过滤网络内容。首页会一步步告诉你去哪里、点哪个。").
+				ui.Text(c, "接下来需要两次系统授权：在系统设置中允许 Trafend 的网络扩展，再允许它过滤网络内容。首页会逐步引导。").
 					FontSize(12).LineHeight(1.5).TextColor(tk.TextTertiary)
 			}
 			ui.Row(c).Children(func() {
 				label := "开启保护"
 				if !st.r.connected {
-					label = "正在连接核心…"
+					label = "正在连接服务…"
 				}
 				if action.Button(c, label, action.ButtonProps{Variant: action.Primary, Size: theme.Large}).Disabled(!st.r.connected).Clicked() {
 					st.activate()
@@ -329,9 +329,9 @@ var learnChoices = []struct {
 	label, desc string
 	minutes     int
 }{
-	{"安静熟悉一天（推荐）", "今天先不打扰你：原有的正规程序直接放行，新装的、来路不明的照样问你。明天起再逐个询问", 24 * 60},
-	{"只熟悉 15 分钟", "开机常驻的程序联网一轮就够了，之后新应用都先问你", 15},
-	{"从现在就问我", "每个应用第一次联网都先问你。一开始提问会比较多", 0},
+	{"熟悉一天（推荐）", "24 小时内，已有的正规应用直接允许；新装或来源不明的应用仍会询问", 24 * 60},
+	{"熟悉 15 分钟", "足够常驻应用完成一轮联网，之后新应用都会询问", 15},
+	{"立即开始询问", "每个应用首次联网时都会询问，初期询问较多", 0},
 }
 
 // syncLearn keeps the core's learning period to the welcome page's

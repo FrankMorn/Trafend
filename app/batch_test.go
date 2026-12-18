@@ -21,7 +21,7 @@ func TestSignedGroups(t *testing.T) {
 		{ID: "5", AppID: "path:c:/tools/y.exe"},
 	}
 	gs := st.signedGroups()
-	if len(gs) != 1 || gs[0].vendor != "Adobe" || len(gs[0].prompts) != 2 || gs[0].allowLabel() != "始终允许 Adobe 的 2 个程序" {
+	if len(gs) != 1 || gs[0].vendor != "Adobe" || len(gs[0].prompts) != 2 || gs[0].allowLabel() != "始终允许 Adobe 的 2 个应用" {
 		t.Fatalf("%+v", gs)
 	}
 	if _, ok := st.groupOf(st.r.prompts[1]); ok {

@@ -90,7 +90,7 @@ func (st *state) statusDot(tk *theme.Tokens) (ui.Color, string) {
 	case s.Paused:
 		return tk.Warning, "已暂停"
 	case s.Level == "red":
-		return tk.Error, "有问题"
+		return tk.Error, "异常"
 	case s.Level == "yellow":
 		return tk.Warning, "需要注意"
 	}
@@ -225,8 +225,8 @@ func (st *state) disconnected(c *ui.Context, tk *theme.Tokens) {
 		if desc == "" {
 			desc = "正在连接…"
 		}
-		display.Empty(c, display.EmptyProps{Icon: lucide.Unplug(), Title: "没有连上 Trafend 核心", Description: desc})
-		ui.Text(c, "核心负责过滤网络。它没有运行时，网络照常可用，只是不受保护。").FontSize(13).TextColor(tk.TextTertiary)
+		display.Empty(c, display.EmptyProps{Icon: lucide.Unplug(), Title: "未连接 Trafend 核心", Description: desc})
+		ui.Text(c, "核心未运行时网络照常可用，但不受保护。").FontSize(13).TextColor(tk.TextTertiary)
 		if action.Button(c, "重新连接", action.ButtonProps{Variant: action.Filled, Size: theme.Small}).Clicked() {
 			st.r.connErr = "正在连接…"
 			go st.connect(false, 0)

@@ -176,7 +176,7 @@ func block(id, text string) (Result, bool) {
 func decideInternal(p *Pipeline, s *Subject) (Result, bool) {
 	switch {
 	case s.Self || s.App.ID == apps.SelfID:
-		return allow(apitypes.DeciderInternal, "Trafend 自己的连接")
+		return allow(apitypes.DeciderInternal, "Trafend 自身连接")
 	case s.IP.IsValid() && s.IP.IsLoopback():
 		return allow(apitypes.DeciderInternal, "本机内部连接")
 	case s.Protocol == "udp" && (s.Port == 67 || s.Port == 68 || s.Port == 546 || s.Port == 547):
@@ -206,7 +206,7 @@ func decideKill(p *Pipeline, s *Subject) (Result, bool) {
 // 3. The app's "may connect" switch is off.
 func decideAppOff(p *Pipeline, s *Subject) (Result, bool) {
 	if s.App.State == apitypes.Denied {
-		return block(apitypes.DeciderAppOff, "你关闭了它的联网")
+		return block(apitypes.DeciderAppOff, "已拒绝联网")
 	}
 	return Result{}, false
 }
@@ -224,7 +224,7 @@ func decideRules(p *Pipeline, s *Subject) (Result, bool) {
 		}
 		for _, site := range s.App.BlockedSites {
 			if n == site || strings.HasSuffix(n, "."+site) {
-				return block(apitypes.DeciderRules, "你拦截了这个网站")
+				return block(apitypes.DeciderRules, "手动拦截的网站")
 			}
 		}
 	}
@@ -241,7 +241,7 @@ func decideScope(p *Pipeline, s *Subject) (Result, bool) {
 	on := func(key string) bool { return p.Config.Bool(key, s.App.Overrides) }
 	if s.Kind == "flow" && s.Inbound {
 		if on(config.BlockInbound) {
-			return block(apitypes.DeciderScope, "外部设备想主动连进来")
+			return block(apitypes.DeciderScope, "入站连接")
 		}
 		return Result{}, false
 	}
@@ -258,13 +258,13 @@ func decideScope(p *Pipeline, s *Subject) (Result, bool) {
 		return Result{}, false // the connection that follows is judged
 	}
 	if local && on(config.BlockLAN) {
-		return block(apitypes.DeciderScope, "你不许它访问局域网")
+		return block(apitypes.DeciderScope, "已禁止访问局域网")
 	}
 	if !local && on(config.BlockInternet) {
-		return block(apitypes.DeciderScope, "你不许它访问互联网")
+		return block(apitypes.DeciderScope, "已禁止访问互联网")
 	}
 	if !local && s.Kind == "flow" && s.Domain == "" && s.IP.IsValid() && on(config.BlockDirectIP) {
-		return block(apitypes.DeciderScope, "它没查网址就直接连 IP")
+		return block(apitypes.DeciderScope, "未经 DNS 直连 IP")
 	}
 	return Result{}, false
 }
@@ -285,10 +285,10 @@ func decideBypass(p *Pipeline, s *Subject) (Result, bool) {
 		if s.IP.IsValid() && (s.IP.IsPrivate() || s.IP.IsLinkLocalUnicast() || known.Overlay(s.IP)) {
 			return Result{}, false // the router's DNS, e.g. for a captive portal
 		}
-		return block(apitypes.DeciderBypass, "它想绕过 Trafend 自己查网址")
+		return block(apitypes.DeciderBypass, "绕过 Trafend 自行解析域名")
 	}
 	if s.Port == 443 && (facts.Load().doh[s.Domain] || (s.Domain == "" && facts.Load().dohIPs[s.IP])) {
-		return block(apitypes.DeciderBypass, "它想用自带的加密 DNS 绕过 Trafend")
+		return block(apitypes.DeciderBypass, "用自带加密 DNS 绕过 Trafend")
 	}
 	return Result{}, false
 }
@@ -318,7 +318,7 @@ func decideLists(p *Pipeline, s *Subject) (Result, bool) {
 }
 
 // listReason says which list blocked a domain and on which entry:
-// "恶意网站列表 URLhaus 里有 bad.example". A whole popular site on a
+// "恶意网站列表 URLhaus 收录了 bad.example". A whole popular site on a
 // list is most likely a mistake (malware once hosted there), so it says
 // so.
 func listReason(cat, matched string, sources []string) string {
@@ -326,9 +326,9 @@ func listReason(cat, matched string, sources []string) string {
 	if len(sources) > 0 {
 		text += " " + strings.Join(sources, "、")
 	}
-	text += " 里有 " + matched
+	text += " 收录了 " + matched
 	if lists.Popular(matched) {
-		text += "。这是常用网站，整个被列进去多半是误拦"
+		text += "。这是常用网站，整站收录很可能是误拦"
 	}
 	return text
 }
@@ -341,9 +341,9 @@ func decideUnknown(p *Pipeline, s *Subject) (Result, bool) {
 		return Result{}, false
 	}
 	if p.Config.String(config.UnknownProcess, nil) == "deny" {
-		return block(apitypes.DeciderUnknown, "认不出是哪个程序")
+		return block(apitypes.DeciderUnknown, "无法识别的程序")
 	}
-	return allow(apitypes.DeciderUnknown, "认不出是哪个程序，按设置放行")
+	return allow(apitypes.DeciderUnknown, "无法识别的程序，按设置放行")
 }
 
 // 7a. Developer mode: a toolchain the user has not decided about may
@@ -368,7 +368,7 @@ func decideUndecided(p *Pipeline, s *Subject) (Result, bool) {
 		return Result{}, false
 	}
 	if m := p.Config.String(config.NewApps, nil); m == "ask" || m == "verified" { // verified: the core allows those on its own
-		return Result{apitypes.Ask, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "等你决定"}}, true
+		return Result{apitypes.Ask, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: "待决定"}}, true
 	}
 	return Result{}, false
 }

@@ -32,7 +32,7 @@ func (e *Engine) allowedLauncher(p *platform.Process) string {
 }
 
 func launcherReason(by string) apitypes.Reason {
-	return apitypes.Reason{Decider: apitypes.DeciderLauncher, Text: "没等到你的回答；它跟着 " + by + " 一起装、由它启动，先放行"}
+	return apitypes.Reason{Decider: apitypes.DeciderLauncher, Text: "询问超时；随 " + by + " 安装并由其启动，已放行"}
 }
 
 // slashed is a path in lower case with forward slashes, the same on every

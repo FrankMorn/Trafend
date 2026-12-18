@@ -130,14 +130,14 @@ func (st *state) homePage(c *ui.Context, tk *theme.Tokens) {
 
 		// what is going on, and what the user decided, before what was
 		// blocked: blocks are mostly a few addresses retried all day
-		top := "今天还没有应用联网"
+		top := "今日暂无联网"
 		switch {
 		case len(sum.TopApps) > 0:
 			top = humanBytes(sum.BytesToday) + " · 最多：" + sum.TopApps[0].Name
 		case sum.ConnsToday > 0:
 			top = "共 " + num(sum.ConnsToday) + " 次连接"
 		}
-		blocked := "今天暂无拦截记录"
+		blocked := "今日暂无拦截"
 		if sum.BlockedToday > 0 {
 			blocked = "共 " + num(sum.BlockedToday) + " 次 · 昨天 " + num(sum.BlockedSitesYesterday) + " 个"
 		}
@@ -200,7 +200,7 @@ func (st *state) homePage(c *ui.Context, tk *theme.Tokens) {
 					more(c, "查看全部", func() { q := allLogs(); q.kind = 1; st.openLog(q) })
 				})
 				if len(sum.RecentBlocked) == 0 {
-					ui.Text(c, "今天还没有拦截任何连接。").FontSize(13).TextColor(tk.TextTertiary).Padding(8, 0)
+					ui.Text(c, "今日暂无拦截。").FontSize(13).TextColor(tk.TextTertiary).Padding(8, 0)
 				}
 				ui.Column(c).Gap(2).Children(func() {
 					for _, e := range sum.RecentBlocked {
@@ -233,7 +233,7 @@ func (st *state) decideButtons(c *ui.Context, p apitypes.Prompt) {
 				{Key: "deny", Label: "始终拒绝"},
 			}
 			if p.Signer != "" {
-				items = append(items, overlay.MenuItem{Key: "trust", Label: "信任 " + signerShort(p.Signer), Extra: "它的程序都直接允许"})
+				items = append(items, overlay.MenuItem{Key: "trust", Label: "信任 " + signerShort(p.Signer), Extra: "其签名的应用直接允许"})
 			}
 			items = append(items, overlay.MenuItem{Divider: true}, overlay.MenuItem{Key: "app", Label: "查看应用信息"})
 			k := overlay.DropdownMenu(c.Key("menu:"+p.ID), &open, overlay.DropdownMenuProps{Items: items}, func(t ui.Element) {
@@ -263,14 +263,14 @@ func (st *state) decideButtons(c *ui.Context, p apitypes.Prompt) {
 // pendingSection lists apps waiting for a decision (design: "待处理").
 func (st *state) pendingSection(c *ui.Context, tk *theme.Tokens) {
 	ui.Column(c).Gap(8).Margin(0, 0, 28, 0).Children(func() {
-		feedback.Alert(c, fmt.Sprintf("%d 个应用等你决定能不能联网", len(st.r.prompts)), feedback.AlertProps{
-			Type: feedback.Warning, Description: "没回答之前，它们的连接会先被拦下。"})
+		feedback.Alert(c, fmt.Sprintf("%d 个应用请求联网", len(st.r.prompts)), feedback.AlertProps{
+			Type: feedback.Warning, Description: "决定之前，其连接将被拦截。"})
 		if len(st.r.prompts) >= 2 {
 			ui.Row(c).Gap(8).Children(func() {
 				ui.Box(c).Grow(1)
 				for _, g := range st.signedGroups() {
 					if action.Button(c.Key("group:"+g.vendor), g.allowLabel(), action.ButtonProps{Size: theme.Small}).
-						Tooltip("这几个程序都有 " + g.vendor + " 经过验证的签名").Clicked() {
+						Tooltip("均带有 " + g.vendor + " 的已验证签名").Clicked() {
 						st.answerAll(g.prompts, apitypes.DecideAllow)
 					}
 				}
@@ -299,7 +299,7 @@ func (st *state) pendingSection(c *ui.Context, tk *theme.Tokens) {
 			}
 		})
 		if len(st.r.prompts) > few+1 {
-			label := fmt.Sprintf("另有 %d 项待确认，展开", len(st.r.prompts)-few)
+			label := fmt.Sprintf("展开其余 %d 项", len(st.r.prompts)-few)
 			if st.pendingAll {
 				label = "收起"
 			}
@@ -337,27 +337,27 @@ func reasonIcon(key string) *ui.SVG {
 func reasonHint(key string) string {
 	switch key {
 	case apitypes.ListAds:
-		return "广告、统计和追踪你的网站"
+		return "广告、统计与追踪网站"
 	case apitypes.ListMalware:
-		return "钓鱼、诈骗和带病毒的网站"
+		return "钓鱼、诈骗与恶意软件网站"
 	case apitypes.ListAdult:
 		return "成人内容网站"
 	case apitypes.DeciderAppOff:
-		return "你在「应用」里关掉了这些应用的联网"
+		return "在「应用」中被拒绝联网的应用"
 	case apitypes.DeciderBypass:
-		return "应用想绕开 Trafend 自己查网址"
+		return "应用绕过 Trafend 自行查询 DNS"
 	case apitypes.DeciderUpstream:
-		return "DNS 服务商自己的拦截"
+		return "DNS 服务商侧的拦截"
 	case apitypes.DeciderRebind:
-		return "公网网址指向了你家里或公司的设备"
+		return "公网域名指向局域网地址，疑似 DNS 重绑定"
 	case apitypes.DeciderPromptMiss:
-		return "新应用在等你决定时，连接先被拦下"
+		return "新应用待决定期间的连接"
 	case apitypes.DeciderUnknown:
-		return "严格模式下，认不出来的程序不许联网"
+		return "严格模式下拦截无法识别的程序"
 	case apitypes.DeciderKill:
-		return "断开了全部网络"
+		return "已断开全部网络"
 	case apitypes.DeciderScope:
-		return "按你设的范围：连入、局域网、互联网或直连 IP"
+		return "超出设定范围：入站、局域网、互联网或直连 IP"
 	}
 	return ""
 }
@@ -387,7 +387,7 @@ func logDesc(e apitypes.Connection) string {
 	case apitypes.Block:
 		return "已拦截 · " + shortReason(e.Reason)
 	case apitypes.Ask:
-		return "等你决定"
+		return "待决定"
 	}
 	if e.Kind == "flow" && e.BytesIn+e.BytesOut > 0 {
 		return "已放行 · " + humanBytes(e.BytesIn+e.BytesOut)
@@ -419,7 +419,7 @@ func (st *state) interceptBanner(c *ui.Context) {
 	button := func(label string, fn func()) {
 		ui.Row(c).Children(func() {
 			if st.r.serviceBusy {
-				label = "等待管理员同意…"
+				label = "等待管理员授权…"
 			}
 			b := action.Button(c, label, action.ButtonProps{Variant: action.Primary, Size: theme.Small})
 			if b.Clicked() && !st.r.serviceBusy {
@@ -437,7 +437,7 @@ func (st *state) interceptBanner(c *ui.Context) {
 	}
 	switch {
 	case st.r.intercept == "service" && st.r.serviceOutdated:
-		alert(feedback.Info, "后台服务需要更新", "Trafend 更新了，后台服务还是旧版本。更新需要管理员同意一次。",
+		alert(feedback.Info, "后台服务需要更新", "后台服务仍是旧版本，更新需管理员授权一次。",
 			func() { button("更新后台服务", st.enableService) })
 		return
 	case st.r.intercept != "simulator":
@@ -448,17 +448,17 @@ func (st *state) interceptBanner(c *ui.Context) {
 	case goruntime.GOOS == "darwin":
 		st.macBanner(c, button, alert)
 	case st.r.serviceDown:
-		alert(feedback.Warning, "后台服务没有响应",
-			"Trafend 的后台服务装了，但连不上。可以重新安装一次（需要管理员同意），或者重启电脑。",
+		alert(feedback.Warning, "后台服务无响应",
+			"服务已安装但无法连接。可重新安装（需管理员授权）或重启电脑。",
 			func() { button("重新安装后台服务", st.enableService) })
 	case why == "admin" || (why != "" && goruntime.GOOS == "windows"):
-		desc := "装一个后台服务就能开始拦截，只需管理员同意一次。之后开机自动保护，不用开着窗口。"
+		desc := "安装后台服务即可开始拦截，需管理员授权一次。之后开机自动保护，无需保持窗口打开。"
 		if why != "admin" {
-			desc += "（上次开启拦截出错：" + why + "）"
+			desc += "（上次开启失败：" + why + "）"
 		}
-		alert(feedback.Warning, "没有真正拦截：现在是模拟模式", desc, func() { button("开启真实拦截", st.enableService) })
+		alert(feedback.Warning, "模拟模式：未拦截真实连接", desc, func() { button("开启真实拦截", st.enableService) })
 	default:
-		alert(feedback.Warning, "没有真正拦截：现在是模拟模式", "现在只处理「模拟联网」产生的连接。", nil)
+		alert(feedback.Warning, "模拟模式：未拦截真实连接", "仅处理「模拟联网」产生的连接。", nil)
 	}
 }
 
@@ -467,19 +467,19 @@ func (st *state) interceptBanner(c *ui.Context) {
 func (st *state) macBanner(c *ui.Context, button func(string, func()), alert func(feedback.AlertType, string, string, func())) {
 	r := &st.r
 	if r.sysextID == "" {
-		alert(feedback.Warning, "没有真正拦截：现在是模拟模式",
-			"现在只处理「模拟联网」产生的连接。这个 Trafend 里没有系统扩展（从源码运行时就是这样），用 scripts/build-macos.sh 打包的 Trafend.app 才能真正拦截。", nil)
+		alert(feedback.Warning, "模拟模式：未拦截真实连接",
+			"仅处理「模拟联网」产生的连接。当前构建不含系统扩展（从源码运行时如此），需使用 scripts/build-macos.sh 打包的 Trafend.app。", nil)
 		return
 	}
 	switch r.sysextStep {
 	case "activating", "approval", "configuring", "waiting":
-		alert(feedback.Info, "正在开启真实拦截", "按下面的步骤走，Trafend 会自己接着往下做。", func() { st.sysextSteps(c) })
+		alert(feedback.Info, "正在开启真实拦截", "按以下步骤操作，其余由 Trafend 自动完成。", func() { st.sysextSteps(c) })
 	default:
-		desc := "要拦截这台 Mac 上真实应用的联网，Trafend 需要装一个系统扩展。系统会请你同意两次，按下面的步骤做，大约一分钟。装好以后开机就开始保护，不用打开 Trafend 窗口。"
+		desc := "拦截本机应用的联网需要安装系统扩展。系统会请求两次授权，约需一分钟。安装后开机即保护，无需打开窗口。"
 		if r.sysextErr != "" {
 			desc = r.sysextErr
 		}
-		alert(feedback.Warning, "没有真正拦截：现在是模拟模式", desc, func() {
+		alert(feedback.Warning, "模拟模式：未拦截真实连接", desc, func() {
 			st.sysextSteps(c)
 			button("开启真实拦截", st.enableSysext)
 		})
@@ -493,13 +493,13 @@ func (st *state) sysextSteps(c *ui.Context) {
 	cur := map[string]int{"activating": 0, "approval": 0, "configuring": 1, "waiting": 2}[st.r.sysextStep]
 	started := st.r.sysextStep != ""
 	steps := []struct{ title, how, note string }{
-		{"在系统设置里允许 Trafend 的系统扩展",
-			"打开「系统设置 → 通用 → 登录项与扩展」，往下翻到「扩展」，点「网络扩展」右边的 ⓘ，打开 Trafend 的开关，再点「完成」。可能要输入开机密码或按指纹。",
-			"macOS 14 及更早：在「系统设置 → 隐私与安全性」最下面，点「允许」。"},
-		{"同意「过滤网络内容」",
-			"弹出「“Trafend”想要过滤网络内容」时点「允许」。如果接着弹出「添加代理配置」，也点「允许」：那是 Trafend 用来查网址的部分。", ""},
-		{"等它启动",
-			"不用做什么。系统扩展启动后，Trafend 会自动重新打开，这条提示就会消失。", ""},
+		{"在系统设置中允许系统扩展",
+			"打开「系统设置 → 通用 → 登录项与扩展」，在「扩展」中点「网络扩展」右侧的 ⓘ，打开 Trafend 后点「完成」。可能需要输入密码或验证指纹。",
+			"macOS 14 及更早：在「系统设置 → 隐私与安全性」底部点「允许」。"},
+		{"允许「过滤网络内容」",
+			"弹出「“Trafend”想要过滤网络内容」时点「允许」。若随后弹出「添加代理配置」，同样点「允许」，这是 Trafend 的 DNS 过滤组件。", ""},
+		{"等待启动",
+			"无需操作。系统扩展启动后 Trafend 会自动重新打开，此提示随之消失。", ""},
 	}
 	ui.Column(c).Gap(10).Padding(4, 4, 4, 4).Children(func() {
 		for i, s := range steps {
@@ -550,10 +550,10 @@ func (st *state) learningBanner(c *ui.Context, s apitypes.Status) {
 		left = fmt.Sprintf("还剩约 %d 小时，到 %s", int(d.Hours()+0.5), s.LearningUntil.Local().Format("1 月 2 日 15:04"))
 	}
 	ui.Column(c).Gap(8).Margin(0, 0, 24, 0).Children(func() {
-		feedback.Alert(c, "正在熟悉你的电脑（"+left+"）", feedback.AlertProps{Type: feedback.Info,
-			Description: "电脑上原有的正规程序先直接放行，新装的、来路不明的照样问你。放行过的在「应用」里标着「刚装好时自动允许」，随时可以关掉。"})
+		feedback.Alert(c, "熟悉期（"+left+"）", feedback.AlertProps{Type: feedback.Info,
+			Description: "已安装的可信应用直接放行，新装或来源不明的仍会询问。放行的应用标记为「熟悉期内自动允许」，可随时撤销。"})
 		ui.Row(c).Children(func() {
-			if action.Button(c, "现在就结束，开始询问", action.ButtonProps{Size: theme.Small}).Clicked() {
+			if action.Button(c, "结束熟悉期", action.ButtonProps{Size: theme.Small}).Clicked() {
 				st.prefs.LearnUntil = time.Time{}
 				st.savePrefs()
 				call(st, apitypes.MLearnStop, nil, func(s apitypes.Status) { st.r.status = s })
@@ -578,17 +578,17 @@ func (st *state) learnedReview(c *ui.Context, tk *theme.Tokens, s apitypes.Statu
 		return
 	}
 	ui.Column(c).Gap(8).Margin(0, 0, 24, 0).Children(func() {
-		feedback.Alert(c, fmt.Sprintf("刚装好时自动允许了 %d 个应用，看一眼有没有不认识的", len(learned)), feedback.AlertProps{Type: feedback.Info,
-			Description: "只有电脑上原有的正规程序（有数字签名或装在 Program Files）会被自动允许。不认识的就点「不许联网」。"})
+		feedback.Alert(c, fmt.Sprintf("熟悉期自动允许了 %d 个应用，请核对", len(learned)), feedback.AlertProps{Type: feedback.Info,
+			Description: "仅自动允许已有的可信程序（带数字签名或位于 Program Files）。如有不认识的，点「拒绝联网」。"})
 		ui.Column(c).Gap(2).Children(func() {
 			for i, a := range learned {
 				if i == 8 {
-					small(c, tk, fmt.Sprintf("还有 %d 个，在「应用」里标着「刚装好时自动允许」", len(learned)-i))
+					small(c, tk, fmt.Sprintf("另有 %d 个，在「应用」中标记为「熟悉期内自动允许」", len(learned)-i))
 					break
 				}
 				item(c.Key("learned:"+a.ID), tk, func() { st.appIcon(c, a.App, 28) }, strong(a.Name), joinDesc(vendorOf(a.App), a.Path),
 					func() {
-						if action.Button(c.Key("deny:"+a.ID), "不许联网", action.ButtonProps{Size: theme.Small}).Clicked() {
+						if action.Button(c.Key("deny:"+a.ID), "拒绝联网", action.ButtonProps{Size: theme.Small}).Clicked() {
 							call(st, apitypes.MAppSetState, map[string]string{"id": a.ID, "state": string(apitypes.Denied)}, func(apitypes.App) {
 								st.toast("已禁止 "+a.Name+" 联网", "")
 								st.loadApps()
@@ -598,7 +598,7 @@ func (st *state) learnedReview(c *ui.Context, tk *theme.Tokens, s apitypes.Statu
 			}
 		})
 		ui.Row(c).Children(func() {
-			if action.Button(c, "都认识，收起", action.ButtonProps{Size: theme.Small}).Clicked() {
+			if action.Button(c, "均已核对，收起", action.ButtonProps{Size: theme.Small}).Clicked() {
 				st.prefs.LearnReviewed = true
 				st.savePrefs()
 			}
@@ -615,36 +615,36 @@ func (st *state) dnsCard(c *ui.Context, tk *theme.Tokens, d apitypes.DNSSummary)
 	icon, color := lucide.ShieldCheck(), tk.Text
 	title := "已加密"
 	if d.Provider != "" {
-		title += " · 由 " + d.Provider + " 替你查网址"
+		title += " · 由 " + d.Provider + " 解析"
 	}
-	desc := "Wi‑Fi 提供方和运营商看不到你访问了哪些网站，也没法把你带到假网站；广告和恶意网站在这一步就被挡掉。"
+	desc := "网络提供方无法查看或篡改你访问的网站，广告和恶意网站在此拦截。"
 	var fix func()
 	fixLabel := ""
 	switch {
 	case !d.Encrypted && !d.Fallback:
 		icon, color = lucide.ShieldOff(), tk.Warning
-		title = "没有加密：正在用网络自带的 DNS"
-		desc = "Wi‑Fi 提供方和运营商能看到你访问了哪些网站，也可能篡改结果。广告和恶意网站仍会按列表拦截。"
+		title = "未加密：正在使用网络默认 DNS"
+		desc = "网络提供方可看到你访问的网站，也可能篡改结果。广告和恶意网站仍按列表拦截。"
 		fixLabel, fix = "改用加密（推荐）", func() { st.setSetting("dns.provider", "cloudflare") }
 	case d.Fallback:
 		icon, color = lucide.ShieldAlert(), tk.Warning
-		title = "暂时没加密：加密连接连不上"
-		desc = "多半是酒店、机场 Wi‑Fi 还没登录。先用网络自带的 DNS，拦截照常，连得上会自动换回加密。"
+		title = "暂未加密：无法建立加密连接"
+		desc = "常见于未登录的酒店、机场 Wi‑Fi。暂用网络默认 DNS，拦截不受影响，恢复后自动切回加密。"
 	case !d.Healthy:
 		icon, color = lucide.ShieldX(), tk.Error
-		title = "连不上 " + d.Provider
-		desc = "网页可能打不开。可以在设置里换一个服务商。"
-		fixLabel, fix = "换一个服务商", func() { st.goTo(route{page: "settings"}) }
+		title = "无法连接 " + d.Provider
+		desc = "网页可能无法打开，可在设置中更换服务商。"
+		fixLabel, fix = "更换服务商", func() { st.goTo(route{page: "settings"}) }
 	case d.SelfCheck == "failed":
 		icon, color = lucide.ShieldAlert(), tk.Warning
-		desc = "不过自检没通过：有别的程序（比如 VPN）接管了查网址，这部分没有经过 Trafend。"
+		desc = "自检未通过：其他程序（如 VPN）接管了 DNS，这部分查询未经 Trafend。"
 	}
 	layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined, Shadow: true}).Column().Margin(16, 0, 0, 0).Children(func() {
 		ui.Row(c).Gap(12).Padding(16, 20, 14, 20).AlignItems(ui.Start).Children(func() {
 			ui.Icon(c, icon).FontSize(22).TextColor(color).Shrink(0).Margin(1, 0, 0, 0)
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "安全查网址").FontSize(15).FontWeight(600)
+					ui.Text(c, "加密 DNS").FontSize(15).FontWeight(600)
 					ui.Text(c, title).FontSize(13).TextColor(tk.TextSecondary).SingleLine().Shrink(1).MinWidth(0)
 				})
 				ui.Text(c, desc).FontSize(13).LineHeight(1.6).TextColor(tk.TextTertiary)
@@ -666,12 +666,12 @@ func (st *state) dnsCard(c *ui.Context, tk *theme.Tokens, d apitypes.DNSSummary)
 					ui.Text(c, value).FontSize(18).FontWeight(600).FontFeatures("tnum")
 				})
 			}
-			mini("今天替你查了", num(d.Queries)+" 次")
+			mini("今日查询", num(d.Queries)+" 次")
 			share := ""
 			if d.Queries > 0 && d.Blocked > 0 {
 				share = fmt.Sprintf("（%d%%）", d.Blocked*100/d.Queries)
 			}
-			mini("在这一步挡掉", num(d.Blocked)+" 次"+share)
+			mini("DNS 拦截", num(d.Blocked)+" 次"+share)
 			mini("自检", selfCheckText(d.SelfCheck))
 		})
 	})

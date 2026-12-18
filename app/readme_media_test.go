@@ -98,7 +98,7 @@ func TestReadmeMedia(t *testing.T) {
 		st.loadFlow()
 		h.settle()
 		st.r.status.Level, st.r.status.Protecting, st.r.status.ListsReady = apitypes.Green, true, true
-		st.r.status.Text = "一切正常。新应用第一次联网时，会先问你。"
+		st.r.status.Text = "一切正常。新应用首次联网时询问。"
 		st.r.status.Pending = 0
 		st.r.summary.DNS = apitypes.DNSSummary{Provider: "Cloudflare", Encrypted: true, Healthy: true, SelfCheck: "ok", Queries: 18342, Blocked: 2107}
 		st.r.prompts = nil

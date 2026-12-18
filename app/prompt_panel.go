@@ -208,9 +208,9 @@ func (st *state) panelHeight(p apitypes.Prompt) int {
 
 // promptNote is the line above the buttons: time left, what happens then.
 func (st *state) promptNote(p apitypes.Prompt, secs int) string {
-	note := fmt.Sprintf("%d 秒后先拒绝这次", secs)
+	note := fmt.Sprintf("%d 秒后自动拒绝这次", secs)
 	if p.Expired {
-		note = "刚才的连接已拦下，现在选的以后照办"
+		note = "首次连接已拦截，选择对后续连接生效"
 	}
 	return note // how many wait: 全部拒绝（N） next to it
 }
@@ -262,7 +262,7 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 				}).Tooltip(why)
 			})
 			close := ui.ButtonBase(c.Key("later")).Label("稍后决定").Size(22, 22).Radius(6).Center().
-				Cursor(ui.CursorPointer).Tooltip("稍后决定（这次先拒绝）").AlignSelf(ui.Start)
+				Cursor(ui.CursorPointer).Tooltip("稍后决定（暂时拒绝）").AlignSelf(ui.Start)
 			if close.Hovered() {
 				close.Background(tk.FillTertiary)
 			}
@@ -273,7 +273,7 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			}
 		})
 		ui.Column(c).Gap(4).Margin(0, 0, 0, 42).Children(func() {
-			target := "第一次联网"
+			target := "首次联网"
 			if p.Domain != "" {
 				target = "连接 " + p.Domain
 			}
@@ -284,7 +284,7 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			if st.promptMore == p.ID {
 				if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
 					// recognized, but not where installed software lives
-					ui.Text(c, "名字像 VPN 或代理软件，却在下载或临时文件夹里").FontSize(12).TextColor(tk.Warning)
+					ui.Text(c, "疑似 VPN 或代理软件，但位于下载或临时文件夹").FontSize(12).TextColor(tk.Warning)
 				}
 				if p.Signer != "" {
 					ui.Text(c, "数字签名："+p.Signer).FontSize(12).TextColor(tk.TextTertiary).SingleLine()
@@ -300,14 +300,14 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			if g, ok := st.groupOf(p); ok && len(st.r.prompts) >= 2 {
 				ui.Row(c).Children(func() {
 					if action.Button(c.Key("group"), g.allowLabel(), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
-						Tooltip("这几个程序都有 " + g.vendor + " 经过验证的签名").Clicked() {
+						Tooltip("均带有 " + g.vendor + " 的已验证签名").Clicked() {
 						st.answerAll(g.prompts, apitypes.DecideAllow)
 					}
 				})
 			}
 			if strings.HasPrefix(p.AppID, "dev:") && !st.settingBool("dev.mode") {
 				ui.Row(c).Children(func() {
-					if action.Button(c, "开发工具不想每次都问？打开开发者模式", action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
+					if action.Button(c, "打开开发者模式，减少开发工具的询问", action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
 						st.setSetting("dev.mode", true)
 					}
 				})
@@ -341,7 +341,7 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			// choice made on purpose, not under a countdown
 			remember := st.rememberFor == p.ID
 			choice.Checkbox(c, &remember, "记住这个选择", choice.CheckboxProps{}).
-				Tooltip("勾上：以后不再问这个应用。不勾：到它退出前有效，下次启动再问")
+				Tooltip("勾选后长期有效；否则仅限这次运行")
 			if remember {
 				st.rememberFor = p.ID
 			} else if st.rememberFor == p.ID {
@@ -365,7 +365,7 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 			}
 			allowTip := ""
 			if st.r.status.Platform == "wfp" {
-				allowTip = "第一次连接已被拦下，允许后它重新连接即可"
+				allowTip = "首次连接已被拦截，允许后需应用重新连接"
 			}
 			if action.Button(c, allowLabel, av).Tooltip(allowTip).Clicked() {
 				st.answerFromPanel(p, allow)

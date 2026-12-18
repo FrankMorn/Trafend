@@ -21,9 +21,9 @@ import (
 
 var privacyGroups = []struct{ key, title, desc string }{
 	{"monitor", "监控和管控软件", "员工监控、终端管控、数据防泄漏、家长控制和间谍软件"},
-	{"https", "HTTPS 有没有被解密", "加密网页的内容会不会被中途看到"},
-	{"behavior", "按行为发现", "定时上报、上传突增、陌生去处、藏数据的 DNS 查询"},
-	{"remote", "远程控制和设备管理", "别人能不能连进这台电脑，或由组织统一管理"},
+	{"https", "HTTPS 解密", "加密连接是否被中途解密查看"},
+	{"behavior", "联网行为", "定时上报、上传突增、陌生去处、DNS 夹带数据"},
+	{"remote", "远程控制和设备管理", "他人能否远程连入，或由组织统一管理"},
 }
 
 func (st *state) loadPrivacy() {
@@ -111,9 +111,9 @@ func (st *state) privacyPage(c *ui.Context, tk *theme.Tokens) {
 				section(c, tk, g.title, count, nil)
 				if len(fs) == 0 {
 					layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Gap(10).Padding(14, 16).AlignItems(ui.Start).Children(func() {
-						icon, color, text := lucide.CircleCheck(), tk.TextTertiary, "没有发现"
+						icon, color, text := lucide.CircleCheck(), tk.TextTertiary, "未发现"
 						if r.At.IsZero() {
-							icon, text = lucide.Clock(), "还没检查"
+							icon, text = lucide.Clock(), "尚未检查"
 						} else {
 							color = tk.Success
 						}
@@ -139,10 +139,10 @@ func (st *state) privacyPage(c *ui.Context, tk *theme.Tokens) {
 		}
 		ui.Column(c).Margin(32, 0, 0, 0).Gap(6).Children(func() {
 			for _, s := range []string{
-				"体检只找出线索并说明，不会动任何软件；该怎么处理由你决定。",
-				"公司配发的电脑装管控软件通常是合规的，有疑问先问 IT。",
-				"内核级的安全软件（EDR）可能在 Trafend 之前就能看到网络，拦住它的联网不代表它看不到本机。",
-				"Trafend 不是杀毒软件，没发现不等于一定没有。",
+				"体检只发现和说明，不改动任何软件，如何处理由你决定。",
+				"公司电脑装有管控软件通常属于合规，有疑问请咨询 IT。",
+				"内核级安全软件（EDR）可先于 Trafend 看到网络流量；拦截它联网，不能阻止它在本机查看。",
+				"Trafend 不是杀毒软件，未发现不代表不存在。",
 			} {
 				ui.Text(c, "· "+s).FontSize(12).LineHeight(1.6).TextColor(tk.TextTertiary)
 			}
@@ -166,26 +166,26 @@ func (st *state) privacyVerdict(c *ui.Context, tk *theme.Tokens, r apitypes.Priv
 		}
 	}
 	icon, color := lucide.ShieldCheck(), tk.Success
-	title, desc := "没有发现监视你的迹象", "没找到监控软件、HTTPS 解密或可疑的上报行为。"
+	title, desc := "未发现监视迹象", "未发现监控软件、HTTPS 解密或可疑上报。"
 	if acked > 0 {
-		title, desc = "没有需要处理的", fmt.Sprintf("发现的 %d 处你都确认过没问题。有新情况会再提醒你。", acked)
+		title, desc = "无待处理项", fmt.Sprintf("%d 项均已确认，有新情况会再提醒。", acked)
 	}
 	switch {
 	case r.At.IsZero() && r.Running:
-		icon, color, title, desc = lucide.Loader(), tk.TextTertiary, "正在检查…", "大约需要十几秒。"
+		icon, color, title, desc = lucide.Loader(), tk.TextTertiary, "正在检查…", "约需十几秒。"
 	case r.At.IsZero():
-		icon, color, title, desc = lucide.ShieldQuestion(), tk.TextTertiary, "还没有体检过", "看看有没有人能在你不知情时看到你在这台电脑上做什么。"
+		icon, color, title, desc = lucide.ShieldQuestion(), tk.TextTertiary, "尚未体检", "检查是否有人能在你不知情时看到这台电脑上的活动。"
 	case alerts > 0:
 		icon, color = lucide.ShieldAlert(), tk.Error
-		title = fmt.Sprintf("发现 %d 处可能在监视你", alerts)
-		desc = "下面写了它们是什么、能看到什么，以及你可以怎么做。"
+		title = fmt.Sprintf("发现 %d 项可能的监视", alerts)
+		desc = "下方列出各项能看到什么、如何处理。"
 		if warns > 0 {
-			desc = fmt.Sprintf("另有 %d 处值得留意。", warns) + desc
+			desc = fmt.Sprintf("另有 %d 项值得留意。", warns) + desc
 		}
 	case warns > 0:
 		icon, color = lucide.ShieldAlert(), tk.Warning
-		title = fmt.Sprintf("有 %d 处值得留意", warns)
-		desc = "多半是你自己装的软件或公司的设置，看一眼确认一下。"
+		title = fmt.Sprintf("%d 项值得留意", warns)
+		desc = "通常是自行安装的软件或公司设置，请逐项确认。"
 	}
 	now := time.Now()
 	busy := r.Running || now.Before(st.privScanAt.Add(privMinScan))
@@ -223,7 +223,7 @@ func (st *state) privacyVerdict(c *ui.Context, tk *theme.Tokens, r apitypes.Priv
 				ui.Text(c, title).FontSize(18).FontWeight(600)
 				ui.Text(c, desc).FontSize(13).LineHeight(1.6).TextColor(tk.TextTertiary)
 				if !r.At.IsZero() && !busy {
-					ui.Text(c, "上次检查："+ago(r.At)+" · 每天自动检查一次").FontSize(12).TextColor(tk.TextQuaternary)
+					ui.Text(c, "上次检查："+ago(r.At)+" · 每天自动检查").FontSize(12).TextColor(tk.TextQuaternary)
 				}
 			})
 			ui.Column(c).Gap(8).AlignItems(ui.End).Shrink(0).Children(func() {
@@ -233,9 +233,9 @@ func (st *state) privacyVerdict(c *ui.Context, tk *theme.Tokens, r apitypes.Priv
 						v = action.Primary
 					}
 					if action.Button(c, "复制给 AI 分析", action.ButtonProps{Variant: v, Size: theme.Small}).
-						Tooltip("生成一段提问，粘贴给 Claude、DeepSeek、豆包等 AI 助手，让它帮你判断。用户名、电脑名、邮箱和 IP 会先隐去").Clicked() {
+						Tooltip("生成提问，可粘贴给 Claude、DeepSeek、豆包等 AI 助手分析。用户名、电脑名、邮箱和 IP 会隐去").Clicked() {
 						mygo.Clipboard.WriteText(privacyPrompt(r))
-						st.toast("已复制，可以粘贴给 AI 了", "用户名、电脑名、邮箱和 IP 已隐去。粘贴给 Claude、DeepSeek、豆包等任一 AI 助手，它会逐项帮你判断。")
+						st.toast("已复制", "用户名、电脑名、邮箱和 IP 已隐去，可粘贴给任一 AI 助手逐项分析。")
 					}
 				}
 				label := "重新检查"
@@ -268,13 +268,13 @@ const (
 )
 
 var privacySteps = []string{
-	"正在核对运行的程序和系统服务…",
-	"正在查看内核里的驱动和网络钩子…",
-	"正在连知名网站，核对 HTTPS 证书…",
-	"正在检查受信任的根证书…",
-	"正在分析各个应用过去 24 小时的联网行为…",
-	"正在检查远程控制和设备管理…",
-	"马上就好…",
+	"核对运行中的程序和系统服务…",
+	"检查内核驱动和网络过滤组件…",
+	"连接知名网站，核对 HTTPS 证书…",
+	"检查受信任的根证书…",
+	"分析各应用近 24 小时的联网行为…",
+	"检查远程控制和设备管理…",
+	"即将完成…",
 }
 
 // gateScan draws Trafend's mark, four nested arches, while the check
@@ -362,7 +362,7 @@ func (st *state) privacyFinding(c *ui.Context, tk *theme.Tokens, f apitypes.Priv
 		layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Padding(10, 16).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, lucide.CircleCheck()).FontSize(16).TextColor(tk.TextTertiary).Shrink(0)
 			ui.Text(c, f.Title).FontSize(14).TextColor(tk.TextSecondary).SingleLine().Shrink(1).MinWidth(0)
-			ui.Text(c, "你已确认").FontSize(12).TextColor(tk.TextTertiary).Shrink(0)
+			ui.Text(c, "已确认").FontSize(12).TextColor(tk.TextTertiary).Shrink(0)
 			ui.Box(c).Grow(1)
 			if action.Button(c, "撤销", action.ButtonProps{Variant: action.Text, Size: theme.Small}).Clicked() {
 				st.ackPrivacy(f.ID, false)
@@ -422,10 +422,10 @@ func (st *state) privacyFinding(c *ui.Context, tk *theme.Tokens, f apitypes.Priv
 					st.ackPrivacy(f.ID, true)
 				}
 				if f.AppID != "" {
-					if action.Button(c, "管理它的联网", action.ButtonProps{Size: theme.Small}).Clicked() {
+					if action.Button(c, "联网规则", action.ButtonProps{Size: theme.Small}).Clicked() {
 						st.openApp(f.AppID)
 					}
-					if action.Button(c, "看它的连接", action.ButtonProps{Size: theme.Small}).Clicked() {
+					if action.Button(c, "查看连接", action.ButtonProps{Size: theme.Small}).Clicked() {
 						q := allLogs()
 						q.appID, q.rng = f.AppID, "7d"
 						st.openLog(q)
@@ -435,7 +435,7 @@ func (st *state) privacyFinding(c *ui.Context, tk *theme.Tokens, f apitypes.Priv
 				if n := len(f.Evidence); n > 0 {
 					label := fmt.Sprintf("证据（%d）", n)
 					if open {
-						label = "收起证据"
+						label = "收起"
 					}
 					if action.Button(c, label, action.ButtonProps{Variant: action.Text, Size: theme.Small}).Margin(0, -8, 0, 0).Clicked() {
 						if st.privOpen == nil {
@@ -470,10 +470,10 @@ func (st *state) privacyHint(c *ui.Context, tk *theme.Tokens) {
 	if n == 0 {
 		return
 	}
-	color, title := tk.Warning, fmt.Sprintf("隐私体检：有 %d 处值得留意", n)
+	color, title := tk.Warning, fmt.Sprintf("隐私体检：%d 项值得留意", n)
 	for _, f := range st.r.privacy.Findings {
 		if f.Level == "alert" && !f.Acked {
-			color, title = tk.Error, "隐私体检：发现可能在监视你的软件或设置"
+			color, title = tk.Error, "隐私体检：发现可能的监视"
 			break
 		}
 	}
@@ -498,11 +498,11 @@ func cmpBool(a, b bool) int {
 func ackLabel(f apitypes.PrivacyFinding) string {
 	switch {
 	case f.Group == "behavior":
-		return "我已确认"
+		return "确认正常"
 	case f.Group == "https", f.ID == "mdm", f.ID == "domain", f.ID == "kernel":
 		return "我知道了"
 	}
-	return "确认由我安装"
+	return "由我安装"
 }
 
 // notifyPrivacy tells the user when a check finds something new that
@@ -535,13 +535,13 @@ func (st *state) notifyPrivacy(r apitypes.PrivacyReport) {
 	title := "隐私体检有新发现"
 	for _, f := range fresh {
 		if f.Level == "alert" {
-			title = "发现可能在监视你的软件"
+			title = "发现疑似监视软件"
 			break
 		}
 	}
 	body := fresh[0].Title
 	if len(fresh) > 1 {
-		body += fmt.Sprintf(" · 还有 %d 处", len(fresh)-1)
+		body += fmt.Sprintf(" · 另有 %d 项", len(fresh)-1)
 	}
 	mygo.NewNotification(mygo.NotificationOptions{ID: "privacy", Title: title, Body: body}).Show()
 }

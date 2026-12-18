@@ -101,8 +101,8 @@ func (st *state) watchDenied(cs []apitypes.Connection) {
 		deniedTries[c.AppID] = ts
 		if len(ts) >= 5 && now.Sub(deniedTold[c.AppID]) > 6*time.Hour {
 			deniedTold[c.AppID] = now
-			st.notifyApp(c.AppID, c.AppName+" 一直想联网，已被你拒绝",
-				"功能不正常的话，点这里重新允许")
+			st.notifyApp(c.AppID, c.AppName+" 多次尝试联网",
+				"已被拒绝。如功能异常，点此重新允许")
 		}
 	}
 }

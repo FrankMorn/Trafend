@@ -17,13 +17,13 @@ var reasonOptions = []string{
 	apitypes.ListAds, "广告与追踪列表",
 	apitypes.ListMalware, "恶意网站列表",
 	apitypes.ListAdult, "成人内容列表",
-	apitypes.DeciderAppOff, "你关闭了它的联网",
+	apitypes.DeciderAppOff, "应用已禁止联网",
 	apitypes.DeciderBypass, "绕过 DNS",
 	apitypes.DeciderScope, "超出允许的范围",
-	apitypes.DeciderPromptMiss, "等你决定时拦下",
+	apitypes.DeciderPromptMiss, "待决定期间拦截",
 	apitypes.DeciderUpstream, "DNS 服务商拦截",
 	apitypes.DeciderRebind, "指向局域网",
-	apitypes.DeciderUnknown, "认不出的程序",
+	apitypes.DeciderUnknown, "无法识别的程序",
 }
 
 func (st *state) logPage(c *ui.Context, tk *theme.Tokens) {
@@ -95,7 +95,7 @@ func (st *state) logPage(c *ui.Context, tk *theme.Tokens) {
 			if st.r.logLoading {
 				return emptyState(c, "正在读取…", "")
 			}
-			return emptyState(c, "没有符合条件的记录", "换个关键词或去掉一些筛选试试")
+			return emptyState(c, "没有符合条件的记录", "尝试其他关键词或减少筛选")
 		}
 		l := ui.List(c, &st.logList, len(p.Items), func(i int) {
 			if i >= len(p.Items)-30 && p.Next != "" {
@@ -136,7 +136,7 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 		ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
 			// distinct addresses: one address retried all day is one
 			ui.Text(c, num(s.BlockedSites)).FontSize(20).FontWeight(600).FontFeatures("tnum").LineHeight(1)
-			ui.Text(c, "个地址被拦下 · 共 "+num(s.Blocked)+" 次").FontSize(12).TextColor(tk.TextTertiary)
+			ui.Text(c, "个地址被拦截 · 共 "+num(s.Blocked)+" 次").FontSize(12).TextColor(tk.TextTertiary)
 			ui.Box(c).Grow(1)
 			ui.Text(c, fmt.Sprintf("共 %s 条 · %d 个应用", num(total), s.Apps)).FontSize(12).TextColor(tk.TextQuaternary)
 			if s.Notable > 0 && st.lq.kind != 3 {
@@ -203,9 +203,9 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 			}
 		})
 		// 2. who and where: bars as long as their share
-		what := "拦得最多"
+		what := "拦截最多"
 		if s.Blocked == 0 {
-			what = "连得最多"
+			what = "连接最多"
 		}
 		bars := func(title string, items []apitypes.LogCount, name func(apitypes.LogCount) string, pick func(apitypes.LogCount)) {
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4).Children(func() {

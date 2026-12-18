@@ -12,7 +12,7 @@ import (
 // makes one app connect to one place, through the simulated interception
 // layer, so it is decided like real traffic.
 var simScenarios = []apitypes.SimScenario{
-	{Key: "new-app", Label: "一个没见过的新应用联网"},
+	{Key: "new-app", Label: "未知新应用联网"},
 	{Key: "telegram", Label: "Telegram 联网（新应用）"},
 	{Key: "notion", Label: "Notion 联网（新应用）"},
 	{Key: "chrome", Label: "Chrome 打开 GitHub"},
@@ -20,7 +20,7 @@ var simScenarios = []apitypes.SimScenario{
 	{Key: "malware", Label: "Safari 打开恶意网站"},
 	{Key: "adult", Label: "Safari 打开成人网站"},
 	{Key: "bypass", Label: "应用绕过 DNS 直连 IP"},
-	{Key: "agent", Label: "Claude Code 干了一轮活"},
+	{Key: "agent", Label: "Claude Code 完成一轮任务"},
 }
 
 // simAgent is the "agent" scenario: Claude Code and what it starts, and
@@ -43,7 +43,7 @@ var simSeq atomic.Int32
 func (e *Engine) simulator() (*platform.Simulator, error) {
 	s, ok := e.icpt.(*platform.Simulator)
 	if !ok {
-		return nil, apiError("unsupported", "模拟联网只在开发模式下可用")
+		return nil, apiError("unsupported", "模拟联网仅在开发模式下可用")
 	}
 	return s, nil
 }

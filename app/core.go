@@ -41,7 +41,7 @@ func (st *state) connect(embed bool, simulate time.Duration) {
 		}
 	}
 	if !embed {
-		st.postUI(func() { st.r.connErr = "找不到正在运行的 Trafend 核心" })
+		st.postUI(func() { st.r.connErr = "未找到运行中的 Trafend 核心" })
 		return
 	}
 	if err := st.startEmbedded(simulate); err != nil {
@@ -95,7 +95,7 @@ func (st *state) enableService() {
 		st.postUI(func() {
 			st.r.serviceBusy = false
 			if err != nil {
-				st.toast("没能开启后台服务", err.Error())
+				st.toast("后台服务开启失败", err.Error())
 				return
 			}
 			if err := restart.Self(); err != nil {
@@ -115,7 +115,7 @@ func (st *state) disableService() {
 		st.postUI(func() {
 			st.r.serviceBusy = false
 			if err != nil {
-				st.toast("没能卸载后台服务", err.Error())
+				st.toast("后台服务卸载失败", err.Error())
 				return
 			}
 			if restart.Self() == nil {
