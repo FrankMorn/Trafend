@@ -134,6 +134,9 @@ func (st *state) sidebar(c *ui.Context, tk *theme.Tokens) {
 	if active == "app" {
 		active = "apps"
 	}
+	if active == "diagnose" {
+		active = "log"
+	}
 	layout.DraggableSideNav(c, &st.navW, &st.navOpen, layout.DraggableSideNavProps{
 		MinWidth: 56,
 		MaxWidth: 320,
@@ -210,6 +213,8 @@ func (st *state) content(c *ui.Context, tk *theme.Tokens) {
 						st.privacyPage(c, tk)
 					case "agents":
 						st.agentsPage(c, tk)
+					case "diagnose":
+						st.diagnosePage(c, tk)
 					default:
 						st.homePage(c, tk)
 					}
@@ -247,6 +252,11 @@ func (st *state) header(c *ui.Context, tk *theme.Tokens) {
 		if st.agRange != before {
 			st.loadAgents()
 		}
+	case "diagnose":
+		nav.Breadcrumb(c, nav.BreadcrumbProps{Items: []nav.BreadcrumbItem{
+			{Title: navLabel("log"), OnClick: func() { st.goTo(route{page: "log"}) }},
+			{Title: "网络诊断"},
+		}}).PaddingX(4)
 	case "app":
 		name := st.r.detail.Name
 		if name == "" {

@@ -96,6 +96,10 @@ func (st *state) trayChanged() {
 		}}, mygo.Separator())
 	}
 	items = append(items,
+		&mygo.MenuItem{Label: "网络诊断…", Click: func(*mygo.MenuItem, *mygo.Window) {
+			st.postUI(st.openDiagnose)
+			st.showWindow()
+		}},
 		&mygo.MenuItem{Label: "打开 Trafend", Click: func(*mygo.MenuItem, *mygo.Window) { st.showWindow() }},
 		mygo.Separator(),
 		&mygo.MenuItem{Label: "退出 Trafend", Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }},

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/display"
 	"github.com/lobehub/lobe-mygo/pkg/layout"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -36,6 +37,9 @@ func (st *state) logPage(c *ui.Context, tk *theme.Tokens) {
 			selectBox(c, &st.lq.reason, 160, reasonOptions...)
 			selectBox(c, &st.lq.rng, 100, "today", "今天", "7d", "最近 7 天")
 			selectBox(c, &st.lq.order, 120, "new", "最新在前", "old", "最早在前")
+			if action.Button(c, "网络诊断", action.ButtonProps{}).Tooltip("为什么连不上、为什么网慢：逐项检查网络、DNS 和 Trafend").Clicked() {
+				st.openDiagnose()
+			}
 		})
 		// 从别的页面带进来的筛选条件，以可关闭的标签显示
 		var chips []func()

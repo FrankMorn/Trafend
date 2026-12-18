@@ -11,7 +11,9 @@ import (
 var workdays = []int{1, 2, 3, 4, 5}
 
 // 2026-12-14 is a Monday.
-func at(day, hour, min int) time.Time { return time.Date(2026, 12, 14+day, hour, min, 0, 0, time.Local) }
+func at(day, hour, min int) time.Time {
+	return time.Date(2026, 12, 14+day, hour, min, 0, 0, time.Local)
+}
 
 func TestEvalDaytime(t *testing.T) {
 	r := []apitypes.ScheduleRule{{Days: workdays, From: "09:00", To: "18:00"}}

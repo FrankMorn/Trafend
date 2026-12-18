@@ -969,3 +969,60 @@ const (
 	// list changes, "heavy" with MeteredUsage.
 	TMetered = "metered"
 )
+
+// ---- diagnose ----
+
+// Network diagnosis (网络诊断): why something does not connect, or the
+// network is slow.
+const (
+	MDiagnose = "diagnose.run" // {id, query} → DiagnoseReport; partial reports come on TDiagnose
+	TDiagnose = "diagnose"     // event "progress": a DiagnoseReport with the steps done so far
+)
+
+// Diagnosis states, of a step, an item and the whole report.
+const (
+	DiagOK      = "ok"
+	DiagWarn    = "warn"
+	DiagFail    = "fail"
+	DiagRunning = "running"
+)
+
+// DiagnoseReport is one run of the network diagnosis.
+type DiagnoseReport struct {
+	ID      string         `json:"id"`
+	Query   string         `json:"query,omitempty"` // the app or site asked about
+	Started time.Time      `json:"started"`
+	Done    bool           `json:"done"`
+	State   string         `json:"state"`  // Diag…: the worst step
+	Title   string         `json:"title"`  // the verdict: 网络正常 / DNS 解析出了问题
+	Detail  string         `json:"detail"` // one line on what to do
+	Steps   []DiagnoseStep `json:"steps"`
+}
+
+// DiagnoseStep is one line of the checklist.
+type DiagnoseStep struct {
+	Key     string           `json:"key"` // network, dns, internet, trafend, bandwidth
+	Title   string           `json:"title"`
+	State   string           `json:"state"`
+	Line    string           `json:"line"`
+	Items   []DiagnoseItem   `json:"items,omitempty"`
+	Actions []DiagnoseAction `json:"actions,omitempty"`
+}
+
+// DiagnoseItem is a detail of a step: one site probed, one app blocked.
+type DiagnoseItem struct {
+	State  string          `json:"state"`
+	Text   string          `json:"text"`
+	Detail string          `json:"detail,omitempty"`
+	Action *DiagnoseAction `json:"action,omitempty"`
+}
+
+// DiagnoseAction is something the user can do about a step or an item.
+type DiagnoseAction struct {
+	Kind     string `json:"kind"` // allowSite, allowApp, answer, openApp, resume, settings, open
+	Label    string `json:"label"`
+	AppID    string `json:"appId,omitempty"`
+	Domain   string `json:"domain,omitempty"`
+	PromptID string `json:"promptId,omitempty"`
+	URL      string `json:"url,omitempty"`
+}

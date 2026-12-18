@@ -194,6 +194,19 @@ func TestSnapshots(t *testing.T) {
 			s.Notable = 3
 		}
 		shot(mode + "-log-flags")
+		// 网络诊断: all good, DNS failing, an app asked about is blocked
+		st.goTo(route{page: "diagnose"})
+		h.tt.SetSize(1120, 1100)
+		for _, k := range []string{"good", "dns", "blocked"} {
+			st.dg.busy, st.dg.open, st.dg.query = false, nil, ""
+			if k == "blocked" {
+				st.dg.query = "WeChat"
+			}
+			st.dg.report = sampleDiag(k)
+			shot(mode + "-diagnose-" + k)
+		}
+		st.dg.query = ""
+		h.tt.SetSize(1120, 760)
 		st.simulate("agent")
 		h.until(15*time.Second, func() bool { st.checkAgents(); h.settle(); return st.r.agentsSeen })
 		st.goTo(route{page: "agents"})
