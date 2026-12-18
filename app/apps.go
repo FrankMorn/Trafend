@@ -266,10 +266,12 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 					if st.trusts(a.TeamID) {
 						label, trust = "不再信任这个开发者", false
 					}
-					if action.Button(c.Key("trust"), label, action.ButtonProps{Variant: action.Link, Size: theme.Small}).
-						Tooltip(signerShort(a.TeamID) + " 的程序第一次联网时直接允许，不再询问").Clicked() {
-						st.trustDeveloper(a.TeamID, trust)
-					}
+					ui.Row(c).Children(func() { // a row: the link as wide as its text, on the left
+						if action.Button(c.Key("trust"), label, action.ButtonProps{Variant: action.Link, Size: theme.Small}).
+							Tooltip(signerShort(a.TeamID) + " 的程序第一次联网时直接允许，不再询问").Clicked() {
+							st.trustDeveloper(a.TeamID, trust)
+						}
+					})
 				}
 				if a.ID == "unknown" {
 					ui.Text(c, "无法识别来源程序，通常是已退出的程序或系统组件。不弹窗询问，按「设置 → 保护」中的规则放行或拦截。").
