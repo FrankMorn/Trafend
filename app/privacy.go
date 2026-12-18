@@ -17,13 +17,29 @@ import (
 	"trafend.local/core/pkg/apitypes"
 )
 
-// 隐私体检：有没有人能在你不知情时看到你在这台电脑上做什么。
+// 安全体检：有没有人从外面探测这台电脑，有没有人能在你不知情时看到
+//你在上面做什么，应用联网有没有可疑之处。最紧急的在最上面。
 
 var privacyGroups = []struct{ key, title, desc string }{
+	{"probe", "外部探测", "端口扫描和反复尝试登录本机"},
 	{"monitor", "监控和管控软件", "员工监控、终端管控、数据防泄漏、家长控制和间谍软件"},
 	{"https", "HTTPS 解密", "加密连接是否被中途解密查看"},
-	{"behavior", "联网行为", "定时上报、上传突增、可疑服务与端口、扫描和入侵尝试"},
 	{"remote", "远程控制和设备管理", "他人能否远程连入，或由组织统一管理"},
+	{"behavior", "应用联网行为", "定时上报、上传突增、可疑服务、少见端口、系统工具联网等"},
+}
+
+// probing reports a finding about someone outside probing this computer.
+func probing(f apitypes.RiskFinding) bool { return f.Kind == "scan" || f.Kind == "brute" }
+
+// probes are the open findings of someone probing from outside.
+func (st *state) probes() int {
+	n := 0
+	for _, f := range st.r.risk.Findings {
+		if probing(f) && !f.Acked {
+			n++
+		}
+	}
+	return n
 }
 
 func (st *state) loadPrivacy() {
@@ -66,7 +82,7 @@ func (st *state) privacyEvent(ev string, data json.RawMessage) {
 
 // privacyAlerts is how many findings deserve a look (alert or warn).
 func (st *state) privacyAlerts() int {
-	n := 0
+	n := st.probes()
 	for _, f := range st.r.privacy.Findings {
 		if f.Level != "info" && !f.Acked {
 			n++
@@ -92,8 +108,12 @@ func (st *state) privacyPage(c *ui.Context, tk *theme.Tokens) {
 					checked = ch.Text
 				}
 			}
-			if g.key == "behavior" {
-				st.riskGroup(c, tk, g.title, g.desc, checked)
+			switch g.key {
+			case "probe":
+				st.riskGroup(c, tk, g.title, g.desc, "实时监测连入本机的连接，发现扫描或反复登录会立即提醒", probing)
+				continue
+			case "behavior":
+				st.riskGroup(c, tk, g.title, g.desc, checked, func(f apitypes.RiskFinding) bool { return !probing(f) })
 				continue
 			}
 			ui.Column(c).Margin(28, 0, 0, 0).Gap(10).Children(func() {
@@ -165,8 +185,9 @@ func (st *state) privacyVerdict(c *ui.Context, tk *theme.Tokens, r apitypes.Priv
 			warns++
 		}
 	}
+	probes := st.probes()
 	icon, color := lucide.ShieldCheck(), tk.Success
-	title, desc := "未发现监视迹象", "未发现监控软件、HTTPS 解密或可疑上报。"
+	title, desc := "未发现异常", "未发现外部探测、监控软件、HTTPS 解密或可疑上报。"
 	if acked > 0 {
 		title, desc = "无待处理项", fmt.Sprintf("%d 项均已确认，有新情况会再提醒。", acked)
 	}
@@ -174,7 +195,16 @@ func (st *state) privacyVerdict(c *ui.Context, tk *theme.Tokens, r apitypes.Priv
 	case r.At.IsZero() && r.Running:
 		icon, color, title, desc = lucide.Loader(), tk.TextTertiary, "正在检查…", "约需十几秒。"
 	case r.At.IsZero():
-		icon, color, title, desc = lucide.ShieldQuestion(), tk.TextTertiary, "尚未体检", "检查是否有人能在你不知情时看到这台电脑上的活动。"
+		icon, color, title, desc = lucide.ShieldQuestion(), tk.TextTertiary, "尚未体检", "检查这台电脑是否被监视或被探测，以及应用的可疑联网。"
+	case probes > 0:
+		icon, color = lucide.ShieldAlert(), tk.Error
+		title = fmt.Sprintf("发现 %d 次外部探测", probes)
+		desc = "有人在扫描本机端口或反复尝试登录。"
+		if alerts > 0 {
+			desc += fmt.Sprintf("另有 %d 项可能的监视。", alerts)
+		} else if warns > 0 {
+			desc += fmt.Sprintf("另有 %d 项值得留意。", warns)
+		}
 	case alerts > 0:
 		icon, color = lucide.ShieldAlert(), tk.Error
 		title = fmt.Sprintf("发现 %d 项可能的监视", alerts)
@@ -470,12 +500,15 @@ func (st *state) privacyHint(c *ui.Context, tk *theme.Tokens) {
 	if n == 0 {
 		return
 	}
-	color, title := tk.Warning, fmt.Sprintf("隐私体检：%d 项值得留意", n)
+	color, title := tk.Warning, fmt.Sprintf("安全体检：%d 项值得留意", n)
 	for _, f := range st.r.privacy.Findings {
 		if f.Level == "alert" && !f.Acked {
-			color, title = tk.Error, "隐私体检：发现可能的监视"
+			color, title = tk.Error, "安全体检：发现可能的监视"
 			break
 		}
+	}
+	if st.probes() > 0 {
+		color, title = tk.Error, "安全体检：发现外部探测"
 	}
 	layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined, Shadow: true}).Row().Margin(16, 0, 0, 0).Padding(14, 20).Gap(12).AlignItems(ui.Center).Children(func() {
 		ui.Icon(c, lucide.ScanEye()).FontSize(20).TextColor(color).Shrink(0)
@@ -532,7 +565,7 @@ func (st *state) notifyPrivacy(r apitypes.PrivacyReport) {
 	if len(fresh) == 0 || st.win == nil || (st.route.page == "privacy" && st.win.IsVisible()) {
 		return
 	}
-	title := "隐私体检有新发现"
+	title := "安全体检有新发现"
 	for _, f := range fresh {
 		if f.Level == "alert" {
 			title = "发现疑似监视软件"

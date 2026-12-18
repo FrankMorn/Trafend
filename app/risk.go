@@ -87,7 +87,9 @@ func (st *state) riskCard(c *ui.Context, tk *theme.Tokens) {
 // riskDot is ● for 建议看看 and ○ for 仅供参考.
 func riskDot(c *ui.Context, tk *theme.Tokens, level string) {
 	d := ui.Box(c).Size(8, 8).Radius(4).Shrink(0)
-	if level == "notice" {
+	if level == "probe" { // someone outside probing: the one red
+		d.Background(tk.Error)
+	} else if level == "notice" {
 		d.Background(tk.Text)
 	} else {
 		d.Border(1.5, tk.TextTertiary)
@@ -97,7 +99,7 @@ func riskDot(c *ui.Context, tk *theme.Tokens, level string) {
 // riskRow is one finding on the overview: dot, what, who, picture, answer.
 func (st *state) riskRow(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFinding) {
 	ui.Row(c).Padding(12, 16).Gap(12).AlignItems(ui.Center).Children(func() {
-		riskDot(c, tk, f.Level)
+		riskDot(c, tk, dotLevel(f))
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
 			ui.Text(c, f.Title).FontSize(14).SingleLine()
 			sub := f.AppName
@@ -112,7 +114,7 @@ func (st *state) riskRow(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFinding
 		if f.AppID != "" && action.Button(c, "查看应用", action.ButtonProps{Size: theme.Small}).Clicked() {
 			st.openApp(f.AppID)
 		}
-		if action.Button(c, "确认正常", action.ButtonProps{Size: theme.Small, Variant: action.Text}).Tooltip("不再提示此项").Clicked() {
+		if action.Button(c, ackText(f), action.ButtonProps{Size: theme.Small, Variant: action.Text}).Tooltip("不再提示此项").Clicked() {
 			st.ackRisk(f.ID, true)
 		}
 	})
@@ -178,7 +180,7 @@ func (st *state) riskFinding(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFin
 	open := st.privOpen[f.ID]
 	layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Column().Padding(16, 20).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			riskDot(c, tk, f.Level)
+			riskDot(c, tk, dotLevel(f))
 			ui.Text(c, f.Title).FontSize(16).FontWeight(600).Shrink(1).MinWidth(0)
 			if f.AppName != "" {
 				ui.Row(c).Height(20).PaddingX(6).Radius(5).Background(tk.FillTertiary).Center().Shrink(0).Children(func() {
@@ -216,7 +218,7 @@ func (st *state) riskFinding(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFin
 				if f.Level != "notice" {
 					v = action.Default
 				}
-				if action.Button(c, "确认正常", action.ButtonProps{Variant: v, Size: theme.Small}).Clicked() {
+				if action.Button(c, ackText(f), action.ButtonProps{Variant: v, Size: theme.Small}).Clicked() {
 					st.ackRisk(f.ID, true)
 				}
 				if f.AppID != "" {
@@ -504,10 +506,15 @@ func flagTags(c *ui.Context, tk *theme.Tokens, flags []string) {
 	}
 }
 
-// riskGroup is the privacy page's 按行为发现: the behaviour analysis's
-// findings, open ones first.
-func (st *state) riskGroup(c *ui.Context, tk *theme.Tokens, title, desc, checked string) {
-	fs := slices.Clone(st.r.risk.Findings)
+// riskGroup is a group of the behaviour analysis's findings on the
+// security check page (外部探测, 应用联网行为), open ones first.
+func (st *state) riskGroup(c *ui.Context, tk *theme.Tokens, title, desc, checked string, in func(apitypes.RiskFinding) bool) {
+	var fs []apitypes.RiskFinding
+	for _, f := range st.r.risk.Findings {
+		if in(f) {
+			fs = append(fs, f)
+		}
+	}
 	slices.SortStableFunc(fs, func(a, b apitypes.RiskFinding) int {
 		if x := cmpBool(a.Acked, b.Acked); x != 0 {
 			return x
@@ -550,4 +557,21 @@ func (st *state) riskGroup(c *ui.Context, tk *theme.Tokens, title, desc, checked
 			ui.Text(c, checked).FontSize(12).TextColor(tk.TextQuaternary)
 		}
 	})
+}
+
+// dotLevel is a finding's dot: red for someone probing from outside.
+func dotLevel(f apitypes.RiskFinding) string {
+	if probing(f) {
+		return "probe"
+	}
+	return f.Level
+}
+
+// ackText is the answer to a finding: someone probing from outside is
+// not "normal", only seen.
+func ackText(f apitypes.RiskFinding) string {
+	if probing(f) {
+		return "知道了"
+	}
+	return "确认正常"
 }

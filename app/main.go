@@ -34,7 +34,7 @@ type prefs struct {
 	Onboarded  bool `json:"onboarded"`  // 看过欢迎页
 	// LearnReviewed: 看过学习期自动允许的应用清单
 	LearnReviewed bool `json:"learnReviewed"`
-	// PrivacyKnown: 已经通知过的隐私体检发现，有新的才再通知
+	// PrivacyKnown: 已经通知过的安全体检发现，有新的才再通知
 	PrivacyKnown []string `json:"privacyKnown,omitempty"`
 	// RiskKnown: 已经通知过的连接风险发现
 	RiskKnown []string `json:"riskKnown,omitempty"`

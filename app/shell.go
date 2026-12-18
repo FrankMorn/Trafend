@@ -27,7 +27,7 @@ var navItems = []navEntry{
 	{"apps", "应用", lucide.LayoutGrid},
 	{"log", "网络活动", lucide.ScrollText},
 	{"agents", "智能体网控", lucide.SquareTerminal},
-	{"privacy", "隐私体检", lucide.ScanEye},
+	{"privacy", "安全体检", lucide.ScanEye},
 	{"settings", "设置", lucide.Settings},
 }
 
