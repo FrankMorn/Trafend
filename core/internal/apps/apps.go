@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	goruntime "runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -24,7 +25,12 @@ import (
 const (
 	UnknownID = "unknown"
 	SystemID  = "system"
-	SelfID    = "trafend"
+	// DeliveryID is Windows Delivery Optimization: a system service
+	// sharing updates with other PCs on port 7680, told apart from the
+	// rest of the system's traffic.
+	DeliveryID   = "system:delivery"
+	DeliveryPort = 7680
+	SelfID       = "trafend"
 )
 
 // Migrations of trafend.db owned by this package.
@@ -88,6 +94,9 @@ func Open(db *sql.DB, bus *runtime.Bus) (*Store, error) {
 		}
 	}
 	s.ensure(SystemID, "系统服务", "Apple / Microsoft", true, apitypes.Allowed)
+	if goruntime.GOOS == "windows" {
+		s.ensure(DeliveryID, "传递优化", "Microsoft", true, apitypes.Allowed)
+	}
 	s.ensure(UnknownID, "无法识别的程序", "", false, apitypes.Undecided)
 	s.ensure(SelfID, "Trafend", "Trafend", true, apitypes.Allowed)
 	return s, nil
@@ -414,7 +423,7 @@ func (s *Store) SetState(id string, st apitypes.AppState) (apitypes.App, bool) {
 
 // Forget deletes a profile: the app is asked about again next time.
 func (s *Store) Forget(id string) bool {
-	if id == SystemID || id == UnknownID || id == SelfID {
+	if id == SystemID || id == UnknownID || id == SelfID || id == DeliveryID {
 		return false
 	}
 	s.mu.Lock()

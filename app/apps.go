@@ -242,7 +242,10 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 					ui.Text(c, v).FontSize(13).TextColor(tk.TextTertiary)
 				}
 				st.pathLink(c, tk, a.Path, 12)
-				if a.Kind == "vpn" {
+				if a.ID == "system:delivery" {
+					ui.Text(c, "Windows 的系统服务，经 7680 端口与局域网（以及可选的互联网）中的电脑互相分享系统更新。不想分享可在 Windows「设置 → Windows 更新 → 高级选项 → 传递优化」中关闭。").
+						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
+				} else if a.Kind == "vpn" {
 					ui.Text(c, "VPN 或代理软件：已自动允许联网，不接管它的 DNS 查询。经它转发的流量都计入它名下，无法显示最终去向。").
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				} else if proj := a.Meta["project"]; a.Kind == "dev" && proj != "" {

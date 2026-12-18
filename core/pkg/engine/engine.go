@@ -1138,6 +1138,12 @@ func (e *Engine) newFlow(f platform.Flow) platform.Decision {
 	} else {
 		app, _ = e.apps.Resolve(f.Proc)
 	}
+	if app.ID == apps.SystemID && (f.Remote.Port() == apps.DeliveryPort || f.Inbound && f.Local.Port() == apps.DeliveryPort) {
+		// Delivery Optimization sharing updates: shown as its own
+		if d, ok := e.apps.Get(apps.DeliveryID); ok {
+			app = d
+		}
+	}
 	s := verdict.Subject{App: app, Kind: "flow", Inbound: f.Inbound, Protocol: f.Protocol,
 		Domain: f.RemoteHost, IP: f.Remote.Addr(), Port: int(f.Remote.Port()), Self: f.Self}
 	if s.Domain == "" {

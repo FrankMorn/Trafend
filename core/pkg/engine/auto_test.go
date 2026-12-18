@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"net/netip"
+	goruntime "runtime"
 	"testing"
 
+	"trafend.local/core/internal/apps"
 	"trafend.local/core/internal/config"
 	"trafend.local/core/internal/platform"
 	"trafend.local/core/pkg/apitypes"
@@ -66,5 +68,34 @@ func TestTrustDeveloper(t *testing.T) {
 	e.setTrust(zoom.TeamID, false)
 	if e.trusted(zoom.TeamID) {
 		t.Fatal("still trusted")
+	}
+}
+
+// TestDeliveryOptimization: the system's connections on port 7680 are
+// Delivery Optimization's, shown as their own app.
+func TestDeliveryOptimization(t *testing.T) {
+	if goruntime.GOOS != "windows" {
+		t.Skip("Windows only")
+	}
+	e, _, _ := start(t)
+	svc := &platform.Process{PID: 900, StartTime: 1, Path: `C:\Windows\System32\svchost.exe`, Platform: true, SigningID: "svchost.exe"}
+	peer := netip.MustParseAddr("192.168.0.196")
+	if d := e.Handler().NewFlow(platform.Flow{ID: 1, Protocol: "tcp", Remote: netip.AddrPortFrom(peer, 7680), Proc: svc}); d != platform.Allow {
+		t.Fatalf("decision %v", d)
+	}
+	if d := e.Handler().NewFlow(platform.Flow{ID: 2, Protocol: "tcp", Remote: netip.AddrPortFrom(peer, 443), Proc: svc}); d != platform.Allow {
+		t.Fatalf("decision %v", d)
+	}
+	e.netlog.Flush()
+	p, err := e.netlog.Query(apitypes.LogQuery{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[int]string{}
+	for _, c := range p.Items {
+		got[c.RemotePort] = c.AppID
+	}
+	if got[7680] != apps.DeliveryID || got[443] != apps.SystemID {
+		t.Fatalf("apps %v", got)
 	}
 }
