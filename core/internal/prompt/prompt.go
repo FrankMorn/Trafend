@@ -70,7 +70,11 @@ func advise(app apitypes.App) (advice, why string) {
 	case app.System:
 		return "allow", "系统组件"
 	case known.Publisher(app.TeamID):
-		return "allow", signerName(app.TeamID) + " 签名的正规软件"
+		if n := signerName(app.TeamID); len([]rune(n)) <= 14 {
+			return "allow", n + " 签名的正规软件"
+		} else {
+			return "allow", n + " 签名"
+		}
 	case known.Ordinary(app.Name, app.Path):
 		return "allow", "常见软件，有数字签名"
 	}
