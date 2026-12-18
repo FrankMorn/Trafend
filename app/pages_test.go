@@ -109,7 +109,7 @@ func TestPagesAgainstCore(t *testing.T) {
 	// apps page, search, switch an app off
 	h.click("应用")
 	h.settle()
-	h.must("今天联过网的应用")
+	h.must("全部应用")
 	if len(st.appRows) == 0 {
 		t.Fatal("no apps listed")
 	}

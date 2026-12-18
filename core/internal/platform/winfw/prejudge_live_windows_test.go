@@ -2,6 +2,7 @@ package winfw
 
 import (
 	"context"
+	"net"
 	"os"
 	"os/exec"
 	"strings"
@@ -79,5 +80,37 @@ func TestPrejudgeLive(t *testing.T) {
 	w.ReleaseApp(helper)
 	if err := exec.Command(helper).Run(); err != nil {
 		t.Errorf("released, it still cannot connect: %v", err)
+	}
+}
+
+// TestPrejudgeLoopbackLive: an app stopped as it starts still reaches
+// programs on this computer.
+func TestPrejudgeLoopbackLive(t *testing.T) {
+	if os.Getenv("TRAFEND_WFP_LIVE") != "1" {
+		t.Skip("set TRAFEND_WFP_LIVE=1 and run as administrator")
+	}
+	w, err := NewWFP(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Start(context.Background(), &wfpLiveHandler{t: t}); err != nil {
+		t.Fatal(err)
+	}
+	defer w.Stop()
+	self, _ := os.Executable()
+	w.blockApp(w.appID(self))
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	c, err := net.DialTimeout("tcp", l.Addr().String(), 3*time.Second)
+	if err != nil {
+		t.Fatalf("loopback stopped: %v", err)
+	}
+	c.Close()
+	if c, err := net.DialTimeout("tcp", "1.1.1.1:80", 3*time.Second); err == nil {
+		c.Close()
+		t.Error("the app-wide filter let it out")
 	}
 }

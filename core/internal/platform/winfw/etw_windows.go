@@ -36,17 +36,18 @@ var (
 const (
 	etwSessionName = "Trafend-Network"
 
-	wnodeFlagTracedGUID     = 0x00020000
-	eventTraceRealTimeMode  = 0x00000100
-	eventTraceControlStop   = 1
-	enableProvider          = 1
-	traceLevelVerbose       = 5
-	keywordIPv4             = 0x10
-	keywordIPv6             = 0x20
-	keywordProcess          = 0x10
-	processTraceRealTime    = 0x00000100
-	processTraceEventRecord = 0x10000000
-	invalidTrace            = ^uint64(0)
+	wnodeFlagTracedGUID       = 0x00020000
+	eventTraceRealTimeMode    = 0x00000100
+	eventTraceUseMsFlushTimer = 0x00000010
+	eventTraceControlStop     = 1
+	enableProvider            = 1
+	traceLevelVerbose         = 5
+	keywordIPv4               = 0x10
+	keywordIPv6               = 0x20
+	keywordProcess            = 0x10
+	processTraceRealTime      = 0x00000100
+	processTraceEventRecord   = 0x10000000
+	invalidTrace              = ^uint64(0)
 
 	propsSize = 120 // EVENT_TRACE_PROPERTIES (x64)
 	nameRoom  = 1024
@@ -109,8 +110,10 @@ func startETW(fn func(e etwEvent)) (*etwSession, error) {
 		le(0, uint32(len(s.props))) // Wnode.BufferSize
 		le(40, 1)                   // Wnode.ClientContext: QPC
 		le(44, wnodeFlagTracedGUID) // Wnode.Flags
-		le(64, eventTraceRealTimeMode)
-		le(68, 1) // FlushTimer: deliver within a second
+		// FlushTimer in milliseconds: a program that connects a moment
+		// after it starts must be seen starting first (prejudge)
+		le(64, eventTraceRealTimeMode|eventTraceUseMsFlushTimer)
+		le(68, 100)
 		le(116, propsSize)
 	}
 	reset()

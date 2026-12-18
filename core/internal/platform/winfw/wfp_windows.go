@@ -558,6 +558,8 @@ func (w *WFP) blockApp(appID string) {
 		r := &wf.Rule{ID: wf.RuleID(guid), Name: "Trafend 等你决定", Layer: layer, Sublayer: wfpSublayer, Provider: wfpProvider,
 			Weight: 1000, Action: wf.ActionBlock, Conditions: []*wf.Match{
 				{Field: wf.FieldALEAppID, Op: wf.MatchTypeEqual, Value: appID},
+				// talking to programs on this computer is not going online
+				{Field: wf.FieldFlags, Op: wf.MatchTypeFlagsNoneSet, Value: wf.ConditionFlagIsLoopback},
 			}}
 		if err := sess.AddRule(r); err != nil {
 			w.Log.Warn("WFP: app block filter", "app", appID, "err", err)
