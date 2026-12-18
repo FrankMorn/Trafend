@@ -40,7 +40,7 @@ func (st *state) notifyBlocked(cs []apitypes.Connection) {
 	// the app in the title and the address on a line of its own: a long
 	// address in a sentence wraps at its hyphens
 	title := "已拦截 " + c.AppName
-	body := toastHost(c.Domain) + " · " + c.Reason.Text
+	body := toastHost(c.Domain) + " · " + shortReason(c.Reason)
 	if len(blocked) > 1 {
 		body += fmt.Sprintf("\n另有 %d 次", len(blocked)-1)
 	}
@@ -114,4 +114,18 @@ func (st *state) toastHost(c *ui.Context) {
 		feedback.ShowToast(c, feedback.ToastProps{Title: title, Description: desc})
 	}
 	feedback.ToastHost(c, feedback.ToastHostProps{})
+}
+
+// shortReason is why, in a word or two, where the address is shown
+// already: which list and which entry are for the record's details.
+func shortReason(r apitypes.Reason) string {
+	switch r.List {
+	case apitypes.ListAds:
+		return "广告与追踪"
+	case apitypes.ListMalware:
+		return "恶意网站"
+	case apitypes.ListAdult:
+		return "成人内容"
+	}
+	return r.Text
 }

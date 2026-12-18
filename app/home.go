@@ -349,7 +349,7 @@ func (st *state) logItem(c *ui.Context, tk *theme.Tokens, e apitypes.Connection)
 func logDesc(e apitypes.Connection) string {
 	switch e.Verdict {
 	case apitypes.Block:
-		return "已拦截 · " + e.Reason.Text
+		return "已拦截 · " + shortReason(e.Reason)
 	case apitypes.Ask:
 		return "等你决定"
 	}
