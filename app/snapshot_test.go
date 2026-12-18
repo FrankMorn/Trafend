@@ -93,6 +93,9 @@ func TestSnapshots(t *testing.T) {
 		st.riskConns = map[string]*apitypes.LogPage{"beacon:x": beat}
 		h.tt.SetSize(1120, 2400)
 		shot(mode + "-privacy-risk")
+		st.r.risk, st.privOpen = samplePersist(), map[string]bool{"persist:run:x:1": true}
+		shot(mode + "-privacy-persist")
+		st.r.risk = sampleRisk()
 		h.tt.SetSize(1120, 760)
 		st.privOpen = nil
 		scanning := samplePrivacy()

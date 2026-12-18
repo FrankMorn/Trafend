@@ -154,6 +154,29 @@ func sampleRisk() apitypes.RiskReport {
 	}}
 }
 
+// samplePersist is the sample report with new things set to start by
+// themselves.
+func samplePersist() apitypes.RiskReport {
+	r := sampleRisk()
+	r.Findings = append(r.Findings,
+		apitypes.RiskFinding{ID: "persist:run:x:1", Kind: "persist", Level: "notice", Path: `C:\Users\a\AppData\Local\Temp\svc\updater.exe`,
+			Title: "新增开机启动项：WinUpdater", Detail: "a 登录时启动 · 没有数字签名",
+			Evidence: []string{`命令："C:\Users\a\AppData\Local\Temp\svc\updater.exe" /background`,
+				`位置：HKU\Software\Microsoft\Windows\CurrentVersion\Run`, "程序在临时文件夹", "过去 24 小时没有联网"},
+			Advice: "安装软件时常会添加。认识它就点「确认正常」；不认识，可以在任务管理器的「启动应用」里停用。",
+			Since:  time.Now().Add(-2 * time.Hour)},
+		apitypes.RiskFinding{ID: "persist:task:t:2", Kind: "persist", Level: "notice", Title: "新增计划任务：SyncHelper",
+			Path:   `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`,
+			Detail: "登录时运行的计划任务", Evidence: []string{"命令：powershell.exe -w hidden -enc SQBFAFgA", "通过 powershell 运行", "命令行含「-enc」", "任务设为隐藏"},
+			Advice: "安装软件时常会添加。认识它就点「确认正常」；不认识，可以在「任务计划程序」里停用。"},
+		apitypes.RiskFinding{ID: "persist:service:c:3", Kind: "persist", Level: "info", AppID: "c", AppName: "Contoso Update",
+			Path:  `C:\Program Files\Contoso\upd.exe`,
+			Title: "新增系统服务：Contoso Update Service", Detail: "开机自动启动的服务 · 签名：Contoso Ltd.",
+			Evidence: []string{`命令："C:\Program Files\Contoso\upd.exe"`, "过去 24 小时联网，连了 3 个地方"},
+			Advice:   "安装软件时常会添加。认识它就点「确认正常」；不认识，可以在「服务」里停用。"})
+	return r
+}
+
 func sampleBehavior(id string) apitypes.AppBehavior {
 	r := sampleRisk()
 	f := r.Findings[1]

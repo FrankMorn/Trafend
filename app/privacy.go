@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	goruntime "runtime"
 	"slices"
 	"time"
 
@@ -25,11 +26,16 @@ var privacyGroups = []struct{ key, title, desc string }{
 	{"monitor", "监控和管控软件", "员工监控、终端管控、数据防泄漏、家长控制和间谍软件"},
 	{"https", "HTTPS 解密", "加密连接是否被中途解密查看"},
 	{"remote", "远程控制和设备管理", "他人能否远程连入，或由组织统一管理"},
+	{"persist", "开机启动与后台", "新增的开机启动项、系统服务和计划任务"},
 	{"behavior", "应用联网行为", "定时上报、上传突增、可疑服务、少见端口、系统工具联网等"},
 }
 
 // probing reports a finding about someone outside probing this computer.
 func probing(f apitypes.RiskFinding) bool { return f.Kind == "scan" || f.Kind == "brute" }
+
+// persisting reports a finding about something new set to start by
+// itself.
+func persisting(f apitypes.RiskFinding) bool { return f.Kind == "persist" }
 
 // probes are the open findings of someone probing from outside.
 func (st *state) probes() int {
@@ -112,8 +118,14 @@ func (st *state) privacyPage(c *ui.Context, tk *theme.Tokens) {
 			case "probe":
 				st.riskGroup(c, tk, g.title, g.desc, "实时监测连入本机的连接，发现扫描或反复登录会立即提醒", probing)
 				continue
+			case "persist":
+				if goruntime.GOOS != "windows" {
+					continue // Windows only for now
+				}
+				st.riskGroup(c, tk, g.title, g.desc, "定期检查启动项、启动文件夹、系统服务和计划任务，新增的会列在这里", persisting)
+				continue
 			case "behavior":
-				st.riskGroup(c, tk, g.title, g.desc, checked, func(f apitypes.RiskFinding) bool { return !probing(f) })
+				st.riskGroup(c, tk, g.title, g.desc, checked, func(f apitypes.RiskFinding) bool { return !probing(f) && !persisting(f) })
 				continue
 			}
 			ui.Column(c).Margin(28, 0, 0, 0).Gap(10).Children(func() {

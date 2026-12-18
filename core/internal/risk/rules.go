@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 
 	"trafend.local/core/internal/catalog"
+	"trafend.local/core/pkg/apitypes"
 )
 
 // rules is risk.json in the catalog bundle: what the analysis recognises
@@ -119,3 +120,20 @@ func benign(host string) bool {
 	}
 	return false
 }
+
+// CmdHint is the first piece of cmd that is common in malicious scripts
+// (an encoded command, a download), or "".
+func CmdHint(cmd string) string {
+	c := strings.ToLower(cmd) + " "
+	for _, h := range rs().CmdHints {
+		if strings.Contains(c, h) {
+			return strings.TrimSpace(h)
+		}
+	}
+	return ""
+}
+
+// Location says where a program file is when that is not where
+// installed software lives (下载文件夹, 临时文件夹, AppData), with how
+// much that matters.
+func Location(path string) (where, level string) { return location(apitypes.App{Path: path}) }

@@ -94,6 +94,7 @@ type Engine struct {
 	geo      *geo.DB
 	priv     privacyState
 	risk     riskState
+	persist  persistState
 	pipe     *verdict.Pipeline
 	prompts  *prompt.Manager
 	netlog   *netlog.Log

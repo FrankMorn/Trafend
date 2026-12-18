@@ -504,7 +504,7 @@ func (st *state) notifyRisk(r apitypes.RiskReport) {
 	st.riskToldAt = time.Now()
 	// a glance: who, what; the rest is on the page the click opens
 	title, body := fresh[0].AppName+" 的联网值得留意", fresh[0].Title
-	if fresh[0].AppName == "" { // someone probing from outside
+	if fresh[0].AppName == "" || persisting(fresh[0]) { // someone probing from outside, something new at startup
 		title, body = fresh[0].Title, fresh[0].Detail
 	}
 	if len(fresh) > 1 {
