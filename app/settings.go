@@ -93,11 +93,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 
 			form.Group(c, f, form.GroupProps{Title: "安全查网址（DNS）", Fixed: true,
 				Desc: "保护你的上网隐私，并挡掉广告和恶意网站"}, func() {
-				ui.Text(c, "打开网站、应用联网之前，电脑都要先查「这个网址在哪」。Trafend 把这一步加密后交给下面选的服务商，所以：\n"+
-					"· Wi‑Fi 提供方和运营商看不到你访问了哪些网站\n"+
-					"· 别人没法篡改查询结果，把你骗到假的银行或购物网站\n"+
-					"· 广告和恶意网站在这一步就被挡掉了\n"+
-					"一般不用改。").FontSize(13).LineHeight(1.7).TextColor(tk.TextTertiary).Padding(14, 0, 4, 0)
+				ui.Text(c, "查网址这一步加密后交给下面的服务商：运营商看不到你去了哪些网站，也没法把你骗到假网站；广告和恶意网站在这一步就被挡掉。一般不用改。").FontSize(13).LineHeight(1.7).TextColor(tk.TextTertiary).Padding(14, 0, 4, 0)
 				s, _ := st.setting("dns.provider")
 				for _, o := range s.Options {
 					if fmt.Sprint(o.Value) == fmt.Sprint(s.Value) && o.Help != "" {

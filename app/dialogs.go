@@ -31,7 +31,7 @@ func (st *state) dialogs(c *ui.Context, tk *theme.Tokens) {
 					}
 				}
 				if st.canStopAll() {
-					ui.Text(c, "玩游戏打不开？有些游戏的反作弊不允许拦截驱动存在。游戏模式会让驱动完全停下，玩完再恢复。").
+					ui.Text(c, "玩游戏打不开？有些反作弊不喜欢联网被监控。游戏模式会让 Trafend 完全停下，玩完再恢复。").
 						FontSize(13).TextColor(tk.TextTertiary).Margin(12, 0, 4, 0)
 					for _, o := range []struct {
 						label string
@@ -329,7 +329,7 @@ var learnChoices = []struct {
 	label, desc string
 	minutes     int
 }{
-	{"安静熟悉一天（推荐）", "今天先不打扰你：装 Trafend 之前就在、而且正规安装的程序直接允许。新装的、来路不明的照样先问你。明天起再逐个询问", 24 * 60},
+	{"安静熟悉一天（推荐）", "今天先不打扰你：原有的正规程序直接放行，新装的、来路不明的照样问你。明天起再逐个询问", 24 * 60},
 	{"只熟悉 15 分钟", "开机常驻的程序联网一轮就够了，之后新应用都先问你", 15},
 	{"从现在就问我", "每个应用第一次联网都先问你。一开始提问会比较多", 0},
 }

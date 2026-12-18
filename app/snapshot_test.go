@@ -211,7 +211,7 @@ func TestSnapshots(t *testing.T) {
 		st.missed = nil
 		// an unsigned program in Downloads: a line of caution
 		st.r.prompts = append([]apitypes.Prompt{{ID: "odd-snap", AppID: "odd", AppName: "setup", AppPath: `C:\Users\a\Downloads\setup.exe`,
-			Caution: "没有数字签名，又是从下载或临时文件夹里运行的，不像正常安装的软件。不认识它就拒绝。",
+			Caution: "没有数字签名，又从下载或临时文件夹运行，不像正常安装的软件。不认识就拒绝。",
 			Created: now, Expires: now.Add(15 * time.Second)}}, prompts...)
 		ct := ui.NewTester(st.panelView, panelW, st.panelHeight(st.r.prompts[0]))
 		ct.SetDark(dark)

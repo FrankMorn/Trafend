@@ -110,7 +110,7 @@ func Compute(in Inputs) apitypes.Status {
 		}
 	case !in.UpstreamOK && in.DNSFallback:
 		s.Level = apitypes.Yellow
-		s.Text = "加密 DNS 连不上（常见于酒店、机场 Wi‑Fi 还没登录），暂时改用这个网络自带的 DNS，拦截照常。"
+		s.Text = "加密 DNS 连不上（多半是 Wi‑Fi 还没登录），暂时用网络自带的 DNS，拦截照常。"
 	case !in.UpstreamOK:
 		s.Level = apitypes.Red
 		s.Text = "连不上 DNS 服务商，网页可能打不开。可以在设置里换一个服务商。"

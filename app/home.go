@@ -399,7 +399,7 @@ func (st *state) interceptBanner(c *ui.Context) {
 			"Trafend 的后台服务装了，但连不上。可以重新安装一次（需要管理员同意），或者重启电脑。",
 			func() { button("重新安装后台服务", st.enableService) })
 	case why == "admin" || (why != "" && goruntime.GOOS == "windows"):
-		desc := "要拦截这台电脑上真实应用的联网，Trafend 需要装一个后台服务，只要管理员同意一次。装好以后开机就开始保护，不用打开 Trafend 窗口，也不用每次以管理员身份运行。"
+		desc := "装一个后台服务就能开始拦截，只需管理员同意一次。之后开机自动保护，不用开着窗口。"
 		if why != "admin" {
 			desc += "（上次开启拦截出错：" + why + "）"
 		}
@@ -498,7 +498,7 @@ func (st *state) learningBanner(c *ui.Context, s apitypes.Status) {
 	}
 	ui.Column(c).Gap(8).Margin(0, 0, 24, 0).Children(func() {
 		feedback.Alert(c, "正在熟悉你的电脑（"+left+"）", feedback.AlertProps{Type: feedback.Info,
-			Description: "这段时间里，装 Trafend 之前就在、而且正规安装的程序直接允许联网，免得你被一堆提问淹没；新装的、来路不明的照样先问你。自动允许的应用在「应用」里标着「刚装好时自动允许」，随时可以关掉。"})
+			Description: "电脑上原有的正规程序先直接放行，新装的、来路不明的照样问你。放行过的在「应用」里标着「刚装好时自动允许」，随时可以关掉。"})
 		ui.Row(c).Children(func() {
 			if action.Button(c, "现在就结束，开始询问", action.ButtonProps{Size: theme.Small}).Clicked() {
 				st.prefs.LearnUntil = time.Time{}
@@ -526,7 +526,7 @@ func (st *state) learnedReview(c *ui.Context, tk *theme.Tokens, s apitypes.Statu
 	}
 	ui.Column(c).Gap(8).Margin(0, 0, 24, 0).Children(func() {
 		feedback.Alert(c, fmt.Sprintf("刚装好时自动允许了 %d 个应用，看一眼有没有不认识的", len(learned)), feedback.AlertProps{Type: feedback.Info,
-			Description: "只有装 Trafend 之前就在电脑上、而且是正规安装（有数字签名或装在 Program Files）的程序才会被自动允许。不认识的就点「不许联网」。"})
+			Description: "只有电脑上原有的正规程序（有数字签名或装在 Program Files）会被自动允许。不认识的就点「不许联网」。"})
 		ui.Column(c).Gap(2).Children(func() {
 			for i, a := range learned {
 				if i == 8 {
@@ -576,7 +576,7 @@ func (st *state) dnsCard(c *ui.Context, tk *theme.Tokens, d apitypes.DNSSummary)
 	case d.Fallback:
 		icon, color = lucide.ShieldAlert(), tk.Warning
 		title = "暂时没加密：加密连接连不上"
-		desc = "常见于酒店、机场 Wi‑Fi 还没登录，或者网络挡住了加密 DNS。现在先用这个网络自带的 DNS，广告和恶意网站照样拦截；连得上时会自动换回加密。"
+		desc = "多半是酒店、机场 Wi‑Fi 还没登录。先用网络自带的 DNS，拦截照常，连得上会自动换回加密。"
 	case !d.Healthy:
 		icon, color = lucide.ShieldX(), tk.Error
 		title = "连不上 " + d.Provider

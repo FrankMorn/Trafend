@@ -172,22 +172,20 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 				}
 				st.pathLink(c, tk, a.Path, 12)
 				if a.Kind == "vpn" {
-					ui.Text(c, "这是 VPN 或代理软件（梯子）。Trafend 认出了它，自动允许它联网，也不接管它自己查网址，免得它断网。"+
-						"注意：经过它的流量，在 Trafend 里都算在它名下，看不到最终去向。").
+					ui.Text(c, "VPN 或代理软件，已自动允许联网，也不接管它自己查网址。经过它的流量都算在它名下，看不到最终去向。").
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				} else if proj := a.Meta["project"]; a.Kind == "dev" && proj != "" {
 					ui.Text(c, "项目 "+proj+" 里的脚本：用这个开发工具运行的、在这个文件夹里的程序都算在这里，和别的项目分开允许或拒绝。").
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				} else if a.Kind == "dev" {
-					ui.Text(c, "开发工具：它的所有版本，以及它编译后临时运行的程序（比如 go run、cargo run 生成的），都算在这一个应用里。"+
-						"打开「设置 → 开发者模式」后，它下载依赖不再询问。").
+					ui.Text(c, "它的各个版本和用它临时运行的程序（如 go run、cargo run）都算在这里。开了「设置 → 开发者模式」后，下载依赖不再询问。").
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				} else if a.Learned && a.State == apitypes.Allowed {
 					ui.Text(c, "刚装好 Trafend 时自动允许的。不想让它联网，关掉右边的开关就行。").
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				}
 				if a.ID == "unknown" {
-					ui.Text(c, "系统没告诉 Trafend 这些连接来自哪个程序，通常是刚退出的程序或系统底层组件。它们不会弹窗问你，按「设置 → 保护」里认不出来的程序怎么处理来放行或拦截。").
+					ui.Text(c, "查不到来自哪个程序，多半是刚退出的程序或系统组件。不会弹窗，按「设置 → 保护」里的规则放行或拦截。").
 						FontSize(12).TextColor(tk.TextTertiary).MinWidth(0)
 				}
 			})

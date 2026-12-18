@@ -123,9 +123,9 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 	}
 	if m := in.System.Managed; m.MDM != "" {
 		add(apitypes.PrivacyFinding{ID: "mdm", Group: "remote", Level: "warn", Kind: "设备管理", Title: "这台电脑由组织远程管理",
-			Sees:     "管理员可以远程安装软件、改设置、下发证书和策略，有的还能查看位置或抹掉数据",
-			Evidence: []string{"已登记到 " + m.MDM}, Advice: pick("公司配发的电脑通常如此。如果这是你自己的电脑，而你不记得登记过，去「设置 → 账户 → 访问工作或学校」里看看。",
-				"公司配发的 Mac 通常如此。如果这是你自己的 Mac，而你不记得登记过，去「系统设置 → 通用 → 设备管理」里看看。")})
+			Sees:     "管理员能远程装软件、改设置、下发证书，有的还能定位或抹掉数据",
+			Evidence: []string{"已登记到 " + m.MDM}, Advice: pick("公司电脑通常如此。自己的电脑又不记得登记过，去「设置 → 账户 → 访问工作或学校」看看。",
+				"公司的 Mac 通常如此。自己的 Mac 又不记得登记过，去「系统设置 → 通用 → 设备管理」看看。")})
 	}
 	if m := in.System.Managed; m.Domain != "" {
 		add(apitypes.PrivacyFinding{ID: "domain", Group: "remote", Level: "info", Kind: "设备管理", Title: "这台电脑加入了公司的域",
@@ -150,8 +150,8 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 	if len(bad) > 0 {
 		known, av := interceptor(issuer)
 		f := apitypes.PrivacyFinding{ID: "https", Group: "https", Level: "alert", Kind: "HTTPS 解密", Evidence: bad,
-			Title: "你的 HTTPS 连接正在被解密", Sees: "你访问的网站和其中的内容：搜索、聊天、表单里填的东西，加密的网页也看得到",
-			Advice: "这通常是公司网络的上网行为管理设备、电脑上的监控软件，或者你自己装的抓包工具。在公司网络里很常见；在家里或公共 Wi‑Fi 出现，就要当心。"}
+			Title: "你的 HTTPS 连接正在被解密", Sees: "你访问的网站和内容，包括搜索、聊天、表单，加密的网页也看得到",
+			Advice: "通常是公司的上网行为管理、监控软件，或你自己装的抓包工具。在公司网络里常见；在家或公共 Wi‑Fi 出现就要当心。"}
 		switch {
 		case av:
 			f.Level, f.Kind, f.Title = "info", "杀毒软件", "杀毒软件在检查你的 HTTPS 连接"
@@ -168,18 +168,18 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 		n := name(c.Subject)
 		if pluginRoot(n + " " + strings.Join(c.Subject.Organization, " ")) {
 			add(apitypes.PrivacyFinding{ID: "root:" + n, Group: "https", Level: "info", Kind: "网站安全插件", Title: "网站安全插件装的根证书「" + n + "」",
-				Sees:     "网银等网站要求装的插件用它和网页在本机通信，不用来解密你的连接。但它留在系统的信任列表里，有研究发现这类证书的私钥可以从插件里取出来，被拿到的话别人能伪造网站",
+				Sees:     "网银插件用它在本机和网页通信，不解密你的连接。但它的私钥可能被人从插件里取出，用来伪造网站",
 				Evidence: []string{fmt.Sprintf("根证书「%s」，有效期到 %s", n, c.NotAfter.Format("2006-01-02"))},
-				Advice: pick("还在用这家网银就留着；不用了，卸载插件后在「管理计算机证书 → 受信任的根证书颁发机构」里删掉它（卸载程序常常不删）。",
-					"还在用这家网银就留着；不用了，卸载插件后在「钥匙串访问 → 系统」里删掉它（卸载程序常常不删）。")})
+				Advice: pick("还在用这家网银就留着；不用了，卸载插件后到「管理计算机证书 → 受信任的根证书颁发机构」删掉它（卸载常常不删）。",
+					"还在用这家网银就留着；不用了，卸载插件后到「钥匙串访问 → 系统」删掉它（卸载常常不删）。")})
 			continue
 		}
 		if known, av := interceptor(n + " " + strings.Join(c.Subject.Organization, " ")); known {
 			f := apitypes.PrivacyFinding{ID: "root:" + n, Group: "https", Level: "warn", Kind: "根证书", Title: "电脑信任了「" + n + "」的根证书",
 				Sees:     "有了它，配套的设备或软件可以解密你的 HTTPS 连接而不报警",
 				Evidence: []string{fmt.Sprintf("根证书「%s」，有效期到 %s", n, c.NotAfter.Format("2006-01-02"))},
-				Advice: pick("公司电脑常有这种证书。如果这是你自己的电脑，可以在「管理计算机证书 → 受信任的根证书颁发机构」里删掉它。",
-					"公司电脑常有这种证书。如果这是你自己的 Mac，可以在「钥匙串访问 → 系统」里删掉它。")}
+				Advice: pick("公司电脑常有。自己的电脑就到「管理计算机证书 → 受信任的根证书颁发机构」删掉它。",
+					"公司电脑常有。自己的 Mac 就到「钥匙串访问 → 系统」删掉它。")}
 			if av {
 				f.Level, f.Kind = "info", "杀毒软件"
 				f.Sees = "杀毒软件用它检查加密网页里的病毒，通常无害"
@@ -192,8 +192,8 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 	if len(odd) > 0 {
 		add(apitypes.PrivacyFinding{ID: "roots", Group: "https", Level: "info", Kind: "根证书",
 			Title: fmt.Sprintf("电脑额外信任了 %d 个非公共根证书", len(odd)), Evidence: odd[:min(len(odd), 10)],
-			Sees:   "这些证书签发的网站证书，浏览器都会当真。大多来自电脑厂商、开发工具或公司",
-			Advice: "不认识的可以搜一下名字。上面「HTTPS 正在被解密」没有出现，说明目前没有被用来解密你的连接。"})
+			Sees:   "浏览器会信任它们签发的网站证书。大多来自电脑厂商、开发工具或公司",
+			Advice: "不认识的可以搜一下名字。上面没有「HTTPS 正在被解密」，说明它们目前没在解密你的连接。"})
 	}
 
 	// ③ behaviour (reporting in, uploads, new places) is the behaviour
@@ -203,7 +203,7 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 	r.Checks = []apitypes.PrivacyCheck{
 		{Group: "monitor", Text: fmt.Sprintf("核对了 %d 个程序和系统服务、%d 个内核组件，对照 %d 款监控、管控、远程控制和杀毒软件", len(in.System.Items)+len(in.Apps), len(in.System.Kernel), len(pc().vendors))},
 		{Group: "https", Text: httpsCheck(reached, len(in.System.Roots))},
-		{Group: "behavior", Text: "持续留意各个应用的联网行为：定时上报、上传突增、陌生去处、可疑的 DNS 查询（每 15 分钟看一次）"},
+		{Group: "behavior", Text: "每 15 分钟检查一次各应用的定时上报、上传突增、陌生去处和可疑 DNS 查询"},
 		{Group: "remote", Text: "检查了远程控制软件、公司域和设备管理（MDM）"},
 	}
 	order2 := map[string]int{"alert": 0, "warn": 1, "info": 2}

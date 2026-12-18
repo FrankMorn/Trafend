@@ -73,7 +73,7 @@ func kernelFindings(hooks []Hook, info func(string) (string, string, string), fo
 			}
 		}
 		if npcap(h) {
-			av = append(av, "抓包驱动 Npcap：装了 Wireshark 这类抓包工具就会有，有了它程序能看到所有网络流量")
+			av = append(av, "抓包驱动 Npcap：装 Wireshark 这类工具时带的，能看到所有网络流量")
 			continue
 		}
 		if isAV(label + " " + signer + " " + company) {
@@ -98,16 +98,16 @@ func kernelFindings(hooks []Hook, info func(string) (string, string, string), fo
 	if len(unknown) > 0 {
 		out = append(out, apitypes.PrivacyFinding{ID: "kernel", Group: "monitor", Level: "warn", Kind: pick("内核驱动", "系统扩展"),
 			Title: fmt.Sprintf(pick("有 %d 个不认识的第三方组件在内核里监视", "有 %d 个不认识的第三方组件在系统底层监视"), len(unknown)), Evidence: unknown,
-			Sees: pick("内核里的组件比所有应用都早一步，能看到文件读写或网络流量，Trafend 也拦不住它在本机看",
-				"系统底层的组件比所有应用都早一步，能看到程序启动、文件读写或网络流量，Trafend 也拦不住它在本机看"),
-			Advice: pick("很多是正常软件装的：备份、加密盘、虚拟机、VPN、游戏反作弊。挨个搜一下名字；不认识的，到「设置 → 应用」里找对应的软件。",
-				"很多是正常软件装的：VPN、备份、虚拟机。挨个搜一下名字；不认识的，到「系统设置 → 通用 → 登录项与扩展」里看是哪个软件装的。")})
+			Sees: pick("内核组件比所有应用都先看到文件读写和网络流量，Trafend 拦不住它在本机看",
+				"系统底层组件比所有应用都先看到程序启动、文件读写和网络流量，Trafend 拦不住它在本机看"),
+			Advice: pick("多是备份、加密盘、虚拟机、VPN、游戏反作弊这类软件装的。不认识的搜一下名字，或到「设置 → 应用」里找。",
+				"多是 VPN、备份、虚拟机这类软件装的。不认识的搜一下名字，或到「系统设置 → 通用 → 登录项与扩展」里看。")})
 	}
 	if len(nets) > 0 {
 		out = append(out, apitypes.PrivacyFinding{ID: "sysext-net", Group: "monitor", Level: "info", Kind: "系统扩展",
 			Title: fmt.Sprintf("装了 %d 个网络扩展", len(nets)), Evidence: nets,
 			Sees:   "网络扩展能看到或改走这台电脑的网络连接，VPN、代理和防火墙都靠它工作",
-			Advice: "你自己装的 VPN 或代理就没问题。不认识的，到「系统设置 → 通用 → 登录项与扩展 → 网络扩展」里看是哪个软件装的。"})
+			Advice: "自己装的 VPN 或代理就没问题。不认识的到「系统设置 → 通用 → 登录项与扩展 → 网络扩展」里看。"})
 	}
 	if len(av) > 0 {
 		out = append(out, apitypes.PrivacyFinding{ID: "kernel-av", Group: "monitor", Level: "info", Kind: "内核驱动",
