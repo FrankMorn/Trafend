@@ -1,0 +1,218 @@
+package risk
+
+import (
+	"net/netip"
+	"slices"
+	"sync"
+	"time"
+)
+
+// Attack is someone probing this computer from outside: one address
+// trying many ports (a scan), or trying one login service again and again
+// (guessing passwords). Seen as it happens, kept for a day.
+type Attack struct {
+	Kind    string // "scan" or "brute"
+	Remote  string // the address it came from
+	Port    int    // brute: the port tried
+	Ports   []int  // scan: some of the ports tried, lowest first
+	NPorts  int    // scan: how many ports
+	Tries   int    // connection attempts in its worst ten minutes
+	Blocked int    // of those, stopped by a firewall
+	First   time.Time
+	Last    time.Time
+	LAN     bool
+}
+
+// Inbound thresholds within ten minutes from one address. The setting
+// scales them as it scales the other findings.
+const (
+	ScanPorts  = 12 // different ports
+	BruteTries = 20 // attempts on one login port
+	inWindow   = 10 * time.Minute
+)
+
+type inKey struct {
+	remote netip.Addr
+}
+
+type seenAttack struct {
+	Attack
+	told int // tries when last told
+}
+
+type inCount struct {
+	ports   map[int]int
+	stopped map[int]int // of those, stopped by a firewall
+	blocked int
+	first   time.Time
+}
+
+// InboundWatch counts connections coming in, ten minutes at a time, and
+// remembers the attacks it saw for a day.
+type InboundWatch struct {
+	mu      sync.Mutex
+	start   time.Time
+	cur     map[inKey]*inCount
+	attacks map[string]*seenAttack // by kind:remote[:port]
+	now     func() time.Time
+	scale   func() float64
+	// OnAttack is told about a new attack, or one that grew, at once.
+	OnAttack func(Attack)
+}
+
+// NewInboundWatch makes an empty watch; scale gives the thresholds'
+// factor (2 = fewer alerts).
+func NewInboundWatch(scale func() float64) *InboundWatch {
+	if scale == nil {
+		scale = func() float64 { return 1 }
+	}
+	return &InboundWatch{cur: map[inKey]*inCount{}, attacks: map[string]*seenAttack{}, now: time.Now, scale: scale}
+}
+
+// noise is what devices on a network send to everyone: discovery, name
+// lookups, time. Not an attempt on this computer.
+func noise(proto string, port int) bool {
+	if proto != "udp" {
+		return false
+	}
+	switch port {
+	case 67, 68, 123, 137, 138, 1900, 3702, 5353, 5355:
+		return true
+	}
+	return false
+}
+
+// reply reports a packet that is a server answering late, to a port this
+// computer had already closed: it comes from a service's port (HTTPS,
+// DNS over TLS…), where a scanner sends from a port of its own.
+func reply(remotePort int) bool {
+	switch remotePort {
+	case 1935, 3478, 5223, 5228, 8080, 8443, 19302:
+		return true
+	}
+	return remotePort <= 1023
+}
+
+// Observe notes a connection that came in from remote to local.
+func (w *InboundWatch) Observe(from, to netip.AddrPort, proto string, blocked bool) {
+	remote, dst, local := from.Addr().Unmap(), to.Addr().Unmap(), int(to.Port())
+	if !remote.IsValid() || remote.IsLoopback() || remote.IsMulticast() || remote.IsUnspecified() || local == 0 ||
+		dst.IsMulticast() || dst.Is4() && dst.As4()[3] == 255 || noise(proto, local) || reply(int(from.Port())) {
+		return
+	}
+	w.mu.Lock()
+	now := w.now()
+	if now.Sub(w.start) >= inWindow {
+		w.start, w.cur = now, map[inKey]*inCount{}
+	}
+	k := inKey{remote}
+	c := w.cur[k]
+	if c == nil {
+		if len(w.cur) > 20000 { // bounded: a flood of sources is counted no further
+			w.mu.Unlock()
+			return
+		}
+		c = &inCount{ports: map[int]int{}, stopped: map[int]int{}, first: now}
+		w.cur[k] = c
+	}
+	if len(c.ports) < 4096 {
+		c.ports[local]++
+	}
+	if blocked {
+		c.blocked++
+		if len(c.stopped) < 4096 {
+			c.stopped[local]++
+		}
+	}
+	var told []Attack
+	m := w.scale()
+	tries := 0
+	for _, n := range c.ports {
+		tries += n
+	}
+	if float64(len(c.ports)) >= ScanPorts*m {
+		var ports []int
+		for p := range c.ports {
+			ports = append(ports, p)
+		}
+		slices.Sort(ports)
+		if a, grew := w.note("scan:"+remote.String(), Attack{Kind: "scan", Remote: remote.String(), Ports: ports[:min(len(ports), 12)],
+			NPorts: len(ports), Tries: tries, Blocked: c.blocked, First: c.first, Last: now, LAN: lan(remote)}); grew {
+			told = append(told, a)
+		}
+	}
+	if svc := LoginService(local); svc != "" && float64(c.ports[local]) >= BruteTries*m {
+		if a, grew := w.note("brute:"+remote.String()+":"+itoa(local), Attack{Kind: "brute", Remote: remote.String(), Port: local,
+			Tries: c.ports[local], Blocked: c.stopped[local], First: c.first, Last: now, LAN: lan(remote)}); grew {
+			told = append(told, a)
+		}
+	}
+	w.forget(now)
+	cb := w.OnAttack
+	w.mu.Unlock()
+	if cb != nil {
+		for _, a := range told {
+			cb(a)
+		}
+	}
+}
+
+// note keeps the larger of what was seen and a, saying whether it is new
+// or has doubled since it was last told.
+func (w *InboundWatch) note(id string, a Attack) (Attack, bool) {
+	old, ok := w.attacks[id]
+	if !ok {
+		w.attacks[id] = &seenAttack{Attack: a, told: a.Tries}
+		return a, true
+	}
+	first := old.First
+	if a.Tries > old.Tries || a.NPorts > old.NPorts {
+		old.Attack = a
+	}
+	old.First, old.Last = first, a.Last
+	if old.Tries >= 2*old.told {
+		old.told = old.Tries
+		return old.Attack, true
+	}
+	return old.Attack, false
+}
+
+func (w *InboundWatch) forget(now time.Time) {
+	for id, a := range w.attacks {
+		if now.Sub(a.Last) > 24*time.Hour {
+			delete(w.attacks, id)
+		}
+	}
+}
+
+// Attacks are the attacks of the last day, latest first.
+func (w *InboundWatch) Attacks() []Attack {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.forget(w.now())
+	var out []Attack
+	for _, a := range w.attacks {
+		x := a.Attack
+		x.Ports = slices.Clone(a.Ports)
+		out = append(out, x)
+	}
+	slices.SortFunc(out, func(a, b Attack) int { return b.Last.Compare(a.Last) })
+	return out
+}
+
+// lan reports an address on a local network.
+func lan(a netip.Addr) bool { return a.IsPrivate() || a.IsLinkLocalUnicast() }
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var b [8]byte
+	i := len(b)
+	for n > 0 && i > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(b[i:])
+}

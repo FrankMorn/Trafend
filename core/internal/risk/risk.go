@@ -48,16 +48,32 @@ type Inputs struct {
 	Embedded func(path string) bool
 	// Alerts is the setting: "few", "normal" or "many".
 	Alerts string
+
+	// Conns sums each app's outgoing connections of the last 24 hours by
+	// place and port.
+	Conns []netlog.Summary
+	// Listeners are programs accepting connections from other devices,
+	// with when each was first seen doing so.
+	Listeners []Listener
+	// Regions are the countries each app reached, before and today.
+	Regions map[string]Regions
+	// Fails are apps looking up many names that do not exist.
+	Fails []FailBurst
+	// Attacks are scans and login guessing from outside.
+	Attacks []Attack
+	// Country names an address's country or region.
+	Country func(ip string) string
 }
 
 // Flag asks for an app's connections to be flagged: to these places
 // (all when Dests is nil), or made with these TLS fingerprints.
 type Flag struct {
-	App   string
-	Dests []string
-	JA4s  []string
-	Flag  string
-	From  time.Time
+	App    string
+	Remote string // connections that came in from this address
+	Dests  []string
+	JA4s   []string
+	Flag   string
+	From   time.Time
 }
 
 // Output is what an analysis found.
@@ -361,6 +377,8 @@ func Analyze(in Inputs) Output {
 			Advice:   "基于浏览器内核的工具也会如此。如不熟悉此应用需留意：此方式也可用于混入正常网页流量。"})
 		out.Flags = append(out.Flags, Flag{App: id, JA4s: same, Flag: apitypes.FlagBrowserLike, From: in.Now.Add(-24 * time.Hour)})
 	}
+
+	more(in, &out, add, app, m)
 
 	// the app's own findings, for its page
 	for _, f := range out.Findings {

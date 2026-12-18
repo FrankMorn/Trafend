@@ -133,6 +133,11 @@ Mac 上更好的依据，按效果排序。都在 `macos/TrafendExtension/Proces
 
   手头有其中某款装在 Mac 上的话，可以从 `codesign -dvv`、`systemextensionsctl list` 和 LaunchDaemons 里取特征补进名单。没核实的猜测不要放进去。
 - 会同时签名无害软件的 Team ID 不能当特征（微软、Zoho、GoTo、思科、Palo Alto、Splashtop、RealVNC、赛门铁克、Code42、AhnLab）。查看器端也不能当特征：查看器是用来控制别人电脑的，装了它不代表这台电脑能被别人控制。
+- 联网行为新增的检测（core/internal/risk/more.go、inbound.go）在 Mac 上只有一部分生效：
+  - 被扫描和被爆破：Windows 靠 WFP 的端口扫描丢弃事件，系统防火墙丢掉的探测也能看到（`platform.DropReporter`）。Mac 的拦截器没实现它，内核只能数到经过 NE 过滤器的入站连接，也就是有程序在监听的端口。连到没人监听的端口的探测（典型的端口扫描）看不到。可以考虑读 pf 或 socketfilterfw 的日志，没核实过。
+  - 新开监听端口：需要拦截器实现 `platform.ListenerLister`。Mac 可以用 `proc_pidinfo` 枚举 socket，或解析 `lsof -iTCP -sTCP:LISTEN`。还没做。
+  - 系统工具联网：名单里 Mac 只有 `osascript`、`curl`。proctree 只给脚本运行时取命令行，`known.WantsCmdline` 要加上这两个，证据里才会有命令行。启动它的程序（StartedBy）已经有了。
+  - 从下载或临时文件夹运行：路径规则已经包含 `~/Downloads` 和 `/private/var/folders`，没在 Mac 上验证过。
 
 ## 规矩
 

@@ -17,6 +17,7 @@ import (
 
 	"trafend.local/core/internal/known"
 	"trafend.local/core/internal/platform"
+	"trafend.local/core/internal/risk"
 )
 
 // procCache maps process IDs to what is known about the process; entries
@@ -78,6 +79,11 @@ func (c *procCache) get(pid uint32) *platform.Process {
 	p.Agent = c.agentOf(pid, start, path, 0)
 	if err == nil && !p.Platform {
 		p.Launcher = c.startedBy(pid, start, path)
+	}
+	if err == nil && risk.ScriptTool(path) {
+		// PowerShell, mshta, certutil…: what it ran and who started it
+		// tell a script the user ran from one a document dropped
+		p.Cmdline, p.StartedBy = known.Redact(cmdline(pid)), launcher(pid)
 	}
 	c.mu.Lock()
 	if c.m == nil {
@@ -208,15 +214,21 @@ func port(dw uint32) uint16 { return uint16(dw&0xff)<<8 | uint16(dw>>8&0xff) }
 // ownerFromTables finds the process with local port open for proto. Both
 // tables are searched: a dual-stack (IPv6) socket's IPv4 connections are
 // listed in the IPv6 table.
-// listeners are the PIDs of the TCP sockets waiting for connections from
-// other computers (not those bound to loopback only), IPv4 and IPv6.
-func listeners() []uint32 {
+// listenSock is a TCP socket waiting for connections, and its process.
+type listenSock struct {
+	pid   uint32
+	local netip.AddrPort
+}
+
+// listeners are the TCP sockets waiting for connections from other
+// computers (not those bound to loopback only), IPv4 and IPv6.
+func listeners() []listenSock {
 	le := binary.LittleEndian
-	var out []uint32
+	var out []listenSock
 	for _, v6 := range []bool{false, true} {
-		af, row, addrAt, addrLen, pidAt := uintptr(afInet), 24, 4, 4, 20
+		af, row, addrAt, addrLen, portAt, pidAt := uintptr(afInet), 24, 4, 4, 8, 20
 		if v6 {
-			af, row, addrAt, addrLen, pidAt = afInet6, 56, 0, 16, 52
+			af, row, addrAt, addrLen, portAt, pidAt = afInet6, 56, 0, 16, 20, 52
 		}
 		b, err := table(procGetExtendedTcp, af, tcpTableOwnerPIDListener)
 		if err != nil || len(b) < 4 {
@@ -229,7 +241,7 @@ func listeners() []uint32 {
 			if a.Unmap().IsLoopback() {
 				continue
 			}
-			out = append(out, le.Uint32(r[pidAt:]))
+			out = append(out, listenSock{le.Uint32(r[pidAt:]), netip.AddrPortFrom(a.Unmap(), port(le.Uint32(r[portAt:])))})
 		}
 	}
 	return out

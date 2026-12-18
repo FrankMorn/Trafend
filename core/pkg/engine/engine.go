@@ -216,7 +216,8 @@ func (e *Engine) loadCatalog() {
 	load := func(b catalog.Bundle) error {
 		return errors.Join(known.Load(b.Files["agents.json"]), lists.LoadCatalog(b.Files["lists.json"]),
 			privacy.LoadCatalog(b.Files["privacy.json"]), dns.LoadCatalog(b.Files["dns.json"]),
-			verdict.LoadCatalog(b.Files["dns.json"]), known.LoadApps(b.Files["apps.json"]))
+			verdict.LoadCatalog(b.Files["dns.json"]), known.LoadApps(b.Files["apps.json"]),
+			risk.LoadCatalog(b.Files["risk.json"]))
 	}
 	if err := load(b); err != nil {
 		e.log.Warn("catalog: using the built-in one", "from", b.Source, "err", err)
@@ -414,6 +415,11 @@ func (e *Engine) startDNS(context.Context) error {
 	r.OnQuery = func(a apitypes.App, domain string) {
 		if e.riskOn() {
 			e.risk.watch.Observe(a, domain)
+		}
+	}
+	r.OnNoName = func(a apitypes.App, domain string) {
+		if e.riskOn() {
+			e.risk.watch.ObserveFail(a, domain)
 		}
 	}
 	if e.opts.SelfCheckByClients {
@@ -1049,6 +1055,9 @@ type handler struct{ e *Engine }
 func (h handler) NewFlow(f platform.Flow) platform.Decision { return h.e.newFlow(f) }
 func (h handler) Prejudge(p *platform.Process) bool         { return h.e.prejudge(p) }
 func (h handler) BlockInbound(p *platform.Process) bool     { return h.e.blockInbound(p) }
+func (h handler) InboundDropped(remote, local netip.AddrPort, proto string) {
+	h.e.inboundSeen(remote, local, proto, true)
+}
 
 // blockInbound: are connections coming in to this program stopped? As
 // the pipeline says for an inbound flow: system components never, denied
@@ -1152,6 +1161,11 @@ func (e *Engine) newFlow(f platform.Flow) platform.Decision {
 	}
 	if f.Proc != nil {
 		conn.Cmdline, conn.Dir, conn.StartedBy = f.Proc.Cmdline, f.Proc.Dir, f.Proc.StartedBy
+	}
+	if f.Inbound && !f.Self && (res.Verdict == apitypes.Allow || !e.reportsDrops()) {
+		// scans and password guessing: what a firewall stopped the
+		// platform reports itself (InboundDropped)
+		e.inboundSeen(f.Remote, f.Local, f.Protocol, res.Verdict == apitypes.Block)
 	}
 	if f.Self || res.Reason.Decider == apitypes.DeciderInternal && s.IP.IsLoopback() {
 		// not worth a log line

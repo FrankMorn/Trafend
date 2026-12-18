@@ -142,6 +142,14 @@ func sampleRisk() apitypes.RiskReport {
 			Advice: "如今天用它备份、同步或传输大文件，属正常情况；否则请查看它最近连接的地址。"},
 		{ID: "newplaces:w", Kind: "newplaces", Level: "info", AppID: "w", AppName: "WeChat", Title: "今日连接了 14 个新去向",
 			Detail: "平时每天 6 个", Evidence: []string{"a.example.net", "b.example.org"}},
+		{ID: "brute:203.0.113.66:3389", Kind: "brute", Level: "notice", Domain: "203.0.113.66",
+			Title: "有人在反复尝试登录本机的远程桌面", Detail: "互联网地址 203.0.113.66（荷兰） · 10 分钟内 48 次",
+			Evidence: []string{"来源：互联网地址 203.0.113.66（荷兰）", "时间：14:02–14:09", "端口：3389（远程桌面）"},
+			Advice:   "可能是在猜密码。请确认该服务使用强密码，不用时关闭它，并在路由器中关闭不需要的端口转发（含 UPnP）。"},
+		{ID: "script:ps", Kind: "script", Level: "notice", AppID: "ps", AppName: "Windows PowerShell",
+			Title: "由 WINWORD 启动的 Windows PowerShell 连接了外部网站", Detail: "cdn.example-files.net · 24 小时内 2 次",
+			Evidence: []string{"启动它的程序：WINWORD", "命令行：powershell -w hidden -enc SQBFAFgA…"},
+			Advice:   "这类系统工具能直接下载并运行代码，常被恶意文档、网页和木马利用。如果是你或已知软件在运行脚本，可确认正常；否则建议拒绝它联网并查杀病毒。"},
 		{ID: "nodns:w", Kind: "nodns", Level: "info", AppID: "w", AppName: "WeChat", Title: "今日 9 次绕过系统 DNS 联网", Acked: true},
 	}}
 }

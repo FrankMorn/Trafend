@@ -203,7 +203,7 @@ func Check(ctx context.Context, in Inputs) apitypes.PrivacyReport {
 	r.Checks = []apitypes.PrivacyCheck{
 		{Group: "monitor", Text: fmt.Sprintf("已核对 %d 个程序和系统服务、%d 个内核组件，比对 %d 款监控、管控、远程控制和杀毒软件", len(in.System.Items)+len(in.Apps), len(in.System.Kernel), len(pc().vendors))},
 		{Group: "https", Text: httpsCheck(reached, len(in.System.Roots))},
-		{Group: "behavior", Text: "每 15 分钟分析各应用的定时上报、上传突增、陌生去处和可疑 DNS 查询"},
+		{Group: "behavior", Text: "每 15 分钟分析各应用的定时上报、上传突增、可疑服务与端口和 DNS 异常；被扫描或爆破时立即提醒"},
 		{Group: "remote", Text: "已检查远程控制软件、公司域和设备管理（MDM）"},
 	}
 	order2 := map[string]int{"alert": 0, "warn": 1, "info": 2}

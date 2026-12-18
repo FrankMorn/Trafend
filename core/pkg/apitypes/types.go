@@ -193,6 +193,13 @@ const (
 	FlagUpload      = "upload"      // sent far more than it received
 	FlagNoDNS       = "nodns"       // named in TLS but never looked up through the system DNS
 	FlagBrowserLike = "browserlike" // speaks TLS exactly like a browser, but is not one
+	FlagScript      = "script"      // a system tool that fetches and runs code (PowerShell, mshta…)
+	FlagService     = "service"     // a public service often used to carry data out (bot APIs, paste sites…)
+	FlagLocation    = "location"    // an unsigned program run from Downloads or a temporary folder
+	FlagPort        = "port"        // a port with a meaning (mining, remote control, IRC, Tor…)
+	FlagScan        = "scan"        // part of scanning the local network
+	FlagRegion      = "region"      // a country the app had not reached before
+	FlagAttack      = "attack"      // came in from an address scanning or guessing logins
 )
 
 // RiskReport is what the behaviour analysis noticed lately (连接风险).
@@ -205,7 +212,7 @@ type RiskReport struct {
 // RiskFinding is one thing worth a look, said in plain words.
 type RiskFinding struct {
 	ID       string    `json:"id"`    // kind:appID, stable: acknowledgements hold for it
-	Kind     string    `json:"kind"`  // beacon, upload, night, newplaces, dnsdata, nodns, browserlike
+	Kind     string    `json:"kind"`  // beacon, upload, newplaces, dnsdata, nodns, browserlike, script, service, location, port, lanscan, listen, region, dnsfail, scan, brute
 	Level    string    `json:"level"` // "notice" (建议看看) or "info" (仅供参考)
 	AppID    string    `json:"appId,omitempty"`
 	AppName  string    `json:"appName"`

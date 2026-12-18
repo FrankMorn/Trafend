@@ -54,7 +54,10 @@ type Resolver struct {
 	// OnQuery sees every name an app may look up (the behaviour analysis
 	// looks for data hidden in names).
 	OnQuery func(app apitypes.App, domain string)
-	Log     *slog.Logger
+	// OnNoName is told of a name an app looked up that does not exist
+	// (as the DNS provider answered, not as Trafend blocked it).
+	OnNoName func(app apitypes.App, domain string)
+	Log      *slog.Logger
 
 	mu       sync.Mutex
 	fellBack time.Time // last time the network's DNS stood in
@@ -181,6 +184,10 @@ func (r *Resolver) Resolve(ctx context.Context, q Query) *mdns.Msg {
 		if !fromNetwork { // not cached: the rebinding check below must know
 			r.Cache.Put(name, qn.Qtype, ans)
 		}
+	}
+
+	if ans.Rcode == mdns.RcodeNameError && r.OnNoName != nil {
+		r.OnNoName(q.App, domain)
 	}
 
 	// ⑥ CNAME chain

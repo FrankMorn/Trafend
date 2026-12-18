@@ -54,7 +54,9 @@ const (
 
 	optCollectNetEvents = 0 // FWPM_ENGINE_COLLECT_NET_EVENTS
 	optNetEventKeywords = 1 // FWPM_ENGINE_NET_EVENT_MATCH_ANY_KEYWORDS
-	fwpUint32           = 3
+
+	keywordPortScanningDrop = 0x20 // FWPM_NET_EVENT_KEYWORD_PORT_SCANNING_DROP
+	fwpUint32               = 3
 
 	eventClassifyDrop = 3
 
@@ -270,12 +272,14 @@ func (w *WFP) Start(ctx context.Context, h platform.Handler) error {
 	if r, _, _ := procEngineOpen.Call(0, rpcAuthnWinNT, 0, 0, uintptr(unsafe.Pointer(&w.engine))); r != 0 {
 		return fail(fmt.Errorf("WFP engine: %w", windows.Errno(r)))
 	}
-	// Net events say when one of Trafend's filters stopped something.
+	// Net events say when one of Trafend's filters stopped something,
+	// and, with port scanning drops, when the system dropped a connection
+	// to a port nothing listens on (how scans show). Put back on stop.
 	w.saved = map[uint32]uint64{}
 	for _, o := range []struct {
 		opt uint32
 		on  uint64
-	}{{optCollectNetEvents, 1}} {
+	}{{optCollectNetEvents, 1}, {optNetEventKeywords, keywordPortScanningDrop}} {
 		old, err := w.option(o.opt)
 		if err != nil {
 			return fail(fmt.Errorf("WFP option %d: %w", o.opt, err))
@@ -417,6 +421,9 @@ func (w *WFP) eventLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case e := <-w.events:
+			if o, ok := w.h.(platform.InboundObserver); ok && e.inbound {
+				o.InboundDropped(e.t.remote, e.t.local, protoName(e.t.proto))
+			}
 			w.dropped(e)
 		case e := <-w.kernel:
 			w.onConnection(e)
@@ -584,7 +591,8 @@ func (w *WFP) blockApp(appID string) {
 func (w *WFP) guardInbound(g platform.InboundGuard) {
 	want := map[string]bool{}
 	asked := map[uint32]bool{}
-	for _, pid := range listeners() {
+	for _, l := range listeners() {
+		pid := l.pid
 		if asked[pid] || pid <= 4 || pid == w.self {
 			continue
 		}
@@ -1094,4 +1102,26 @@ func dosDevices() map[string]string {
 		m[strings.ToLower(windows.UTF16ToString(buf))] = drive
 	}
 	return m
+}
+
+// ReportsInboundDrops: every connection coming in that a firewall
+// stopped reaches the handler (InboundDropped), the system firewall's too.
+func (w *WFP) ReportsInboundDrops() bool { return true }
+
+// Listening lists the programs waiting for connections from other devices.
+func (w *WFP) Listening() []platform.Listening {
+	var out []platform.Listening
+	seen := map[netip.AddrPort]bool{}
+	for _, l := range listeners() {
+		if l.pid <= 4 || l.pid == w.self || seen[l.local] {
+			continue
+		}
+		seen[l.local] = true
+		proc := w.procs.get(l.pid)
+		if proc == nil || proc.Path == "" {
+			continue
+		}
+		out = append(out, platform.Listening{Proc: proc, Local: l.local, Protocol: "tcp"})
+	}
+	return out
 }

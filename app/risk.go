@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -100,8 +101,10 @@ func (st *state) riskRow(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFinding
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
 			ui.Text(c, f.Title).FontSize(14).SingleLine()
 			sub := f.AppName
-			if f.Detail != "" {
+			if f.Detail != "" && sub != "" {
 				sub += " · " + f.Detail
+			} else if f.Detail != "" {
+				sub = f.Detail
 			}
 			ui.Text(c, sub).FontSize(12).TextColor(tk.TextTertiary).SingleLine()
 		})
@@ -163,7 +166,7 @@ func (st *state) riskFinding(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFin
 	if f.Acked {
 		layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Padding(10, 16).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, lucide.CircleCheck()).FontSize(16).TextColor(tk.TextTertiary).Shrink(0)
-			ui.Text(c, f.AppName+"："+f.Title).FontSize(14).TextColor(tk.TextSecondary).SingleLine().Shrink(1).MinWidth(0)
+			ui.Text(c, strings.TrimPrefix(f.AppName+"："+f.Title, "：")).FontSize(14).TextColor(tk.TextSecondary).SingleLine().Shrink(1).MinWidth(0)
 			ui.Text(c, "已确认").FontSize(12).TextColor(tk.TextTertiary).Shrink(0)
 			ui.Box(c).Grow(1)
 			if action.Button(c, "撤销", action.ButtonProps{Variant: action.Text, Size: theme.Small}).Clicked() {
@@ -177,9 +180,11 @@ func (st *state) riskFinding(c *ui.Context, tk *theme.Tokens, f apitypes.RiskFin
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			riskDot(c, tk, f.Level)
 			ui.Text(c, f.Title).FontSize(16).FontWeight(600).Shrink(1).MinWidth(0)
-			ui.Row(c).Height(20).PaddingX(6).Radius(5).Background(tk.FillTertiary).Center().Shrink(0).Children(func() {
-				ui.Text(c, f.AppName).FontSize(12).TextColor(tk.TextSecondary)
-			})
+			if f.AppName != "" {
+				ui.Row(c).Height(20).PaddingX(6).Radius(5).Background(tk.FillTertiary).Center().Shrink(0).Children(func() {
+					ui.Text(c, f.AppName).FontSize(12).TextColor(tk.TextSecondary)
+				})
+			}
 			ui.Box(c).Grow(1)
 			riskChart(c, tk, f, 96, 24)
 		})
@@ -437,6 +442,13 @@ var flagLabels = map[string]string{
 	apitypes.FlagUpload:      "大量上传",
 	apitypes.FlagNoDNS:       "绕过 DNS",
 	apitypes.FlagBrowserLike: "仿浏览器",
+	apitypes.FlagScript:      "系统工具",
+	apitypes.FlagService:     "可疑服务",
+	apitypes.FlagLocation:    "可疑位置",
+	apitypes.FlagPort:        "少见端口",
+	apitypes.FlagScan:        "扫描",
+	apitypes.FlagRegion:      "新地区",
+	apitypes.FlagAttack:      "入站探测",
 }
 
 // notifyRisk tells the user once about each new finding worth a look,
@@ -469,11 +481,14 @@ func (st *state) notifyRisk(r apitypes.RiskReport) {
 	}
 	st.riskToldAt = time.Now()
 	// a glance: who, what; the rest is on the page the click opens
-	body := fresh[0].Title
+	title, body := fresh[0].AppName+" 的联网值得留意", fresh[0].Title
+	if fresh[0].AppName == "" { // someone probing from outside
+		title, body = fresh[0].Title, fresh[0].Detail
+	}
 	if len(fresh) > 1 {
 		body += fmt.Sprintf(" · 另有 %d 项", len(fresh)-1)
 	}
-	mygo.NewNotification(mygo.NotificationOptions{ID: "risk", Title: fresh[0].AppName + " 的联网值得留意", Body: body}).Show()
+	mygo.NewNotification(mygo.NotificationOptions{ID: "risk", Title: title, Body: body}).Show()
 }
 
 // flagTags are a log row's tags: 新地方, 像心跳…

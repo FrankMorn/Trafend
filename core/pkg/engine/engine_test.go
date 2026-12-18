@@ -12,8 +12,8 @@ import (
 
 	mdns "github.com/miekg/dns"
 
-	"trafend.local/core/internal/lists"
 	"trafend.local/core/internal/config"
+	"trafend.local/core/internal/lists"
 	"trafend.local/core/internal/platform"
 	"trafend.local/core/pkg/apitypes"
 	"trafend.local/core/pkg/client"
