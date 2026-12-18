@@ -25,15 +25,17 @@ func fixture(t *testing.T, name string) []byte {
 }
 
 func TestSSDPLocation(t *testing.T) {
-	if got := ssdpLocation(fixture(t, "ssdp.txt")); got != "http://192.168.1.1:1900/igd.xml" {
+	// an answer's lines end in CRLF, whatever git did to the file
+	ssdp := strings.ReplaceAll(strings.ReplaceAll(string(fixture(t, "ssdp.txt")), "\r\n", "\n"), "\n", "\r\n")
+	if got := ssdpLocation([]byte(ssdp)); got != "http://192.168.1.1:1900/igd.xml" {
 		t.Fatalf("location %q", got)
 	}
 	// a device that is not a gateway, and a gateway pointing off the LAN
-	other := strings.Replace(string(fixture(t, "ssdp.txt")), "device:InternetGatewayDevice:1\r\nUSN", "device:MediaRenderer:1\r\nUSN", 1)
+	other := strings.Replace(ssdp, "device:InternetGatewayDevice:1\r\nUSN", "device:MediaRenderer:1\r\nUSN", 1)
 	if got := ssdpLocation([]byte(other)); got != "" {
 		t.Fatalf("media renderer: %q", got)
 	}
-	far := strings.Replace(string(fixture(t, "ssdp.txt")), "192.168.1.1", "203.0.113.5", 1)
+	far := strings.Replace(ssdp, "192.168.1.1", "203.0.113.5", 1)
 	if got := ssdpLocation([]byte(far)); got != "" {
 		t.Fatalf("public address followed: %q", got)
 	}
