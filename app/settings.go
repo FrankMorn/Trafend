@@ -85,6 +85,7 @@ func (st *state) settingsPage(c *ui.Context, tk *theme.Tokens) {
 					s, _ := st.setting(k)
 					st.boolField(c, fld, k, s.Label, s.Help, nil, nil)
 				}
+				st.telemetrySetting(c, fld)
 				if len(st.r.allowed) > 0 {
 					fld("allowed", "放行的网站", "已在记录中解除拦截的网站", "", func() {
 						ui.Row(c).Gap(6).Wrap().MaxWidth(360).Children(func() {

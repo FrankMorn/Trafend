@@ -125,6 +125,25 @@ func TestSnapshots(t *testing.T) {
 		shot(mode + "-privacy-acked")
 		st.r.privacy = apitypes.PrivacyReport{At: time.Now().Add(-3 * time.Hour)}
 		shot(mode + "-privacy-clean")
+		// 摄像头与麦克风 and 遥测: detected, then all blocked
+		savedRisk := st.r.risk
+		st.r.risk = apitypes.RiskReport{Updated: time.Now(), Findings: []apitypes.RiskFinding{captureFinding()}}
+		st.r.capaccess, st.r.telemetry = sampleCapAccess(), sampleTelemetry(false)
+		h.tt.SetSize(1120, 2600)
+		shot(mode + "-privacy-extras")
+		st.r.telemetry = sampleTelemetry(true)
+		shot(mode + "-privacy-extras-blocked")
+		h.tt.SetSize(1120, 760)
+		st.r.risk = savedRisk
+		st.goTo(route{page: "settings"})
+		h.settle()
+		st.r.telemetry, st.px.telOpen = sampleTelemetry(true), true
+		h.tt.SetSize(1120, 1400)
+		shot(mode + "-settings-telemetry")
+		h.tt.SetSize(1120, 760)
+		st.px.telOpen = false
+		st.goTo(route{page: "privacy"})
+		h.settle()
 		st.r.privacy = samplePrivacy()
 		st.goTo(route{page: "home"})
 		h.settle()

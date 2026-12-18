@@ -1,0 +1,65 @@
+{
+  "about": "「拦截遥测」认的遥测地址，按厂商分组，用户逐家开启后才拦截。只收只做遥测（使用统计、诊断数据、崩溃报告）的地址：更新、登录、激活、授权、配置下发一律不收，宁缺毋滥。domains 默认只认这个域名本身；suffix 为 true 时连同它的子域名。apps 是常见的发送程序（程序名小写、不带 .exe），只用来在检测结果里说明，不影响拦截。每家写上出处（evidence）。未收录：Google Chrome（统计与崩溃报告同更新、实验配置共用 clients2.google.com、clientservices.googleapis.com）；Adobe（cc-api-data.adobe.io 在 Adobe 的网络白名单里列为登录所需）；Apple、360、金山（未找到可靠出处）。",
+  "vendors": [
+    {
+      "id": "microsoft",
+      "name": "Microsoft",
+      "note": "Windows、Office、Edge 等的诊断数据与错误报告",
+      "apps": ["svchost", "compattelrunner", "devicecensus", "wermgr", "werfault", "winword", "excel", "powerpnt", "outlook", "onenote", "officeclicktorun", "msedge", "ms-teams", "code"],
+      "domains": [
+        {"domain": "events.data.microsoft.com", "suffix": true, "note": "统一遥测收集端（v10、v10c、v20、umwatsonc、kmwatsonc 等），Windows 与 Office、Edge、VS Code 共用"},
+        {"domain": "v10.vortex-win.data.microsoft.com", "note": "Connected User Experiences and Telemetry"},
+        {"domain": "watson.telemetry.microsoft.com", "note": "Windows 错误报告"},
+        {"domain": "oca.telemetry.microsoft.com", "note": "联机崩溃分析"},
+        {"domain": "oca.microsoft.com", "note": "联机崩溃分析"},
+        {"domain": "nexusrules.officeapps.live.com", "note": "Office 遥测规则下载：决定上报哪些事件"}
+      ],
+      "evidence": [
+        "https://learn.microsoft.com/en-us/windows/privacy/configure-windows-diagnostic-data-in-your-organization",
+        "https://support.office.com/article/afdae969-4046-44b9-9adb-f1bab216414b"
+      ],
+      "keep": "settings-win.data.microsoft.com（诊断设置下发，微软注明不可拦截）、login.live.com（设备认证）、nexus.officeapps.live.com（也用于 Office 商店配置）不收"
+    },
+    {
+      "id": "nvidia",
+      "name": "NVIDIA",
+      "note": "显卡驱动与 GeForce Experience / NVIDIA App 的使用统计",
+      "apps": ["nvcontainer", "nvidia share", "nvidia web helper", "nvtelemetrycontainer", "nvidia app", "nvdisplay.container"],
+      "domains": [
+        {"domain": "telemetry.gfe.nvidia.com", "note": "GeForce Experience 遥测"},
+        {"domain": "ls.dtrace.nvidia.com", "note": "驱动遥测"},
+        {"domain": "nvidia.tt.omtrdc.net", "note": "Adobe Target 统计（NVIDIA 账号下）"}
+      ],
+      "evidence": [
+        "https://github.com/GTANAdam/BaiGfe（Lite 列表：保留驱动与 GFE 更新，仅拦截遥测；其中的登录域名 accounts/login.nvgs 不收）",
+        "https://www.pcgameshardware.de/Nvidia-Geforce-Grafikkarte-255598/Tipps/Experience-Telemetriedaten-abschalten-1212895/"
+      ],
+      "keep": "events.gfe.nvidia.com、gfwsl.geforce.com、services.gfe.nvidia.com 与驱动和游戏优化更新相关，不收"
+    },
+    {
+      "id": "mozilla",
+      "name": "Mozilla",
+      "note": "Firefox 与 Thunderbird 的遥测",
+      "apps": ["firefox", "thunderbird", "pingsender", "default-browser-agent"],
+      "domains": [
+        {"domain": "incoming.telemetry.mozilla.org", "note": "遥测数据收集端"}
+      ],
+      "evidence": [
+        "https://firefox-source-docs.mozilla.org/toolkit/components/telemetry/",
+        "https://mozilla.github.io/gcp-ingestion/architecture/edge_service_specification/"
+      ]
+    },
+    {
+      "id": "tencent",
+      "name": "腾讯",
+      "note": "腾讯灯塔（Beacon）统计 SDK 的上报",
+      "apps": ["qq", "weixin", "wechat", "wemeetapp", "qqmusic", "qqlive", "tencentdl"],
+      "domains": [
+        {"domain": "otheve.beacon.qq.com", "note": "灯塔事件上报"}
+      ],
+      "evidence": [
+        "https://beacon-help.gitbook.io/beacon-help/sdk-wen-dang/sdkji-cheng-zhi-nan/xiao-cheng-xu-ji-cheng-zhi-nan"
+      ]
+    }
+  ]
+}

@@ -318,6 +318,8 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 		return e.ackPrivacy(p.ID, p.OK), nil
 	case apitypes.MExposureGet, apitypes.MExposureScan, apitypes.MExposureAck:
 		return e.exposureCall(method, params)
+	case apitypes.MCapAccess, apitypes.MTelemetryGet, apitypes.MTelemetrySet:
+		return e.handleExtras(method, params)
 	case apitypes.MSummary:
 		all := e.apps.List()
 		s, err := e.netlog.Summary(all)
