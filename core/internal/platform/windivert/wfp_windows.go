@@ -1,9 +1,10 @@
 package windivert
 
 // The WFP platform: Windows' own filtering engine, driven from user mode,
-// with no driver of Trafend's. WFP reports every connection it lets
-// through (a net event of type "classify allow"), and Trafend answers by
-// adding block filters. It cannot hold a connection while the user
+// with no driver of Trafend's. Connections and their bytes come from ETW
+// (Microsoft-Windows-Kernel-Network, see etw_windows.go); Trafend answers
+// by adding WFP block filters. (WFP's own net events of allowed
+// connections never arrived in tests, auditing on or off.) It cannot hold a connection while the user
 // decides: the first connection of a flow the core drops has already
 // started; IPv4 TCP is cut at once, and a filter blocks the app's further
 // connections to that address until the core allows them.
@@ -51,13 +52,11 @@ var (
 const (
 	rpcAuthnWinNT = 10
 
-	optCollectNetEvents  = 0 // FWPM_ENGINE_COLLECT_NET_EVENTS
-	optNetEventKeywords  = 1 // FWPM_ENGINE_NET_EVENT_MATCH_ANY_KEYWORDS
-	keywordClassifyAllow = 0x10
-	fwpUint32            = 3
+	optCollectNetEvents = 0 // FWPM_ENGINE_COLLECT_NET_EVENTS
+	optNetEventKeywords = 1 // FWPM_ENGINE_NET_EVENT_MATCH_ANY_KEYWORDS
+	fwpUint32           = 3
 
-	eventClassifyDrop  = 3
-	eventClassifyAllow = 6
+	eventClassifyDrop = 3
 
 	flagIPProtocol = 0x1
 	flagLocalAddr  = 0x2
@@ -122,7 +121,6 @@ type classifyDetail struct {
 
 // netEvent is what a net event says, copied out of WFP's memory.
 type netEvent struct {
-	allow    bool
 	filterID uint64
 	inbound  bool
 	t        tuple
@@ -131,13 +129,32 @@ type netEvent struct {
 }
 
 type wfpFlow struct {
-	id      uint64
-	t       tuple
-	v6      bool
-	inbound bool
-	appID   string
-	at      time.Time
-	blocked bool
+	id       uint64
+	t        tuple
+	v6       bool
+	inbound  bool
+	pid      uint32
+	appID    string
+	at       time.Time
+	last     time.Time
+	blocked  bool
+	in, out  int64
+	reported [2]int64
+}
+
+// startedProc is a process seen starting.
+type startedProc struct {
+	path string
+	at   time.Time
+}
+
+// kernelEvent is one Kernel-Network event, parsed.
+type kernelEvent struct {
+	id   uint16
+	pid  uint32
+	size int64
+	t    tuple
+	v6   bool
 }
 
 // blockKey is what one block filter covers: an app's connections to (or
@@ -160,15 +177,19 @@ type blockFilter struct {
 type WFP struct {
 	Log *slog.Logger
 
-	h      platform.Handler
-	self   uint32
-	sess   *wf.Session
-	engine windows.Handle
-	sub    windows.Handle
-	saved  map[uint32]uint64 // engine options as they were
-	events chan netEvent
-	lost   atomic.Int64
-	raw    atomic.Int64
+	h       platform.Handler
+	self    uint32
+	sess    *wf.Session
+	engine  windows.Handle
+	sub     windows.Handle
+	saved   map[uint32]uint64 // engine options as they were
+	events  chan netEvent
+	kernel  chan kernelEvent
+	etw     *etwSession
+	lost    atomic.Int64
+	raw     atomic.Int64
+	appIDs  map[string]string // program path → WFP app ID
+	started map[uint32]startedProc
 
 	mu      sync.Mutex
 	flows   map[tuple]*wfpFlow
@@ -198,7 +219,7 @@ func NewWFP(log *slog.Logger) (*WFP, error) {
 }
 
 func (w *WFP) Capabilities() platform.Capabilities {
-	return platform.Capabilities{Name: "wfp", CanRetroDrop: true}
+	return platform.Capabilities{Name: "wfp", CanRetroDrop: true, PeriodicStat: true}
 }
 
 // Restartable: Start may follow Stop (game mode).
@@ -212,7 +233,10 @@ func (w *WFP) Start(ctx context.Context, h platform.Handler) error {
 	w.flows, w.byID = map[tuple]*wfpFlow{}, map[uint64]*wfpFlow{}
 	w.blocks, w.byRule = map[blockKey]*blockFilter{}, map[uint64]blockKey{}
 	w.devices = dosDevices()
-	w.events = make(chan netEvent, 8192)
+	w.events = make(chan netEvent, 1024)
+	w.kernel = make(chan kernelEvent, 16384)
+	w.appIDs = map[string]string{}
+	w.started = map[uint32]startedProc{}
 	fail := func(err error) error {
 		w.close()
 		activeWFP.Store(nil)
@@ -236,12 +260,12 @@ func (w *WFP) Start(ctx context.Context, h platform.Handler) error {
 	if r, _, _ := procEngineOpen.Call(0, rpcAuthnWinNT, 0, 0, uintptr(unsafe.Pointer(&w.engine))); r != 0 {
 		return fail(fmt.Errorf("WFP engine: %w", windows.Errno(r)))
 	}
-	// Net events of allowed connections are off by default.
+	// Net events say when one of Trafend's filters stopped something.
 	w.saved = map[uint32]uint64{}
 	for _, o := range []struct {
 		opt uint32
 		on  uint64
-	}{{optCollectNetEvents, 1}, {optNetEventKeywords, keywordClassifyAllow}} {
+	}{{optCollectNetEvents, 1}} {
 		old, err := w.option(o.opt)
 		if err != nil {
 			return fail(fmt.Errorf("WFP option %d: %w", o.opt, err))
@@ -260,6 +284,9 @@ func (w *WFP) Start(ctx context.Context, h platform.Handler) error {
 	}
 	if r, _, _ := procNetEventSub.Call(uintptr(w.engine), uintptr(unsafe.Pointer(&sub)), netEventCallback, 0, uintptr(unsafe.Pointer(&w.sub))); r != 0 {
 		return fail(fmt.Errorf("WFP subscribe: %w", windows.Errno(r)))
+	}
+	if w.etw, err = startETW(w.onKernel); err != nil {
+		return fail(err)
 	}
 	ctx, w.cancel = context.WithCancel(context.Background())
 	for _, f := range []func(context.Context){w.eventLoop, w.housekeeping} {
@@ -285,6 +312,10 @@ func (w *WFP) Stop() error {
 }
 
 func (w *WFP) close() {
+	if w.etw != nil {
+		w.etw.stop()
+		w.etw = nil
+	}
 	if w.sub != 0 {
 		procNetEventUnsub.Call(uintptr(w.engine), uintptr(w.sub))
 		w.sub = 0
@@ -329,7 +360,7 @@ func onNetEvent(_ uintptr, e *netEvent3) uintptr {
 		return 0
 	}
 	w.raw.Add(1)
-	if e.Detail == nil || (e.Type != eventClassifyAllow && e.Type != eventClassifyDrop) {
+	if e.Detail == nil || e.Type != eventClassifyDrop {
 		return 0
 	}
 	h := &e.Header
@@ -341,7 +372,7 @@ func onNetEvent(_ uintptr, e *netEvent3) uintptr {
 	if d.IsLoopback != 0 {
 		return 0
 	}
-	ne := netEvent{allow: e.Type == eventClassifyAllow, filterID: d.FilterID,
+	ne := netEvent{filterID: d.FilterID,
 		inbound: d.Direction == dirInbound || d.Direction == dirInboundMS, v6: h.IPVersion == 1}
 	var local, remote netip.Addr
 	if ne.v6 {
@@ -376,23 +407,131 @@ func (w *WFP) eventLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case e := <-w.events:
-			if e.allow {
-				w.allowed(e)
-			} else {
-				w.dropped(e)
-			}
+			w.dropped(e)
+		case e := <-w.kernel:
+			w.onConnection(e)
 		}
 	}
 }
 
-// allowed: WFP let a connection start. A new one goes to the core.
-func (w *WFP) allowed(e netEvent) {
+// onKernel runs on the ETW thread: it notes process starts and queues
+// network events.
+func (w *WFP) onKernel(ev etwEvent) {
+	if ev.process {
+		w.processStarted(ev)
+		return
+	}
+	id, b := ev.id, ev.data
+	var e kernelEvent
+	switch {
+	case id >= 10 && id <= 15, id == 42, id == 43:
+		if len(b) < 20 {
+			return
+		}
+		e.t = tuple{protoTCP, netip.AddrPortFrom(netip.AddrFrom4([4]byte(b[12:16])), beUint16(b[18:])),
+			netip.AddrPortFrom(netip.AddrFrom4([4]byte(b[8:12])), beUint16(b[16:]))}
+	case id >= 26 && id <= 31, id == 58, id == 59:
+		if len(b) < 44 {
+			return
+		}
+		e.v6 = true
+		e.t = tuple{protoTCP, netip.AddrPortFrom(netip.AddrFrom16([16]byte(b[24:40])).Unmap(), beUint16(b[42:])),
+			netip.AddrPortFrom(netip.AddrFrom16([16]byte(b[8:24])).Unmap(), beUint16(b[40:]))}
+	default:
+		return
+	}
+	switch id {
+	case 14, 30: // retransmissions: counted when sent first
+		return
+	case 42, 43, 58, 59:
+		e.t.proto = protoUDP
+	}
+	r := e.t.remote.Addr()
+	if r.IsLoopback() || r.IsUnspecified() || r.IsMulticast() || e.t.local.Addr().IsLoopback() {
+		return
+	}
+	e.id = id
+	e.pid = binary.LittleEndian.Uint32(b)
+	e.size = int64(binary.LittleEndian.Uint32(b[4:]))
+	select {
+	case w.kernel <- e:
+	default:
+		w.lost.Add(1)
+	}
+}
+
+// processStarted remembers a new process's program: a short-lived one is
+// gone by the time its connection is judged (ETW reports within a second).
+// The event's fields before the image name differ between versions, so
+// the name is found by its \Device\ prefix.
+func (w *WFP) processStarted(ev etwEvent) {
+	if len(ev.data) < 4 {
+		return
+	}
+	pid := binary.LittleEndian.Uint32(ev.data)
+	name := imageName(ev.data)
+	if name == "" {
+		return
+	}
 	w.mu.Lock()
-	if _, ok := w.flows[e.t]; ok {
+	w.started[pid] = startedProc{w.dosPath(name), time.Now()}
+	w.mu.Unlock()
+}
+
+// imageName finds the NT path (\Device\…) in a process start event.
+func imageName(b []byte) string {
+	prefix := []byte{'\\', 0, 'D', 0, 'e', 0, 'v', 0, 'i', 0, 'c', 0, 'e', 0, '\\', 0}
+	for i := 4; i+len(prefix) <= len(b); i += 2 {
+		if string(b[i:i+len(prefix)]) != string(prefix) {
+			continue
+		}
+		u := unsafe.Slice((*uint16)(unsafe.Pointer(&b[i])), (len(b)-i)/2)
+		return windows.UTF16ToString(u)
+	}
+	return ""
+}
+
+func beUint16(b []byte) uint16 { return binary.BigEndian.Uint16(b) }
+
+// onConnection: a connection began, carried bytes or ended. New ones go
+// to the core: TCP when it connects or is accepted, UDP on its first
+// packet out.
+func (w *WFP) onConnection(e kernelEvent) {
+	now := time.Now()
+	w.mu.Lock()
+	f, ok := w.flows[e.t]
+	switch e.id {
+	case 13, 29: // disconnected
+		if ok {
+			delete(w.flows, e.t)
+			delete(w.byID, f.id)
+		}
+		w.mu.Unlock()
+		if ok {
+			w.h.FlowStats(f.id, f.in, f.out)
+			w.h.FlowClosed(f.id)
+		}
+		return
+	case 10, 26, 42, 58: // sent
+		if ok {
+			f.out += e.size
+			f.last = now
+		}
+	case 11, 27, 43, 59: // received
+		if ok {
+			f.in += e.size
+			f.last = now
+		}
+	}
+	isNew := !ok && (e.id == 12 || e.id == 28 || e.id == 15 || e.id == 31 || e.id == 42 || e.id == 58)
+	if !isNew {
 		w.mu.Unlock()
 		return
 	}
-	f := &wfpFlow{id: w.nextID.Add(1), t: e.t, v6: e.v6, inbound: e.inbound, appID: e.appID, at: time.Now()}
+	f = &wfpFlow{id: w.nextID.Add(1), t: e.t, v6: e.v6, inbound: e.id == 15 || e.id == 31, pid: e.pid, at: now, last: now}
+	if e.id == 42 || e.id == 58 {
+		f.out = e.size
+	}
 	w.flows[e.t] = f
 	w.byID[f.id] = f
 	w.mu.Unlock()
@@ -407,6 +546,10 @@ func (w *WFP) dropped(e netEvent) {
 	if !ok {
 		w.mu.Unlock()
 		return // another firewall's
+	}
+	if _, known := w.flows[e.t]; known {
+		w.mu.Unlock()
+		return
 	}
 	b := w.blocks[k]
 	now := time.Now()
@@ -423,10 +566,32 @@ func (w *WFP) dropped(e netEvent) {
 }
 
 func (w *WFP) judge(f *wfpFlow, again bool) {
-	pid := ownerFromTables(f.t.proto, f.t.local.Port(), f.v6)
+	pid := f.pid
+	if pid == 0 {
+		pid = ownerFromTables(f.t.proto, f.t.local.Port(), f.v6)
+	}
 	proc := w.procs.get(pid)
+	// Gone already: its start event says what it was. ETW delivers each
+	// CPU's buffer on its own, so that event may still be on its way.
+	for i := 0; (proc == nil || proc.Path == "") && pid > 4 && i < 15; i++ {
+		w.mu.Lock()
+		sp, ok := w.started[pid]
+		w.mu.Unlock()
+		if ok {
+			proc = &platform.Process{PID: int(pid)}
+			describeFile(proc, sp.path)
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 	if proc == nil && f.appID != "" {
 		proc = &platform.Process{Path: w.dosPath(f.appID)}
+	}
+	if f.appID == "" && proc != nil {
+		id := w.appID(proc.Path)
+		w.mu.Lock()
+		f.appID = id
+		w.mu.Unlock()
 	}
 	fl := platform.Flow{ID: f.id, Inbound: f.inbound, Protocol: protoName(f.t.proto), Local: f.t.local, Remote: f.t.remote,
 		Proc: proc, Self: pid != 0 && pid == w.self}
@@ -556,37 +721,54 @@ func (w *WFP) unblock(k blockKey) {
 	}
 }
 
-// housekeeping ends flows Windows no longer has, and drops block filters
-// nothing has hit for a while (the core is asked again on the next try).
+// housekeeping reports bytes, ends flows that went quiet or that Windows
+// no longer has, and drops block filters nothing has hit for a while
+// (the core is asked again on the next try).
 func (w *WFP) housekeeping(ctx context.Context) {
-	t := time.NewTicker(2 * time.Second)
+	t := time.NewTicker(time.Second)
 	defer t.Stop()
-	for {
+	for n := 0; ; n++ {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 		}
-		live := tcpConnections()
-		now := time.Now()
+		var live map[tuple]bool
+		if n%15 == 0 {
+			live = tcpConnections() // a missed disconnect
+		}
+		type stat struct {
+			id      uint64
+			in, out int64
+		}
+		var stats []stat
 		var closed []uint64
 		var stale []blockKey
+		now := time.Now()
 		w.mu.Lock()
 		for k, f := range w.flows {
-			age := now.Sub(f.at)
-			gone := false
+			if f.reported != [2]int64{f.in, f.out} {
+				f.reported = [2]int64{f.in, f.out}
+				stats = append(stats, stat{f.id, f.in, f.out})
+			}
+			var gone bool
 			switch {
 			case f.blocked:
-				gone = age > time.Minute
-			case f.t.proto == protoTCP:
-				gone = live != nil && !live[k] && age > 5*time.Second
+				gone = now.Sub(f.at) > time.Minute
+			case f.t.proto == protoUDP:
+				gone = now.Sub(f.last) > 2*time.Minute
 			default:
-				gone = age > 2*time.Minute
+				gone = live != nil && !live[k] && now.Sub(f.at) > 30*time.Second
 			}
 			if gone {
 				delete(w.flows, k)
 				delete(w.byID, f.id)
 				closed = append(closed, f.id)
+			}
+		}
+		for pid, sp := range w.started {
+			if now.Sub(sp.at) > 10*time.Minute {
+				delete(w.started, pid)
 			}
 		}
 		for k, b := range w.blocks {
@@ -595,6 +777,9 @@ func (w *WFP) housekeeping(ctx context.Context) {
 			}
 		}
 		w.mu.Unlock()
+		for _, s := range stats {
+			w.h.FlowStats(s.id, s.in, s.out)
+		}
 		for _, id := range closed {
 			w.h.FlowClosed(id)
 		}
@@ -602,9 +787,33 @@ func (w *WFP) housekeeping(ctx context.Context) {
 			w.unblock(k)
 		}
 		if n := w.lost.Swap(0); n > 0 {
-			w.Log.Warn("WFP: net events lost", "n", n)
+			w.Log.Warn("WFP: events lost", "n", n)
 		}
 	}
+}
+
+// appID is WFP's name for a program file, as filters match it.
+func (w *WFP) appID(path string) string {
+	if path == "" || path == "System" {
+		return ""
+	}
+	w.mu.Lock()
+	id, ok := w.appIDs[path]
+	w.mu.Unlock()
+	if ok {
+		return id
+	}
+	id, err := wf.AppID(path)
+	if err != nil {
+		id = ""
+	}
+	w.mu.Lock()
+	if len(w.appIDs) > 4096 {
+		clear(w.appIDs)
+	}
+	w.appIDs[path] = id
+	w.mu.Unlock()
+	return id
 }
 
 // tcpConnections lists the TCP connections Windows has, as tuples (nil

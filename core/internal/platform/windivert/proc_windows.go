@@ -67,28 +67,7 @@ func (c *procCache) get(pid uint32) *platform.Process {
 		}
 	}
 	if err == nil && !p.Platform {
-		p.Path = path
-		desc, product, company := versionInfo(path)
-		p.Name, p.Vendor = desc, company
-		if strings.HasPrefix(strings.ToLower(path), systemRoot) {
-			p.Platform = true
-			p.SigningID = strings.ToLower(filepath.Base(path))
-			if p.Vendor == "" {
-				p.Vendor = "Microsoft"
-			}
-		} else if signer := signerOf(path); signer != "" {
-			// Signed: the signer and the install folder make the app, so
-			// updates (new files, new version folders) and helper
-			// programs of the same product are the same app.
-			p.TeamID = signer
-			p.SigningID = "dir:" + installRoot(path, signer)
-			if product != "" {
-				p.Name = product
-			}
-			if p.Vendor == "" {
-				p.Vendor = signer
-			}
-		}
+		describeFile(p, path)
 	} else if err == nil {
 		p.Path = path
 	}
@@ -548,4 +527,31 @@ func isShell(path string) bool {
 		return true
 	}
 	return false
+}
+
+// describeFile fills in what the program file says: its path, name and
+// vendor, and for a signed program the app it belongs to.
+func describeFile(p *platform.Process, path string) {
+	p.Path = path
+	desc, product, company := versionInfo(path)
+	p.Name, p.Vendor = desc, company
+	if strings.HasPrefix(strings.ToLower(path), systemRoot) {
+		p.Platform = true
+		p.SigningID = strings.ToLower(filepath.Base(path))
+		if p.Vendor == "" {
+			p.Vendor = "Microsoft"
+		}
+	} else if signer := signerOf(path); signer != "" {
+		// Signed: the signer and the install folder make the app, so
+		// updates (new files, new version folders) and helper
+		// programs of the same product are the same app.
+		p.TeamID = signer
+		p.SigningID = "dir:" + installRoot(path, signer)
+		if product != "" {
+			p.Name = product
+		}
+		if p.Vendor == "" {
+			p.Vendor = signer
+		}
+	}
 }

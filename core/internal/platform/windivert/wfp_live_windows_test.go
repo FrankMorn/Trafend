@@ -63,8 +63,8 @@ func TestWFPLive(t *testing.T) {
 	if err := curl("1.1.1.1"); err != nil {
 		t.Errorf("curl 1.1.1.1 (allowed): %v", err)
 	}
-	curl("1.0.0.1") // the first try reaches the core, which drops it
-	time.Sleep(time.Second)
+	curl("1.0.0.1")             // the first try reaches the core, which drops it
+	time.Sleep(4 * time.Second) // ETW reports within a second or two
 	if err := curl("1.0.0.1"); err == nil {
 		t.Errorf("curl 1.0.0.1 got through after the core dropped it")
 	}

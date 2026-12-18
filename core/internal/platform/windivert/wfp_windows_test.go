@@ -34,3 +34,14 @@ func TestAddr4(t *testing.T) {
 		t.Errorf("addr4 = %s", got)
 	}
 }
+
+func TestImageName(t *testing.T) {
+	b := []byte{1, 0, 0, 0, 9, 9}
+	for _, r := range `\Device\HarddiskVolume3\x\curl.exe` {
+		b = append(b, byte(r), 0)
+	}
+	b = append(b, 0, 0, 7, 7)
+	if got := imageName(b); got != `\Device\HarddiskVolume3\x\curl.exe` {
+		t.Errorf("imageName = %q", got)
+	}
+}
