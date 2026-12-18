@@ -76,7 +76,7 @@ func (e *Engine) persistFindings(now time.Time, in risk.Inputs) []apitypes.RiskF
 	for _, s := range p.st.Recent() {
 		f := persist.Look(s.Entry, os.Getenv("SystemRoot"), winfw.FileInfo, exists)
 		file := f.Program.File()
-		if own != "" && strings.HasPrefix(strings.ToLower(file), own) {
+		if own != "" && strings.HasPrefix(strings.ToLower(file), own) || ownLogin(s.Entry, file) {
 			continue // Trafend's own
 		}
 		switch a, ok := byPath[strings.ToLower(f.Program.Path)]; {
@@ -114,4 +114,14 @@ func noticeFirst(f apitypes.RiskFinding) int {
 		return 0
 	}
 	return 1
+}
+
+// loginName is the name the app's 开机时启动 is written under (its app ID).
+const loginName = "app.otosan.trafend"
+
+// ownLogin is Trafend's own 开机时启动, wherever the app is run from (a
+// copy outside Program Files too): its name and its program both say so.
+func ownLogin(e persist.Entry, file string) bool {
+	return (e.Kind == persist.KindRun || e.Kind == persist.KindStartup) &&
+		strings.EqualFold(e.Name, loginName) && strings.EqualFold(filepath.Base(file), "Trafend.exe")
 }
