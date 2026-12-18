@@ -22,7 +22,7 @@ import (
 // 应用留在「待决定」里，之后还能在主窗口回答。
 
 const (
-	panelW, panelH = 340, 164
+	panelW, panelH = 340, 180
 	panelMargin    = 16
 )
 
@@ -185,21 +185,39 @@ func (st *state) panelHeight(p apitypes.Prompt) int {
 	if p.Caution != "" {
 		h += 36
 	}
-	if p.Cmdline != "" {
-		h += 18
-		if len([]rune(p.Cmdline)) > 48 {
-			h += 18 // two lines
-		}
-	}
 	if background(p) {
 		h += 36
-	} else if p.StartedBy != "" {
+	}
+	if _, ok := st.groupOf(p); ok && len(st.r.prompts) >= 2 {
+		h += 26
+	}
+	if st.promptMore == p.ID {
 		h += 18
+		if p.Cmdline != "" {
+			h += 36
+		}
+		if p.StartedBy != "" {
+			h += 18
+		}
 	}
-	if p.Expired {
-		h += 18 // the note takes two lines
-	}
+	// the note: about 22 characters a line
+	h += 18 * ((len([]rune(st.promptNote(p, 15))) - 1) / 22)
 	return h
+}
+
+// promptNote is the line above the buttons: time left, what happens then.
+func (st *state) promptNote(p apitypes.Prompt, secs int) string {
+	note := fmt.Sprintf("%d 秒后自动拒绝这次连接", secs)
+	if p.Expired {
+		note = "你不在时，这次连接已被拒绝。现在选择，下次照办"
+	} else if st.r.status.Platform == "wfp" {
+		// the first connection is cut already (design §5.3)
+		note += "，允许后它重连即可"
+	}
+	if n := len(st.r.prompts) - 1; n > 0 {
+		note += fmt.Sprintf(" · 另有 %d 项待确认", n)
+	}
+	return note
 }
 
 func (st *state) panelView(c *ui.Context) {
@@ -234,11 +252,12 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 					ui.Text(c, p.AppName).FontSize(14).FontWeight(600).SingleLine()
 					ui.Text(c, " 想要联网").FontSize(14).PreserveSpaces().Shrink(0)
 				})
-				target := "第一次联网"
-				if p.Domain != "" {
-					target = p.Domain
+				who, signed := signerLine(p)
+				col := tk.TextTertiary
+				if !signed {
+					col = tk.TextSecondary
 				}
-				ui.Text(c, target).FontSize(12).TextColor(tk.TextTertiary).SingleLine()
+				ui.Text(c, who).FontSize(12).TextColor(col).SingleLine()
 			})
 			close := ui.ButtonBase(c.Key("later")).Label("稍后决定").Size(22, 22).Radius(6).Center().
 				Cursor(ui.CursorPointer).Tooltip("稍后决定（这次先拒绝）").AlignSelf(ui.Start)
@@ -251,81 +270,110 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 				st.syncPanel()
 			}
 		})
-		note := fmt.Sprintf("%d 秒内不选，就先拒绝这一次", secs)
-		if p.Expired {
-			note = "你刚才不在，它的连接先被拒绝了。现在决定，它下次联网就照办"
-		}
-		if n := len(st.r.prompts) - 1; n > 0 {
-			note += fmt.Sprintf(" · 还有 %d 个在等", n)
-		}
-		ui.Column(c).Gap(3).Margin(0, 0, 0, 42).Children(func() {
-			st.pathLink(c, tk, p.AppPath, 12)
-			if p.Cmdline != "" {
-				ui.Text(c, p.Cmdline).FontSize(12).TextColor(tk.TextTertiary).MaxLines(2).Selectable()
+		ui.Column(c).Gap(4).Margin(0, 0, 0, 42).Children(func() {
+			target := "第一次联网"
+			if p.Domain != "" {
+				target = "连接 " + p.Domain
 			}
+			ui.Text(c, target).FontSize(13).SingleLine()
 			if background(p) {
-				ui.Text(c, "后台任务：开机或定时自己运行，你不在时也会联网。允许或拒绝后就不再问。").
+				ui.Text(c, "后台任务：开机或定时自动运行，你不在时也会联网。").
 					FontSize(12).LineHeight(1.5).TextColor(tk.TextSecondary)
-			} else if p.StartedBy != "" {
-				ui.Text(c, fromVia(viaName(p.StartedBy))).FontSize(12).TextColor(tk.TextTertiary)
 			}
 			if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
 				// recognized, but not where installed software lives
-				ui.Text(c, "它的名字像 VPN 或代理软件，但放在下载或临时文件夹里。确认是你自己装的再允许。").
+				ui.Text(c, "名字像 VPN 或代理软件，却在下载或临时文件夹里。确认是你自己装的再允许。").
 					FontSize(12).TextColor(tk.Warning)
 			}
 			if p.Caution != "" {
 				ui.Text(c, p.Caution).FontSize(12).LineHeight(1.5).TextColor(tk.Warning)
 			}
-			if strings.HasPrefix(p.AppID, "dev:") && !st.settingBool("dev.mode") {
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "开发工具不想每次都问？").FontSize(12).TextColor(tk.TextTertiary)
-					if action.Button(c, "打开开发者模式", action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
-						st.setSetting("dev.mode", true)
-					}
-				})
+			if st.promptMore == p.ID {
+				st.pathLink(c, tk, p.AppPath, 12)
+				if p.Cmdline != "" {
+					ui.Text(c, p.Cmdline).FontSize(12).TextColor(tk.TextTertiary).MaxLines(2).Selectable()
+				}
+				if p.StartedBy != "" {
+					ui.Text(c, fromVia(viaName(p.StartedBy))).FontSize(12).TextColor(tk.TextTertiary)
+				}
 			}
-			ui.Text(c, note).FontSize(12).TextColor(tk.TextTertiary)
-			if len(st.r.prompts) >= 2 {
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					if g, ok := st.groupOf(p); ok {
-						if action.Button(c.Key("group"), g.allowLabel(), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
-							Tooltip("这几个程序都有 " + g.vendor + " 经过验证的签名").Clicked() {
-							st.answerAll(g.prompts, apitypes.DecideAllow)
-						}
+			ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+				label := "查看详情"
+				if st.promptMore == p.ID {
+					label = "收起详情"
+				}
+				if action.Button(c.Key("more"), label, action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
+					if st.promptMore == p.ID {
+						st.promptMore = ""
+					} else {
+						st.promptMore = p.ID
 					}
+					st.syncPanel() // taller or shorter
+				}
+				if len(st.r.prompts) >= 2 {
 					if action.Button(c.Key("deny-all"), fmt.Sprintf("全部拒绝（%d 个）", len(st.r.prompts)), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
 						Tooltip(denyAllNote).Clicked() {
 						st.answerAll(st.r.prompts, apitypes.DecideDeny)
+					}
+				}
+			})
+			if g, ok := st.groupOf(p); ok && len(st.r.prompts) >= 2 {
+				ui.Row(c).Children(func() {
+					if action.Button(c.Key("group"), g.allowLabel(), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
+						Tooltip("这几个程序都有 " + g.vendor + " 经过验证的签名").Clicked() {
+						st.answerAll(g.prompts, apitypes.DecideAllow)
+					}
+				})
+			}
+			if strings.HasPrefix(p.AppID, "dev:") && !st.settingBool("dev.mode") {
+				ui.Row(c).Children(func() {
+					if action.Button(c, "开发工具不想每次都问？打开开发者模式", action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
+						st.setSetting("dev.mode", true)
 					}
 				})
 			}
 		})
 		ui.Box(c).Grow(1)
+		ui.Text(c, st.promptNote(p, secs)).FontSize(12).TextColor(tk.TextTertiary).Margin(0, 0, 0, 42)
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			// ticked again for every new question: unticking is a
-			// choice about this one, not a setting that sticks
-			remember := st.onceFor != p.ID
-			choice.Checkbox(c, &remember, "记住我的选择", choice.CheckboxProps{}).
-				Tooltip("勾上：以后不再问这个应用。不勾：只对这一次连接有效，下次还会问")
+			// unticked for every new question: a lasting rule is a
+			// choice made on purpose, not under a countdown
+			remember := st.rememberFor == p.ID
+			choice.Checkbox(c, &remember, "以后都这样", choice.CheckboxProps{}).
+				Tooltip("勾上：以后不再问这个应用。不勾：到它退出前有效，下次启动再问")
 			if remember {
-				st.onceFor = ""
-			} else {
-				st.onceFor = p.ID
+				st.rememberFor = p.ID
+			} else if st.rememberFor == p.ID {
+				st.rememberFor = ""
 			}
 			ui.Box(c).Grow(1)
-			deny, allow := apitypes.DecideDeny, apitypes.DecideAllow
-			if !remember {
-				deny, allow = apitypes.DecideDenyOnce, apitypes.DecideOnce
+			deny, allow := apitypes.DecideDenyOnce, apitypes.DecideOnce
+			denyLabel, allowLabel := "这次拒绝", "这次允许"
+			if remember {
+				deny, allow = apitypes.DecideDeny, apitypes.DecideAllow
+				denyLabel, allowLabel = "始终拒绝", "始终允许"
 			}
-			if action.Button(c, "拒绝", action.ButtonProps{Size: theme.Small}).Clicked() {
+			if action.Button(c, denyLabel, action.ButtonProps{Size: theme.Small}).Clicked() {
 				st.answerFromPanel(p, deny)
 			}
-			if action.Button(c, "允许", action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Clicked() {
+			if action.Button(c, allowLabel, action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Clicked() {
 				st.answerFromPanel(p, allow)
 			}
 		})
 	})
+}
+
+// signerLine says who signed the program, as far as its signature shows;
+// signed is false without a signature.
+func signerLine(p apitypes.Prompt) (string, bool) {
+	switch {
+	case p.Signer != "" && strings.ContainsAny(p.Signer, " .,") || p.Signer != "" && p.Vendor == "":
+		return "数字签名：" + p.Signer, true
+	case p.Signer != "":
+		// macOS: a team ID; the vendor name is the app's own word
+		return "有数字签名 · " + p.Vendor, true
+	}
+	return "没有数字签名，无法确认开发者", false
 }
 
 func (st *state) answerFromPanel(p apitypes.Prompt, decision string) {

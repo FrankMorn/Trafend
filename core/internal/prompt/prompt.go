@@ -83,7 +83,7 @@ func (m *Manager) Ask(app apitypes.App, domain string, timeout time.Duration, w 
 	}
 	now := m.now()
 	e = &entry{p: apitypes.Prompt{ID: newID(), AppID: appID, AppName: appName, AppPath: app.Path, Domain: domain,
-		Caution: caution(app), Created: now, Expires: now.Add(timeout), Waiting: 1}, waiters: []Waiter{w}}
+		Caution: caution(app), Signer: app.TeamID, Vendor: app.Vendor, Created: now, Expires: now.Add(timeout), Waiting: 1}, waiters: []Waiter{w}}
 	for _, f := range with {
 		f(&e.p)
 	}

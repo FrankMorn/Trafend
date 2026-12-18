@@ -24,9 +24,15 @@ func TestPromptPanel(t *testing.T) {
 	}
 	pt.Frame()
 	texts := strings.Join(pt.Texts(), " | ")
-	if !strings.Contains(texts, p.AppName) || !strings.Contains(texts, "秒内不选，就先拒绝这一次") {
+	if !strings.Contains(texts, p.AppName) || !strings.Contains(texts, "秒后自动拒绝这次连接") {
 		t.Fatalf("panel texts: %s", texts)
 	}
+	// the path is a detail
+	if err := pt.Click("查看详情"); err != nil {
+		t.Fatal(err)
+	}
+	pt.Frame()
+	texts = strings.Join(pt.Texts(), " | ")
 	if p.AppPath == "" || !strings.Contains(texts, bundlePath(p.AppPath)) {
 		t.Fatalf("panel shows no program location (%q): %s", p.AppPath, texts)
 	}
@@ -40,16 +46,13 @@ func TestPromptPanel(t *testing.T) {
 	if q, ok := st.currentPrompt(); ok && q.ID == p.ID {
 		t.Fatal("put-off prompt still asked")
 	}
-	// unticked 记住我的选择: 拒绝 denies only this time, the app stays undecided
-	if err := pt.Click("记住我的选择"); err != nil || st.onceFor == "" {
-		t.Fatalf("uncheck remember: %v", err)
-	}
+	// unticked by default: 这次拒绝 denies for this run, the app stays undecided
 	r, ok := st.currentPrompt()
 	if !ok {
 		t.Skip("only one prompt")
 	}
 	pt.Frame()
-	if err := pt.Click("拒绝"); err != nil {
+	if err := pt.Click("这次拒绝"); err != nil {
 		t.Fatal(err)
 	}
 	h.settle()
@@ -61,17 +64,17 @@ func TestPromptPanel(t *testing.T) {
 			t.Fatalf("deny-once remembered: %s is %s", a.Name, a.State)
 		}
 	}
-	// the next question has it ticked again
-	if q, ok := st.currentPrompt(); ok && st.onceFor == q.ID {
-		t.Fatal("unticked remember stuck to the next question")
-	}
-	// 允许 answers the shown prompt and remembers it
+	// 以后都这样 + 始终允许 answers the shown prompt and remembers it
 	q, ok := st.currentPrompt()
 	if !ok {
 		t.Skip("only one prompt")
 	}
 	pt.Frame()
-	if err := pt.Click("允许"); err != nil {
+	if err := pt.Click("以后都这样"); err != nil || st.rememberFor != q.ID {
+		t.Fatalf("tick remember: %v", err)
+	}
+	pt.Frame()
+	if err := pt.Click("始终允许"); err != nil {
 		t.Fatal(err)
 	}
 	h.settle()

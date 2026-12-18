@@ -118,6 +118,7 @@ type Engine struct {
 	autoAt      time.Time
 	autoBusy    bool
 	flows       map[uint64]*flowInfo
+	runs        *runChoices // once-answers, while the program runs
 	lastStatus  string
 	learnUntil  time.Time
 	stopped     bool // game mode: interception switched off
@@ -150,7 +151,7 @@ func New(opts Options) (*Engine, error) {
 		opts.Interceptor = platform.None{}
 	}
 	e := &Engine{opts: opts, log: opts.Logger, bus: runtime.NewBus(), icpt: opts.Interceptor,
-		flows: map[uint64]*flowInfo{}, selfCheck: "pending", features: features.All{}}
+		flows: map[uint64]*flowInfo{}, runs: newRunChoices(), selfCheck: "pending", features: features.All{}}
 	e.caps = e.icpt.Capabilities()
 	e.mgr.Log = e.log
 	e.mgr.Add(
@@ -1040,6 +1041,12 @@ func (e *Engine) newFlow(f platform.Flow) platform.Decision {
 		}
 		return platform.Allow
 	}
+	if res.Verdict == apitypes.Ask {
+		if allow, ok := e.runs.get(app.ID, f.Proc); ok {
+			res.Verdict, res.Reason = runReason(allow)
+			conn.Verdict, conn.Reason = res.Verdict, res.Reason
+		}
+	}
 	if res.Verdict == apitypes.Ask && e.learning() && e.learnable(f.Proc) {
 		res = e.learn(app)
 		conn.Verdict, conn.Reason = res.Verdict, res.Reason
@@ -1070,6 +1077,9 @@ func (e *Engine) ask(f platform.Flow, s verdict.Subject, conn apitypes.Connectio
 	by := e.allowedLauncher(f.Proc)
 	apply := func(o prompt.Outcome) platform.Decision {
 		v, r := outcomeVerdict(o)
+		if o.Decision == apitypes.DecideOnce || o.Decision == apitypes.DecideDenyOnce {
+			e.runs.set(s.App.ID, o.Decision == apitypes.DecideOnce, f.Proc)
+		}
 		if o.Decision == "" && by != "" {
 			v, r = apitypes.Allow, launcherReason(by)
 		}
@@ -1143,6 +1153,7 @@ func outcomeVerdict(o prompt.Outcome) (apitypes.Verdict, apitypes.Reason) {
 // appChanged closes the app's prompt and re-judges its live connections.
 func (e *Engine) appChanged(a apitypes.App) {
 	if a.State != apitypes.Undecided {
+		e.runs.clear(a.ID)
 		e.prompts.Drop(a.ID, a.State == apitypes.Allowed)
 	}
 	e.rejudge(func(fi *flowInfo) bool { return fi.subject.App.ID == a.ID }, func(fi *flowInfo) { fi.subject.App = a })

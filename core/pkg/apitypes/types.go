@@ -242,12 +242,16 @@ type Prompt struct {
 	Caution string `json:"caution,omitempty"`
 	// Cmdline and StartedBy of a script or command-line program (see
 	// Connection): which script of a toolchain is asking.
-	Cmdline   string    `json:"cmdline,omitempty"`
-	StartedBy string    `json:"startedBy,omitempty"`
-	Created   time.Time `json:"created"`
-	Expires   time.Time `json:"expires"`
-	Waiting   int       `json:"waiting"` // connections held for it
-	Expired   bool      `json:"expired"` // timed out; still answerable
+	Cmdline   string `json:"cmdline,omitempty"`
+	StartedBy string `json:"startedBy,omitempty"`
+	// Signer is who signed the program, as its signature says ("" without
+	// one); Vendor the company its own file names, which nothing checks.
+	Signer  string    `json:"signer,omitempty"`
+	Vendor  string    `json:"vendor,omitempty"`
+	Created time.Time `json:"created"`
+	Expires time.Time `json:"expires"`
+	Waiting int       `json:"waiting"` // connections held for it
+	Expired bool      `json:"expired"` // timed out; still answerable
 }
 
 // Prompt decisions.

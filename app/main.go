@@ -129,7 +129,8 @@ type state struct {
 	forceSim    bool              // -simulator
 	dataDirSet  bool              // -data given
 	quitting    atomic.Bool       // a quit is under way: windows may close
-	onceFor     string            // the prompt whose 记住我的选择 is unticked
+	rememberFor string            // the prompt whose 以后都这样 is ticked
+	promptMore  string            // the prompt showing its details
 	quietTest   string            // tests: stands in for quietReason
 	riskToldAt  time.Time         // the last risk notification
 	agRange     int               // 智能体网控: 0 today, 1 last 7 days
