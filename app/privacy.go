@@ -189,9 +189,11 @@ func (st *state) privacyVerdict(c *ui.Context, tk *theme.Tokens, r apitypes.Priv
 	}
 	now := time.Now()
 	busy := r.Running || now.Before(st.privScanAt.Add(privMinScan))
+	step := 0
 	if busy {
 		title = "正在体检…"
-		desc = privacySteps[min(int(now.Sub(st.privScanAt)/privStep), len(privacySteps)-1)]
+		step = min(int(now.Sub(st.privScanAt)/privStep), len(privacySteps)-1)
+		desc = privacySteps[step]
 		c.After(200 * time.Millisecond) // the step text moves on
 	}
 	pop := float32(-1) // the result appearing: 0→1
@@ -203,16 +205,15 @@ func (st *state) privacyVerdict(c *ui.Context, tk *theme.Tokens, r apitypes.Priv
 		ui.Row(c).Gap(16).Padding(20).AlignItems(ui.Center).Children(func() {
 			badge := ui.Box(c).Size(56, 56).Shrink(0).Center()
 			if busy {
-				badge.Draw(func(p *ui.Painter, rc ui.Rect) { radar(p, rc, tk) })
+				badge.Draw(func(p *ui.Painter, rc ui.Rect) { gateScan(p, rc, tk) })
 			} else if pop >= 0 {
 				badge.Draw(func(p *ui.Painter, rc ui.Rect) { burst(p, rc, color, pop) })
 			}
 			badge.Children(func() {
-				ic := icon
 				if busy {
-					ic, color = lucide.ScanEye(), tk.Text
+					return // the mark, drawn
 				}
-				el := ui.Icon(c, ic).FontSize(30).TextColor(color)
+				el := ui.Icon(c, icon).FontSize(30).TextColor(color)
 				if pop >= 0 {
 					s := backOut(pop)
 					el.Scale(s, s)
@@ -244,20 +245,17 @@ func (st *state) privacyVerdict(c *ui.Context, tk *theme.Tokens, r apitypes.Priv
 				case r.At.IsZero():
 					label = "开始检查"
 				}
-				if action.Button(c, label, action.ButtonProps{Size: theme.Small}).Disabled(busy).Clicked() {
+				if busy {
+					return // the title says so already
+				}
+				if action.Button(c, label, action.ButtonProps{Size: theme.Small}).Clicked() {
 					st.scanPrivacy()
 				}
 			})
 		})
 		if busy {
-			// progress: an estimate that slows down near the end, until the result is in
-			ui.Box(c).Height(2).Margin(0, 20, 0, 20).Draw(func(p *ui.Painter, rc ui.Rect) {
-				e := float64(p.Now().Sub(st.privScanAt)) / float64(8*time.Second)
-				f := float32(1-math.Exp(-2*e)) * 0.95
-				p.Fill(rc, tk.FillSecondary, 1)
-				p.Fill(ui.Rect{X: rc.X, Y: rc.Y, W: rc.W * f, H: rc.H}, tk.Text, 1)
-				p.AnimationFrameRate(60)
-			})
+			// progress: the steps the line above names
+			ui.Box(c).Height(3).Margin(0, 20, 0, 20).Draw(func(p *ui.Painter, rc ui.Rect) { scanSteps(p, rc, tk, step) })
 			ui.Box(c).Height(12)
 		}
 	})
@@ -279,24 +277,64 @@ var privacySteps = []string{
 	"马上就好…",
 }
 
-// radar is a sweep turning around the badge while the check runs.
-func radar(p *ui.Painter, rc ui.Rect, tk *theme.Tokens) {
-	cx, cy := rc.X+rc.W/2, rc.Y+rc.H/2
-	turn := float64(p.Now().UnixMilli()%1400) / 1400 * 2 * math.Pi
-	const n = 18
-	for i := range n {
-		a := turn - float64(i)*0.16
-		alpha := float32(1 - float64(i)/n)
-		rad := float32(2.6) * (0.5 + 0.5*alpha)
-		x := cx + float32(math.Cos(a))*26
-		y := cy + float32(math.Sin(a))*26
-		p.Fill(ui.Rect{X: x - rad, Y: y - rad, W: 2 * rad, H: 2 * rad}, tk.Text.Alpha(alpha*0.85), rad)
+// gateScan draws Trafend's mark, four nested arches, while the check
+// runs: a band of ink passes through them from the outside in, over and
+// over, as the check goes through the computer. Still, it is the mark.
+func gateScan(p *ui.Painter, rc ui.Rect, tk *theme.Tokens) {
+	// the mark's geometry (brand/logo-on-light.svg): viewBox 280×240,
+	// arches centred at x 140, legs from y 212 up to 120, arc height 96
+	s := min(rc.W/280, rc.H/240)
+	ox, oy := rc.X+(rc.W-280*s)/2, rc.Y+(rc.H-240*s)/2
+	base := [4]float32{0.22, 0.4, 0.62, 0.92} // outer light, inner dark, as the mark
+	k := float32(-1)
+	if !p.Preferences().ReduceMotion {
+		k = float32(p.Now().UnixMilli()%1600) / 1600 * 1.6 // 0..1.6: the band, then a pause
+		p.AnimationFrameRate(60)
 	}
-	// a soft pulse behind the eye
-	b := float32(0.5 + 0.5*math.Sin(float64(p.Now().UnixMilli())/500))
-	g := 14 + 4*b
-	p.Fill(ui.Rect{X: cx - g, Y: cy - g, W: 2 * g, H: 2 * g}, tk.FillTertiary.Alpha(0.6+0.4*b), g)
-	p.AnimationFrameRate(60)
+	for i, a := range [4]float32{112, 86, 60, 34} {
+		pts := [][2]float32{{140 - a, 212}, {140 - a, 120}}
+		for n := 1; n < 24; n++ {
+			t := math.Pi * float64(n) / 24
+			pts = append(pts, [2]float32{140 - a*float32(math.Cos(t)), 120 - 96*float32(math.Sin(t))})
+		}
+		pts = append(pts, [2]float32{140 + a, 120}, [2]float32{140 + a, 212})
+		for n := range pts {
+			pts[n] = [2]float32{ox + pts[n][0]*s, oy + pts[n][1]*s}
+		}
+		alpha := base[i]
+		if k >= 0 {
+			// the band: arch i is reached at k = i/4 and fades after
+			d := k - float32(i)/4
+			if d >= 0 && d < 0.5 {
+				alpha += (1 - alpha) * float32(math.Sin(float64(d/0.5)*math.Pi))
+			}
+		}
+		p.StrokePolyline(pts, 16*s, tk.Text.Alpha(alpha))
+	}
+}
+
+// scanSteps is the progress under the check: one segment per step it
+// says it is on, filled as they pass, the current one breathing.
+func scanSteps(p *ui.Painter, rc ui.Rect, tk *theme.Tokens, cur int) {
+	n := len(privacySteps)
+	const gap = 4
+	w := (rc.W - gap*float32(n-1)) / float32(n)
+	breathe := float32(0.55)
+	if !p.Preferences().ReduceMotion {
+		breathe = 0.35 + 0.4*float32(0.5+0.5*math.Sin(float64(p.Now().UnixMilli())/260))
+		p.AnimationFrameRate(30)
+	}
+	for i := range n {
+		r := ui.Rect{X: rc.X + float32(i)*(w+gap), Y: rc.Y, W: w, H: rc.H}
+		switch {
+		case i < cur:
+			p.Fill(r, tk.Text, rc.H/2)
+		case i == cur:
+			p.Fill(r, tk.Text.Alpha(breathe), rc.H/2)
+		default:
+			p.Fill(r, tk.FillSecondary, rc.H/2)
+		}
+	}
 }
 
 // burst is a ring that spreads from the result as it appears.
