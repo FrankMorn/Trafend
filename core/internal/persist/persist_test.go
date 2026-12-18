@@ -160,6 +160,7 @@ func TestUpdate(t *testing.T) {
 }
 
 func TestFinding(t *testing.T) {
+	t.Setenv("SystemRoot", `C:\Windows`) // %SystemRoot% in commands, on any OS
 	info := func(signer, company string) FileInfo {
 		return func(string) (string, string, string) { return signer, "", company }
 	}
