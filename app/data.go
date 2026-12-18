@@ -159,6 +159,7 @@ func (st *state) attach(c *client.Client) {
 	}
 	sub(apitypes.TSettings, func(string, json.RawMessage) { st.loadSettings() })
 	sub(apitypes.TRisk, func(_ string, data json.RawMessage) { st.riskEvent(data) })
+	sub(apitypes.TDiagnose, func(_ string, data json.RawMessage) { st.diagnoseEvent(data) })
 	sub(apitypes.TPrivacy, func(ev string, data json.RawMessage) { st.privacyEvent(ev, data); st.trayChanged() })
 	sub(apitypes.TLog, func(_ string, data json.RawMessage) {
 		st.r.dirty = true

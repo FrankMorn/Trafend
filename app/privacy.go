@@ -268,6 +268,10 @@ func (st *state) privacyVerdict(c *ui.Context, tk *theme.Tokens, r apitypes.Priv
 						st.toast("已复制", "用户名、电脑名、邮箱和 IP 已隐去，可粘贴给任一 AI 助手逐项分析。")
 					}
 				}
+				if !busy && !r.At.IsZero() && action.Button(c, "导出报告", action.ButtonProps{Size: theme.Small}).
+					Tooltip("把所有还没确认的发现存成 Markdown 文件到「下载」").Clicked() {
+					st.exportReport(st.openFindings())
+				}
 				label := "重新检查"
 				switch {
 				case busy:
@@ -460,6 +464,9 @@ func (st *state) privacyFinding(c *ui.Context, tk *theme.Tokens, f apitypes.Priv
 						q.appID, q.rng = f.AppID, "7d"
 						st.openLog(q)
 					}
+				}
+				if action.Button(c, "导出报告", action.ButtonProps{Size: theme.Small}).Tooltip("存成 Markdown 文件到「下载」，可以发给 IT 或留档").Clicked() {
+					st.exportReport([]reportItem{privacyItem(f)})
 				}
 				ui.Box(c).Grow(1)
 				if n := len(f.Evidence); n > 0 {
