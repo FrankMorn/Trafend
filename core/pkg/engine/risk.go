@@ -310,6 +310,7 @@ func (e *Engine) runRisk(ctx context.Context) {
 	}
 	out := risk.Analyze(in)
 	out.Findings = withPersist(out.Findings, e.persistFindings(now, in))
+	out.Findings = append(out.Findings, e.netFindings(in.Alerts)...)
 	for _, f := range out.Flags {
 		var err error
 		switch {

@@ -760,3 +760,58 @@ type ExposureFinding struct {
 	Port    int    `json:"port,omitempty"`
 	Acked   bool   `json:"acked,omitempty"`
 }
+
+// ---- netenv (网络环境与局域网设备) ----
+
+// What the user calls a network.
+const (
+	NetHome   = "home"   // 家庭
+	NetWork   = "work"   // 公司
+	NetPublic = "public" // 公共
+)
+
+// Network environment methods and topic.
+const (
+	MNetEnv        = "netenv.get"     // → NetEnv
+	MNetEnvSetType = "netenv.setType" // {id, type: home|work|public|""} → NetEnv
+	TNetEnv        = "netenv"         // the current network or its devices changed (event "update", data NetEnv)
+)
+
+// NetEnv is the network this computer is on now and the devices seen on it.
+type NetEnv struct {
+	Network   *NetProfile `json:"network,omitempty"` // nil: offline, or not read yet
+	Devices   []LANDevice `json:"devices,omitempty"` // the router first, then by address
+	Tightened bool        `json:"tightened"`         // public network: connections coming in are blocked
+	Learning  bool        `json:"learning"`          // the network's usual devices are still being learnt
+}
+
+// NetProfile is one network, remembered by its router's hardware address
+// and its Wi-Fi name.
+type NetProfile struct {
+	ID         string    `json:"id"`
+	Name       string    `json:"name"` // the Wi-Fi name, else Windows' name for it
+	SSID       string    `json:"ssid,omitempty"`
+	Wireless   bool      `json:"wireless,omitempty"`
+	Interface  string    `json:"interface,omitempty"`
+	Local      string    `json:"local,omitempty"` // this computer's address/prefix
+	Gateway    string    `json:"gateway"`
+	GatewayMAC string    `json:"gatewayMac"`
+	DNS        []string  `json:"dns,omitempty"`
+	Category   string    `json:"category,omitempty"` // Windows: public, private, domain
+	Type       string    `json:"type"`               // home, work, public
+	TypeSet    bool      `json:"typeSet,omitempty"`  // chosen by the user (else from Windows)
+	First      time.Time `json:"first,omitzero"`
+}
+
+// LANDevice is a device seen on the local network (from the neighbour
+// table: nothing is scanned).
+type LANDevice struct {
+	IP      string    `json:"ip"`
+	MAC     string    `json:"mac"`
+	Random  bool      `json:"random,omitempty"`  // a made-up address (a phone's privacy feature)
+	Gateway bool      `json:"gateway,omitempty"` // the router
+	Online  bool      `json:"online,omitempty"`  // reachable just now
+	New     bool      `json:"new,omitempty"`     // joined in the last day, after the usual set was learnt
+	First   time.Time `json:"first,omitzero"`
+	Last    time.Time `json:"last,omitzero"`
+}

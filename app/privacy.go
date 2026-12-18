@@ -24,6 +24,7 @@ import (
 var privacyGroups = []struct{ key, title, desc string }{
 	{"probe", "外部探测", "端口扫描和反复尝试登录本机"},
 	{"exposure", "对外开放", "其他设备能连接的端口，以及路由器转发到互联网的端口"},
+	{"network", "网络环境", "当前网络的网关与 DNS，以及网关冒充和 DNS 篡改"},
 	{"monitor", "监控和管控软件", "员工监控、终端管控、数据防泄漏、家长控制和间谍软件"},
 	{"https", "HTTPS 解密", "加密连接是否被中途解密查看"},
 	{"remote", "远程控制和设备管理", "他人能否远程连入，或由组织统一管理"},
@@ -128,8 +129,11 @@ func (st *state) privacyPage(c *ui.Context, tk *theme.Tokens) {
 				}
 				st.riskGroup(c, tk, g.title, g.desc, "定期检查启动项、启动文件夹、系统服务和计划任务，新增的会列在这里", persisting)
 				continue
+			case "network":
+				st.netenvSection(c, tk, g.title, g.desc)
+				continue
 			case "behavior":
-				st.riskGroup(c, tk, g.title, g.desc, checked, func(f apitypes.RiskFinding) bool { return !probing(f) && !persisting(f) })
+				st.riskGroup(c, tk, g.title, g.desc, checked, func(f apitypes.RiskFinding) bool { return !probing(f) && !persisting(f) && !netFinding(f) })
 				continue
 			}
 			ui.Column(c).Margin(28, 0, 0, 0).Gap(10).Children(func() {

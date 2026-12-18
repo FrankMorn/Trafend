@@ -116,7 +116,9 @@ func (st *state) homePage(c *ui.Context, tk *theme.Tokens) {
 				}
 			}
 		})
-		ui.Text(c, s.Text).FontSize(14).TextColor(tk.TextTertiary).Margin(4, 0, 24, 0)
+		ui.Text(c, s.Text).FontSize(14).TextColor(tk.TextTertiary).Margin(4, 0, 0, 0)
+		st.netLine(c, tk)
+		ui.Box(c).Height(24)
 		st.interceptBanner(c)
 		st.updateBanner(c)
 		st.learningBanner(c, s)

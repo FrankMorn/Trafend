@@ -41,6 +41,8 @@ const (
 	DevMode         = "dev.mode"             // toolchains reach package registries without asking
 	RiskEnabled     = "risk.enabled"         // the behaviour analysis (连接风险)
 	RiskAlerts      = "risk.alerts"          // how much it says: few, normal, many
+	// 网络环境
+	NetPublicTighten = "netenv.publicTighten" // on a network called 公共, block connections coming in
 )
 
 // Presets.
@@ -86,6 +88,8 @@ var Registry = []Option{
 			{Value: "few", Label: "较低", Help: "仅提醒定时上报和大量上传"},
 			{Value: "normal", Label: "正常"},
 			{Value: "many", Label: "较高", Help: "阈值减半，新目的地等细微变化也提醒"}}},
+	{Key: NetPublicTighten, Type: "bool", Category: "保护", Label: "在公共网络上自动收紧", Default: true,
+		Help: "连接标为公共的网络时，阻止其他设备主动连入本机，系统组件除外"},
 	{Key: ListMalware, Type: "bool", Category: "拦截", Label: "拦截恶意网站", Help: "钓鱼、诈骗和传播恶意软件的网站", Default: true, PerApp: true},
 	{Key: ListAds, Type: "bool", Category: "拦截", Label: "拦截广告与追踪", Help: "国内外的广告、统计与追踪服务", Default: true, PerApp: true,
 		Presets: map[string]any{Relaxed: false}},
