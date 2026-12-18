@@ -15,8 +15,8 @@ import (
 func sampleDiag(kind string) apitypes.DiagnoseReport {
 	ok := apitypes.DiagOK
 	r := apitypes.DiagnoseReport{ID: "snap-" + kind, Started: time.Now(), Done: true, State: ok, Title: "网络正常",
-		Detail: "如果某个应用还是连不上，在上面输入它的名字再查一次。"}
-	network := apitypes.DiagnoseStep{Key: "network", Title: "网络连接", State: ok, Line: "Wi‑Fi「WLAN」 已连接，路由器 192.168.1.1 有回应（3 毫秒）"}
+		Detail: "如果某个应用还是连不上，在下面输入它的名字再查一次。"}
+	network := apitypes.DiagnoseStep{Key: "network", Title: "网络连接", State: ok, Line: "Wi‑Fi「WLAN」已连接，路由器 192.168.1.1 有回应（3 毫秒）"}
 	dns := apitypes.DiagnoseStep{Key: "dns", Title: "DNS 解析", State: ok, Line: "解析正常 · Cloudflare，已加密，回应用时 24 毫秒",
 		Items: []apitypes.DiagnoseItem{{State: ok, Text: "www.baidu.com", Detail: "1 毫秒"}, {State: ok, Text: "www.microsoft.com", Detail: "1 毫秒"},
 			{State: ok, Text: "www.apple.com", Detail: "2 毫秒"}, {State: ok, Text: "DNS 服务商：Cloudflare", Detail: "24 毫秒"}}}
@@ -88,7 +88,7 @@ func TestDiagnosePage(t *testing.T) {
 	h.settle()
 	h.must("被 Trafend 挡住了")
 	h.must("允许此应用")
-	h.click("记录") // the breadcrumb goes back to the log
+	h.click(navLabel("log")) // the breadcrumb goes back to the log
 	if st.route.page != "log" {
 		t.Fatalf("breadcrumb: %q", st.route.page)
 	}
@@ -111,7 +111,7 @@ func TestReportMarkdown(t *testing.T) {
 	md := reportMarkdown(reportData{at: at, os: "Windows 11（版本 26300）", version: "0.1.1", items: []reportItem{it, privacyItem(samplePrivacy().Findings[0])}}, newRedactor())
 	for _, want := range []string{
 		"# Trafend 安全报告", "时间范围：2026-12-12 00:00 至 2026-12-18 18:30", "Windows 11（版本 26300）", "Trafend 版本：0.1.1",
-		"## 1. 每 5 分钟往同一个地址发一次数据", "连接风险 · 建议看看", "%USERPROFILE%", "<邮箱>",
+		"## 1. 每 5 分钟向同一地址发送数据", "连接风险 · 建议看看", "%USERPROFILE%", "<邮箱>",
 		"这个应用现在：允许联网", "最近 7 天相关的连接 120 次：放行 118 次，拦截 2 次", "最新 3 条",
 		"report.example-cdn.net:443", "<内网IP>:8080", "203.0.113.9:443", `超出允许的范围 \| 局域网`,
 		"## 2. 深信服 EDR", "隐私体检 · 终端管控", "能看到：运行的程序", "没有自动拦截",

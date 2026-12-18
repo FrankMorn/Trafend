@@ -254,7 +254,7 @@ func (st *state) header(c *ui.Context, tk *theme.Tokens) {
 		}
 	case "diagnose":
 		nav.Breadcrumb(c, nav.BreadcrumbProps{Items: []nav.BreadcrumbItem{
-			{Title: "记录", OnClick: func() { st.goTo(route{page: "log"}) }},
+			{Title: navLabel("log"), OnClick: func() { st.goTo(route{page: "log"}) }},
 			{Title: "网络诊断"},
 		}}).PaddingX(4)
 	case "app":

@@ -72,9 +72,9 @@ func networkStep(f Facts) apitypes.DiagnoseStep {
 	web := webOK(f)
 	switch {
 	case f.Gateway.ok():
-		s.State, s.Line = apitypes.DiagOK, fmt.Sprintf("%s 已连接，路由器 %s 有回应（%s）", name, f.Gateway.Name, ms(f.Gateway.Latency))
+		s.State, s.Line = apitypes.DiagOK, fmt.Sprintf("%s已连接，路由器 %s 有回应（%s）", name, f.Gateway.Name, ms(f.Gateway.Latency))
 	case web:
-		s.State, s.Line = apitypes.DiagOK, name+" 已连接"
+		s.State, s.Line = apitypes.DiagOK, name+"已连接"
 	case f.LinksKnown && len(f.Links) == 0:
 		s.State, s.Line = apitypes.DiagFail, "Wi‑Fi 和网线都没有连上。"
 	case f.LinksKnown && link.Gateway == "":
@@ -213,10 +213,10 @@ var reasonLabels = map[string]string{
 	apitypes.DeciderAppOff:     "应用已拒绝联网",
 	apitypes.DeciderBypass:     "绕过 DNS",
 	apitypes.DeciderScope:      "超出允许的范围",
-	apitypes.DeciderPromptMiss: "等你决定时拦下",
+	apitypes.DeciderPromptMiss: "待决定期间拦截",
 	apitypes.DeciderUpstream:   "DNS 服务商拦截",
 	apitypes.DeciderRebind:     "指向局域网",
-	apitypes.DeciderUnknown:    "认不出的程序",
+	apitypes.DeciderUnknown:    "无法识别的程序",
 	apitypes.DeciderRules:      "你设的网站规则",
 	apitypes.DeciderKill:       "断网开关",
 }
@@ -516,5 +516,5 @@ func verdict(f Facts, steps []apitypes.DiagnoseStep, query string) (state, title
 		}
 		return worst, fmt.Sprintf("网络可用，有 %d 处值得留意", warns), detail
 	}
-	return apitypes.DiagOK, "网络正常", "如果某个应用还是连不上，在上面输入它的名字再查一次。"
+	return apitypes.DiagOK, "网络正常", "如果某个应用还是连不上，在下面输入它的名字再查一次。"
 }

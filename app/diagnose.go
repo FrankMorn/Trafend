@@ -269,3 +269,13 @@ func (st *state) diagAct(a apitypes.DiagnoseAction) {
 		}
 	}
 }
+
+// navLabel is a page's name in the side bar.
+func navLabel(key string) string {
+	for _, n := range navItems {
+		if n.key == key {
+			return n.label
+		}
+	}
+	return key
+}

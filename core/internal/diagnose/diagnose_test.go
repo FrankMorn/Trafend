@@ -19,12 +19,12 @@ func good() Facts {
 	return Facts{
 		LinksDone: true, LinksKnown: true, Links: []Link{{Name: "WLAN", Kind: "wifi", Gateway: "192.168.1.1"}},
 		GatewayDone: true, Gateway: Probe{Name: "192.168.1.1", Latency: 3 * time.Millisecond},
-		DNSDone: true,
-		Resolve: []Probe{{Name: "www.baidu.com", Latency: 20 * time.Millisecond}, {Name: "www.apple.com", Latency: 30 * time.Millisecond}},
-		Upstream: Probe{Name: "Cloudflare", Latency: 25 * time.Millisecond},
-		DNS:      DNSState{Provider: "Cloudflare", Encrypted: true, SelfCheck: "ok"},
-		WebDone:  true,
-		Web:      []Probe{{Name: "www.msftconnecttest.com", Latency: 80 * time.Millisecond}, {Name: "www.baidu.com", Latency: 40 * time.Millisecond}},
+		DNSDone:     true,
+		Resolve:     []Probe{{Name: "www.baidu.com", Latency: 20 * time.Millisecond}, {Name: "www.apple.com", Latency: 30 * time.Millisecond}},
+		Upstream:    Probe{Name: "Cloudflare", Latency: 25 * time.Millisecond},
+		DNS:         DNSState{Provider: "Cloudflare", Encrypted: true, SelfCheck: "ok"},
+		WebDone:     true,
+		Web:         []Probe{{Name: "www.msftconnecttest.com", Latency: 80 * time.Millisecond}, {Name: "www.baidu.com", Latency: 40 * time.Millisecond}},
 		TrafendDone: true, Trafend: TrafendState{Status: apitypes.Status{Level: apitypes.Green}, Window: 2 * time.Minute},
 		RatesDone: true, Rates: []AppRate{{AppID: "c", Name: "Chrome", In: 10 << 10, Out: 1 << 10}},
 	}
