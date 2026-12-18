@@ -25,7 +25,7 @@ func (st *state) dialogs(c *ui.Context, tk *theme.Tokens) {
 					label string
 					min   int
 				}{{"15 分钟", 15}, {"1 小时", 60}, {"直到我手动恢复", 0}} {
-					if action.Button(c.Key(o.label), o.label, action.ButtonProps{}).AlignSelf(ui.Stretch).Clicked() {
+					if action.Button(c.Key(o.label), o.label, action.ButtonProps{}).AlignSelf(ui.Stretch).FontWeight(400).Clicked() {
 						st.pause(o.min)
 						st.pauseOpen = false
 					}
@@ -37,7 +37,7 @@ func (st *state) dialogs(c *ui.Context, tk *theme.Tokens) {
 						label string
 						min   int
 					}{{"游戏模式：3 小时", 180}, {"游戏模式：直到我手动恢复", 0}} {
-						if action.Button(c.Key(o.label), o.label, action.ButtonProps{}).AlignSelf(ui.Stretch).Clicked() {
+						if action.Button(c.Key(o.label), o.label, action.ButtonProps{}).AlignSelf(ui.Stretch).FontWeight(400).Clicked() {
 							st.stopAll(o.min)
 							st.pauseOpen = false
 						}
