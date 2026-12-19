@@ -77,7 +77,7 @@ func TestMeteredSwitch(t *testing.T) {
 	a := ordinaryApp(t, h)
 	h.must("需在设置中开启「计费网络时暂停后台大流量应用」后生效")
 	h.click("计费网络时暂停 " + a.Name)
-	if !st.meteredPaused(a.ID) {
+	if !h.waitFor(func() bool { return st.meteredPaused(a.ID) }) {
 		t.Fatalf("not paused: %+v", st.tm.metered)
 	}
 	st.goTo(route{page: "settings"})

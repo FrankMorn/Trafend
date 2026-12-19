@@ -15,6 +15,7 @@ func TestPromptPanel(t *testing.T) {
 	h := newHarness(t, true)
 	st := h.st
 	pt := ui.NewTester(st.panelView, panelW, panelH)
+	h.waitFor(func() bool { _, ok := st.currentPrompt(); return ok })
 	p, ok := st.currentPrompt()
 	if !ok {
 		t.Fatal("no prompt to ask")

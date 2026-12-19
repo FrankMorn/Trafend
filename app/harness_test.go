@@ -98,6 +98,18 @@ func (h *harness) settle() {
 	h.tt.Frame()
 }
 
+// waitFor settles until ok holds, up to ten seconds: the simulated core
+// answers when it answers, slower on a busy CI runner.
+func (h *harness) waitFor(ok func() bool) bool {
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); {
+		if ok() {
+			return true
+		}
+		h.settle()
+	}
+	return ok()
+}
+
 func (h *harness) click(label string) {
 	h.t.Helper()
 	if err := h.tt.Click(label); err != nil {
