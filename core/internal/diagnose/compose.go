@@ -26,7 +26,7 @@ func Compose(f Facts, app string) apitypes.DiagnoseReport {
 	name := appName(f.Trafend, app)
 	steps := []apitypes.DiagnoseStep{networkStep(f), dnsStep(f), internetStep(f), trafendStep(f, app, name), bandwidthStep(f)}
 	r := apitypes.DiagnoseReport{Query: name, Steps: steps}
-	r.State, r.Title, r.Detail = verdict(f, steps, name)
+	r.State, r.Title, r.Detail = verdict(f, steps, name, app)
 	return r
 }
 
@@ -60,13 +60,18 @@ func networkStep(f Facts) apitypes.DiagnoseStep {
 	}
 	var link Link
 	for _, l := range f.Links {
-		if l.Gateway != "" {
+		if l.Gateway != "" && l.Kind != "vpn" {
 			link = l
 			break
 		}
 	}
-	if link.Name == "" && len(f.Links) > 0 {
-		link = f.Links[0]
+	if link.Name == "" {
+		for _, l := range f.Links {
+			if l.Kind != "vpn" {
+				link = l
+				break
+			}
+		}
 	}
 	name := "网络"
 	if link.Name != "" {
@@ -78,7 +83,9 @@ func networkStep(f Facts) apitypes.DiagnoseStep {
 		s.State, s.Line = apitypes.DiagOK, fmt.Sprintf("%s已连接，路由器 %s 有回应（%s）", name, f.Gateway.Name, ms(f.Gateway.Latency))
 	case web:
 		s.State, s.Line = apitypes.DiagOK, name+"已连接"
-	case f.LinksKnown && len(f.Links) == 0:
+	case f.LinksKnown && link.Name == "" && adapterFault(f) != "":
+		s.State, s.Line = apitypes.DiagFail, adapterFault(f)
+	case f.LinksKnown && link.Name == "":
 		s.State, s.Line = apitypes.DiagFail, "Wi‑Fi 和网线都没有连上。"
 	case f.LinksKnown && link.Gateway == "":
 		s.State, s.Line = apitypes.DiagFail, "已连接"+name+"，但没有拿到网关地址。断开重连这个网络，或重启路由器。"
@@ -87,7 +94,84 @@ func networkStep(f Facts) apitypes.DiagnoseStep {
 	default:
 		s.State, s.Line = apitypes.DiagFail, fmt.Sprintf("连不上路由器 %s。看看 Wi‑Fi 信号或网线，或重启路由器。", f.Gateway.Name)
 	}
+	if v, ok := vpnDefault(f); ok && s.State == apitypes.DiagOK {
+		s.Line += "，上网流量经 VPN「" + v + "」转发"
+	}
+	for _, l := range f.Links {
+		if l.Kind != "vpn" {
+			continue
+		}
+		detail := "只转发部分流量，如公司内网"
+		if l.Default {
+			detail = "上网流量都经它转发：连不上或变慢时，先断开它再试"
+		}
+		s.Items = append(s.Items, apitypes.DiagnoseItem{State: apitypes.DiagOK, Text: "VPN「" + l.Name + "」已连接", Detail: detail})
+	}
+	for _, a := range f.Adapters {
+		if a.Problem == ProblemDisabled && link.Name != "" && !a.VPN {
+			continue // a spare adapter turned off, while another one works
+		}
+		text, detail := adapterProblem(a)
+		s.Items = append(s.Items, apitypes.DiagnoseItem{State: apitypes.DiagWarn, Text: text, Detail: detail})
+	}
 	return s
+}
+
+// vpnDefault is the VPN that carries the traffic to the internet.
+func vpnDefault(f Facts) (string, bool) {
+	for _, l := range f.Links {
+		if l.Kind == "vpn" && l.Default {
+			return l.Name, true
+		}
+	}
+	return "", false
+}
+
+// problemText are Device Manager's problem codes seen with network
+// adapters, in words.
+var problemText = map[int]string{
+	1:  "配置不正确",
+	3:  "驱动可能已损坏",
+	10: "设备无法启动",
+	18: "需要重新安装驱动",
+	28: "没有安装驱动",
+	31: "驱动无法加载",
+	39: "驱动已损坏或丢失",
+	43: "设备报告了故障",
+	52: "驱动的数字签名无法验证",
+}
+
+// adapterProblem is an adapter's problem and what to do.
+func adapterProblem(a Adapter) (text, detail string) {
+	kind := "网卡"
+	if a.VPN {
+		kind = "VPN 网卡"
+	}
+	if a.Problem == ProblemDisabled {
+		return kind + "「" + a.Name + "」已被禁用", "在「设置 → 网络和 Internet → 高级网络设置」中启用"
+	}
+	why := cmp.Or(problemText[a.Problem], "驱动出错")
+	detail = "在设备管理器中更新或重新安装它的驱动，或重启电脑"
+	if a.VPN {
+		detail = "重新安装这个 VPN 软件，或重启电脑"
+	}
+	return fmt.Sprintf("%s「%s」%s（代码 %d）", kind, a.Name, why, a.Problem), detail
+}
+
+// adapterFault is why there is no link, when a hardware adapter has a
+// problem.
+func adapterFault(f Facts) string {
+	for _, a := range f.Adapters {
+		if a.VPN {
+			continue
+		}
+		if a.Problem == ProblemDisabled {
+			return "网卡「" + a.Name + "」已被禁用，在「设置 → 网络和 Internet → 高级网络设置」中启用。"
+		}
+		text, _ := adapterProblem(a)
+		return text + "，无法联网。在设备管理器中更新或重新安装它的驱动，或重启电脑。"
+	}
+	return ""
 }
 
 // ---- 2. DNS ----
@@ -222,6 +306,9 @@ var reasonLabels = map[string]string{
 	apitypes.DeciderUnknown:    "无法识别的程序",
 	apitypes.DeciderRules:      "你设的网站规则",
 	apitypes.DeciderKill:       "断网开关",
+	apitypes.DeciderMetered:    "计费网络上暂停联网",
+	apitypes.DeciderSchedule:   "不在允许联网的时间",
+	apitypes.ListTelemetry:     "遥测拦截",
 }
 
 func reasonKey(c apitypes.Connection) string { return cmp.Or(c.Reason.List, c.Reason.Decider) }
@@ -230,7 +317,7 @@ func reasonKey(c apitypes.Connection) string { return cmp.Or(c.Reason.List, c.Re
 // break anything. The others often are why something does not connect.
 func expected(key string) bool {
 	switch key {
-	case apitypes.ListAds, apitypes.ListMalware, apitypes.ListAdult, apitypes.DeciderUpstream:
+	case apitypes.ListAds, apitypes.ListMalware, apitypes.ListAdult, apitypes.ListTelemetry, apitypes.DeciderUpstream:
 		return true
 	}
 	return false
@@ -241,19 +328,41 @@ func blockAction(key, appID, domain string) *apitypes.DiagnoseAction {
 	switch key {
 	case apitypes.ListAds, apitypes.ListAdult:
 		if domain != "" {
-			return &apitypes.DiagnoseAction{Kind: "allowSite", Label: "放行此网站", Domain: domain}
+			return &apitypes.DiagnoseAction{Kind: "allowSite", Label: "始终放行此网站", Domain: domain}
 		}
 	case apitypes.ListMalware:
 		return nil // not one click away
 	case apitypes.DeciderAppOff, apitypes.DeciderPromptMiss, apitypes.DeciderUnknown:
-		return &apitypes.DiagnoseAction{Kind: "allowApp", Label: "允许此应用", AppID: appID}
+		return &apitypes.DiagnoseAction{Kind: "allowApp", Label: "始终允许", AppID: appID}
 	case apitypes.DeciderUpstream:
 		return &apitypes.DiagnoseAction{Kind: "settings", Label: "打开设置"}
+	case apitypes.DeciderMetered:
+		return &apitypes.DiagnoseAction{Kind: "settings", Label: "计费网络设置"}
+	case apitypes.DeciderSchedule:
+		return &apitypes.DiagnoseAction{Kind: "openApp", Label: "查看联网时间", AppID: appID}
+	case apitypes.ListTelemetry:
+		return &apitypes.DiagnoseAction{Kind: "settings", Label: "遥测设置"}
 	}
 	if appID != "" {
-		return &apitypes.DiagnoseAction{Kind: "openApp", Label: "管理它的联网", AppID: appID}
+		return &apitypes.DiagnoseAction{Kind: "openApp", Label: "管理联网权限", AppID: appID}
 	}
 	return nil
+}
+
+// past reports a block the app's permission no longer gives: switched
+// off, or stopped while undecided, and allowed since.
+func past(t TrafendState, app, key string) bool {
+	switch key {
+	case apitypes.DeciderAppOff, apitypes.DeciderPromptMiss, apitypes.DeciderUnknown:
+	default:
+		return false
+	}
+	for _, a := range t.Apps {
+		if a.ID == app {
+			return a.State == apitypes.Allowed
+		}
+	}
+	return false
 }
 
 // matches reports an app ID within the scope ("" is every app).
@@ -315,7 +424,7 @@ func trafendStep(f Facts, query, name string) apitypes.DiagnoseStep {
 		if p.Domain != "" {
 			detail = "想连接 " + p.Domain + "，在等你决定"
 		}
-		warn(p.AppName+" · 待决定", detail, &apitypes.DiagnoseAction{Kind: "answer", Label: "允许", PromptID: p.ID, AppID: p.AppID})
+		warn(p.AppName+" · 待决定", detail, &apitypes.DiagnoseAction{Kind: "answer", Label: "始终允许", PromptID: p.ID, AppID: p.AppID})
 		s.Items[len(s.Items)-1].AppID = why(query, p.AppID)
 	}
 	// apps switched off, when asked about one
@@ -331,7 +440,7 @@ func trafendStep(f Facts, query, name string) apitypes.DiagnoseStep {
 		for _, a := range t.Apps {
 			if a.State == apitypes.Denied && !shown[a.ID] && matches(query, a.ID) {
 				denied++
-				warn(a.Name+" · 应用已拒绝", "你关掉了它的联网", &apitypes.DiagnoseAction{Kind: "allowApp", Label: "允许此应用", AppID: a.ID})
+				warn(a.Name+" · 应用已拒绝", "你关掉了它的联网", &apitypes.DiagnoseAction{Kind: "allowApp", Label: "始终允许", AppID: a.ID})
 			}
 		}
 	}
@@ -356,20 +465,35 @@ func trafendStep(f Facts, query, name string) apitypes.DiagnoseStep {
 			order = append(order, g)
 		}
 		g.n++
+		if c.Start.After(g.last) {
+			g.last = c.Start
+		}
 		d := cmp.Or(c.Domain, c.RemoteIP)
 		if d != "" && !slices.Contains(g.domains, d) {
 			g.domains = append(g.domains, d)
 		}
 	}
 	slices.SortStableFunc(order, func(a, b *group) int {
-		// what may break something first, then the most
+		// what may break something first, then the most; what no longer
+		// applies last
+		if x, y := past(t, a.app, a.key), past(t, b.app, b.key); x != y {
+			return cmpBool(x, y)
+		}
 		if x, y := expected(a.key), expected(b.key); x != y {
 			return cmpBool(x, y)
 		}
 		return b.n - a.n
 	})
-	surprising, routine := 0, 0
+	surprising, routine, earlier := 0, 0, 0
 	for i, g := range order {
+		if past(t, g.app, g.key) {
+			earlier++
+			if i < 8 {
+				s.Items = append(s.Items, apitypes.DiagnoseItem{State: apitypes.DiagOK, Text: g.name + " · 之前被拦截：" + reasonLabels[g.key],
+					Detail: fmt.Sprintf("%d 次，最后在 %s · 现已允许联网", g.n, g.last.Format("15:04")), AppID: why(query, g.app)})
+			}
+			continue
+		}
 		if expected(g.key) && query == "" {
 			routine += g.n
 		} else {
@@ -413,11 +537,14 @@ func trafendStep(f Facts, query, name string) apitypes.DiagnoseStep {
 	case surprising > 0:
 		s.State, s.Line = apitypes.DiagWarn, fmt.Sprintf("%s有 %d 类连接被拦下，可能有功能因此用不了。", win, surprising)
 	case query != "":
-		s.State, s.Line = apitypes.DiagOK, win+"没有拦截「"+name+"」的连接。"
+		s.State, s.Line = apitypes.DiagOK, win+"记录中没有拦截「"+name+"」的连接。"
+		if earlier > 0 {
+			s.Line = "「" + name + "」现已允许联网，" + win + "的拦截发生在允许之前。"
+		}
 	case routine > 0:
-		s.State, s.Line = apitypes.DiagOK, fmt.Sprintf("%s拦下 %d 次广告和恶意网站，不影响正常使用。", win, routine)
+		s.State, s.Line = apitypes.DiagOK, fmt.Sprintf("%s拦下 %d 次广告和恶意网站，通常不影响正常使用。", win, routine)
 	default:
-		s.State, s.Line = apitypes.DiagOK, win+"没有拦截任何连接。"
+		s.State, s.Line = apitypes.DiagOK, win+"记录中没有拦截。"
 	}
 	return s
 }
@@ -480,7 +607,7 @@ func bandwidthStep(f Facts) apitypes.DiagnoseStep {
 
 // ---- verdict ----
 
-func verdict(f Facts, steps []apitypes.DiagnoseStep, query string) (state, title, detail string) {
+func verdict(f Facts, steps []apitypes.DiagnoseStep, query, app string) (state, title, detail string) {
 	by := map[string]apitypes.DiagnoseStep{}
 	worst, warns := apitypes.DiagOK, 0
 	running := false
@@ -506,6 +633,9 @@ func verdict(f Facts, steps []apitypes.DiagnoseStep, query string) (state, title
 		{"trafend", "Trafend 的拦截出了问题"},
 	} {
 		if s := by[k.key]; s.State == apitypes.DiagFail {
+			if v, ok := vpnDefault(f); ok && (k.key == "dns" || k.key == "internet") {
+				return apitypes.DiagFail, k.title, s.Line + "上网流量都经 VPN「" + v + "」转发，先断开它再试。"
+			}
 			return apitypes.DiagFail, k.title, s.Line
 		}
 	}
@@ -521,7 +651,7 @@ func verdict(f Facts, steps []apitypes.DiagnoseStep, query string) (state, title
 			return apitypes.DiagWarn, "「" + query + "」被 Trafend 挡住了", t.Line + "可以在下面处理。"
 		}
 		if worst == apitypes.DiagOK {
-			return worst, "没有找到「" + query + "」连不上的原因", "网络正常，Trafend 最近 30 分钟也没有拦它的连接。可以在它里面再试一次，然后重新诊断；仍连不上，可能是对方的服务出了问题。"
+			return worst, "没有找到「" + query + "」连不上的原因", okDetail(f.Trafend, app)
 		}
 	}
 	if worst == apitypes.DiagWarn {
@@ -534,6 +664,18 @@ func verdict(f Facts, steps []apitypes.DiagnoseStep, query string) (state, title
 		return worst, fmt.Sprintf("网络可用，有 %d 处值得留意", warns), detail
 	}
 	return apitypes.DiagOK, "网络正常", "如果某个应用还是连不上，在它的详情页点「诊断联网」。"
+}
+
+// okDetail is what to do when nothing explains why an app does not
+// connect, said from its permission now, not from the log alone.
+func okDetail(t TrafendState, app string) string {
+	now := "Trafend 最近 30 分钟的记录中没有拦它的连接"
+	for _, a := range t.Apps {
+		if a.ID == app && a.State == apitypes.Allowed {
+			now = "Trafend 现在允许它联网"
+		}
+	}
+	return "网络正常，" + now + "。可以在它里面再试一次，然后重新诊断；仍连不上，可能是对方的服务出了问题。"
 }
 
 // why is the app an item can be looked into on its own (only on the

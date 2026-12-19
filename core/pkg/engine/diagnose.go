@@ -42,6 +42,7 @@ func (e *Engine) Diagnose(ctx context.Context, id, query string) apitypes.Diagno
 func (e *Engine) diagProbes() diagnose.Probes {
 	p := diagnose.Probes{
 		Links:    diagnose.Links,
+		Adapters: diagnose.Adapters,
 		Dial:     (&net.Dialer{}).DialContext,
 		Resolve:  e.diagResolve,
 		Upstream: e.diagUpstream,

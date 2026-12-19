@@ -247,21 +247,25 @@ func (st *state) diagAct(a apitypes.DiagnoseAction) {
 	case "allowSite":
 		call(st, apitypes.MAllowDomain, map[string]any{"domain": a.Domain, "allow": true}, func(d []string) {
 			st.r.allowed = d
-			st.toast("已放行 "+a.Domain, "以后不再按拦截列表拦它。")
+			st.toast("已始终放行 "+a.Domain, "以后不再按拦截列表拦它。")
 			again()
 		})
 	case "allowApp":
 		call(st, apitypes.MAppSetState, map[string]string{"id": a.AppID, "state": string(apitypes.Allowed)}, func(apitypes.App) {
-			st.toast("已允许 "+name+" 联网", "")
+			st.toast("已始终允许 "+name+" 联网", "")
 			st.loadApps()
 			again()
 		})
-	case "answer":
-		st.r.prompts = removePrompt(st.r.prompts, a.PromptID)
-		call(st, apitypes.MPromptAnswer, map[string]string{"id": a.PromptID, "decision": apitypes.DecideAllow}, func(bool) {
-			st.loadPrompts()
-			again()
-		})
+	case "answer": // as the prompt's own 始终允许: the reconnect check included
+		p := apitypes.Prompt{ID: a.PromptID, AppID: a.AppID}
+		for _, x := range st.r.prompts {
+			if x.ID == a.PromptID {
+				p = x
+			}
+		}
+		st.answer(p, apitypes.DecideAllow)
+		st.toast("已始终允许 "+name+" 联网", "")
+		again()
 	case "resume":
 		call(st, apitypes.MResume, nil, func(s apitypes.Status) {
 			st.r.status = s

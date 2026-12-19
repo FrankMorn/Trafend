@@ -366,3 +366,90 @@ func TestRate(t *testing.T) {
 		}
 	}
 }
+
+func TestVPN(t *testing.T) {
+	f := good()
+	f.Links = append(f.Links, Link{Name: "Tailscale", Kind: "vpn"})
+	r := Compose(f, "")
+	n := stepOf(t, r, "network")
+	if r.Title != "网络正常" || len(n.Items) != 1 || !strings.Contains(n.Items[0].Detail, "部分流量") || strings.Contains(n.Line, "VPN") {
+		t.Fatalf("split VPN: %q %+v", r.Title, n)
+	}
+	// a full tunnel carries the traffic: a broken internet points at it
+	f.Links[1].Default = true
+	f.Links = append([]Link{f.Links[1]}, f.Links[0])
+	f.Web = []Probe{{Name: "www.microsoft.com", Err: "超时"}, {Name: "www.baidu.com", Err: "超时"}}
+	r = Compose(f, "")
+	if n := stepOf(t, r, "network"); !strings.Contains(n.Line, "Wi‑Fi「WLAN」") || !strings.Contains(n.Line, "经 VPN「Tailscale」") {
+		t.Fatalf("network %q", n.Line)
+	}
+	if r.Title != "连不上互联网" || !strings.Contains(r.Detail, "先断开它再试") {
+		t.Fatalf("%q %q", r.Title, r.Detail)
+	}
+	if gatewayOf([]Link{{Name: "vpn", Kind: "vpn", Gateway: "10.8.0.1"}, {Name: "WLAN", Kind: "wifi", Gateway: "192.168.1.1"}}) != "192.168.1.1" {
+		t.Fatal("the router, not the VPN's far end")
+	}
+}
+
+func TestAdapterProblems(t *testing.T) {
+	f := good()
+	f.AdaptersDone = true
+	f.Adapters = []Adapter{{Name: "Realtek PCIe GbE", Problem: ProblemDisabled}, {Name: "Intel Wi-Fi 6", Problem: 10}}
+	r := Compose(f, "")
+	n := stepOf(t, r, "network")
+	// a spare adapter off while Wi‑Fi works is not told; a driver fault is
+	if n.State != apitypes.DiagOK || len(n.Items) != 1 || !strings.Contains(n.Items[0].Text, "设备无法启动（代码 10）") {
+		t.Fatalf("%+v", n)
+	}
+	// no link: the disabled adapter is why
+	f.Links, f.Gateway = nil, Probe{Err: "没有默认网关"}
+	f.Web = []Probe{{Name: "www.microsoft.com", Err: "超时"}}
+	f.Adapters = f.Adapters[:1]
+	r = Compose(f, "")
+	if r.Title != "没有连上网络" || !strings.Contains(r.Detail, "「Realtek PCIe GbE」已被禁用") {
+		t.Fatalf("%q %q", r.Title, r.Detail)
+	}
+}
+
+func TestBlockedBeforeAllowed(t *testing.T) {
+	f := good()
+	f.Trafend.Apps = []apitypes.App{{ID: "wx", Name: "微信", State: apitypes.Allowed}}
+	f.Trafend.Blocks = []apitypes.Connection{blocked("wx", "微信", "weixin.qq.com", "", apitypes.DeciderAppOff, 5*time.Minute)}
+	r := Compose(f, "wx")
+	tr := stepOf(t, r, "trafend")
+	if r.State != apitypes.DiagOK || tr.State != apitypes.DiagOK || !strings.Contains(tr.Line, "现已允许联网") ||
+		len(tr.Items) != 1 || !strings.Contains(tr.Items[0].Text, "之前被拦截") || tr.Items[0].Action != nil {
+		t.Fatalf("%s %q %+v", r.State, r.Title, tr)
+	}
+	if !strings.Contains(r.Detail, "现在允许它联网") {
+		t.Fatalf("detail %q", r.Detail)
+	}
+	// still off: it is the cause
+	f.Trafend.Apps[0].State = apitypes.Denied
+	if r := Compose(f, "wx"); r.State != apitypes.DiagWarn || !strings.Contains(r.Title, "被 Trafend 挡住了") {
+		t.Fatalf("%s %q", r.State, r.Title)
+	}
+}
+
+func TestNewReasons(t *testing.T) {
+	f := good()
+	f.Trafend.Blocks = []apitypes.Connection{
+		blocked("a", "网盘", "pan.example.com", "", apitypes.DeciderMetered, time.Minute),
+		blocked("b", "游戏", "game.example.com", "", apitypes.DeciderSchedule, time.Minute),
+	}
+	tr := stepOf(t, Compose(f, ""), "trafend")
+	want := map[string]string{"计费网络上暂停联网": "计费网络设置", "不在允许联网的时间": "查看联网时间"}
+	for _, it := range tr.Items {
+		for label, act := range want {
+			if strings.Contains(it.Text, label) {
+				if it.Action == nil || it.Action.Label != act {
+					t.Errorf("%q: %+v", it.Text, it.Action)
+				}
+				delete(want, label)
+			}
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing %v in %+v", want, tr.Items)
+	}
+}

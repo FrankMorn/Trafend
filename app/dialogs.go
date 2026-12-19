@@ -175,7 +175,7 @@ func (st *state) recordDialog(c *ui.Context, tk *theme.Tokens) {
 					if d == "" {
 						d = e.Domain
 					}
-					if action.Button(c, "放行此网站", action.ButtonProps{Size: theme.Small}).Clicked() {
+					if action.Button(c, "始终放行此网站", action.ButtonProps{Size: theme.Small}).Clicked() {
 						st.allowDomain(d, true)
 						st.record = nil
 					}

@@ -26,7 +26,7 @@ func sampleDiag(kind string) apitypes.DiagnoseReport {
 	tf := apitypes.DiagnoseStep{Key: "trafend", Title: "Trafend 自身", State: ok, Line: "最近 2 分钟拦下 14 次广告和恶意网站，不影响正常使用。",
 		Items: []apitypes.DiagnoseItem{{State: ok, Text: "Chrome · 被拦截：广告与追踪列表", Detail: "11 次 · ads.example.net、t.example.com 等 4 个地址", AppID: "chrome"},
 			{State: ok, Text: "WeChat · 被拦截：广告与追踪列表", Detail: "3 次 · log.example.qq.com", AppID: "wechat",
-				Action: &apitypes.DiagnoseAction{Kind: "allowSite", Label: "放行此网站", Domain: "log.example.qq.com"}}}}
+				Action: &apitypes.DiagnoseAction{Kind: "allowSite", Label: "始终放行此网站", Domain: "log.example.qq.com"}}}}
 	bw := apitypes.DiagnoseStep{Key: "bandwidth", Title: "带宽占用", State: ok, Line: "共 ↓ 2.4 MB/s  ↑ 120 KB/s，Steam 用得最多。",
 		Items: []apitypes.DiagnoseItem{{State: ok, Text: "Steam", Detail: "↓ 1.9 MB/s  ↑ 12 KB/s", Action: &apitypes.DiagnoseAction{Kind: "openApp", Label: "查看", AppID: "steam"}},
 			{State: ok, Text: "Chrome", Detail: "↓ 480 KB/s  ↑ 96 KB/s", Action: &apitypes.DiagnoseAction{Kind: "openApp", Label: "查看", AppID: "chrome"}}}}
@@ -50,9 +50,9 @@ func sampleDiag(kind string) apitypes.DiagnoseReport {
 		tf.State, tf.Line = apitypes.DiagWarn, "「WeChat」的联网被你关掉了，最近 30 分钟拦下了它的连接。"
 		tf.Items = []apitypes.DiagnoseItem{
 			{State: apitypes.DiagWarn, Text: "WeChat · 被拦截：应用已拒绝联网", Detail: "23 次 · short.weixin.qq.com、dns.weixin.qq.com 等 3 个地址",
-				Action: &apitypes.DiagnoseAction{Kind: "allowApp", Label: "允许此应用", AppID: "wechat"}},
+				Action: &apitypes.DiagnoseAction{Kind: "allowApp", Label: "始终允许", AppID: "wechat"}},
 			{State: apitypes.DiagWarn, Text: "WeChat · 被拦截：广告与追踪列表", Detail: "2 次 · mp.weixin-ads.example.com",
-				Action: &apitypes.DiagnoseAction{Kind: "allowSite", Label: "放行此网站", Domain: "mp.weixin-ads.example.com"}},
+				Action: &apitypes.DiagnoseAction{Kind: "allowSite", Label: "始终放行此网站", Domain: "mp.weixin-ads.example.com"}},
 		}
 	}
 	r.Steps = []apitypes.DiagnoseStep{network, dns, web, tf, bw}
@@ -86,7 +86,7 @@ func TestDiagnosePage(t *testing.T) {
 	st.dg.report = sampleDiag("blocked")
 	h.settle()
 	h.must("被 Trafend 挡住了")
-	h.must("允许此应用")
+	h.must("始终允许")
 	// 查看原因 on an item: the diagnosis about that app
 	st.dg.report = sampleDiag("good")
 	h.settle()

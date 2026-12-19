@@ -23,9 +23,20 @@ import (
 // Link is a network adapter that is up.
 type Link struct {
 	Name    string // 以太网, WLAN
-	Kind    string // wifi, ethernet, other
+	Kind    string // wifi, ethernet, vpn, other
 	Gateway string // default gateway, "" when none
+	Default bool   // traffic to the internet leaves through it
 }
+
+// Adapter is a network adapter in Device Manager with a problem.
+type Adapter struct {
+	Name    string // its device name: Intel(R) Wi-Fi 6 AX201
+	Problem int    // CM_PROB_…: ProblemDisabled, or a driver fault
+	VPN     bool   // a VPN's virtual adapter
+}
+
+// ProblemDisabled is Device Manager's "disabled" (CM_PROB_DISABLED).
+const ProblemDisabled = 22
 
 // Probe is one thing tried: a name looked up, a site fetched, the gateway.
 type Probe struct {
@@ -69,6 +80,9 @@ type Facts struct {
 	GatewayDone bool
 	Gateway     Probe // Name is the gateway's address
 
+	AdaptersDone bool
+	Adapters     []Adapter // adapters with a problem
+
 	DNSDone  bool
 	Resolve  []Probe // names looked up through Trafend
 	Upstream Probe   // a query straight to the DNS provider; Name is the provider
@@ -109,6 +123,9 @@ type Probes struct {
 	// Links lists adapters that are up; known is false where the
 	// platform cannot tell (then the internet decides).
 	Links func() (links []Link, known bool)
+	// Adapters lists the adapters Device Manager reports a problem with
+	// (nil: the platform cannot tell).
+	Adapters func() []Adapter
 	// Dial connects (to the gateway).
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
 	// Resolve looks a name up through Trafend's own resolver.
@@ -167,6 +184,13 @@ func Run(ctx context.Context, p Probes, id, query string, progress func(apitypes
 		update(func(f *Facts) { f.GatewayDone, f.Gateway = true, g })
 	})
 	run(func() {
+		var as []Adapter
+		if p.Adapters != nil {
+			as = p.Adapters()
+		}
+		update(func(f *Facts) { f.AdaptersDone, f.Adapters = true, as })
+	})
+	run(func() {
 		res := make([]Probe, len(ResolveNames))
 		var w sync.WaitGroup
 		for i, n := range ResolveNames {
@@ -221,11 +245,12 @@ func timed(name string, fn func() error) Probe {
 	return p
 }
 
-// gatewayOf is the first adapter's gateway, IPv4 first.
+// gatewayOf is the first adapter's gateway, IPv4 first: the router, not
+// a VPN's far end.
 func gatewayOf(links []Link) string {
 	for _, v4 := range []bool{true, false} {
 		for _, l := range links {
-			if l.Gateway != "" && strings.Contains(l.Gateway, ".") == v4 {
+			if l.Gateway != "" && l.Kind != "vpn" && strings.Contains(l.Gateway, ".") == v4 {
 				return l.Gateway
 			}
 		}
