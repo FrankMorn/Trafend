@@ -179,7 +179,7 @@
     "Online the most: %s (%s connections)."
   ],
   "自动拦截广告、追踪和恶意网站。": "Ads, trackers and malicious sites are blocked automatically.",
-  "自检未通过：其他程序（如 VPN）接管了 DNS，这部分查询未经 Trafend。": "Self-check failed: another program (such as a VPN) has taken over DNS, so those lookups don't go through Trafend.",
+  "自检未通过：DNS 查询没有经过 Trafend。可能是 VPN 等程序接管了 DNS，也可能是 Trafend 的 DNS 代理没有运行。": "Self-check failed: DNS lookups aren't going through Trafend. A VPN or another program may have taken over DNS, or Trafend's DNS proxy isn't running.",
   "被拦截最多：%s（%s 次）。": [
     "Blocked the most: %s (%s time).",
     "Blocked the most: %s (%s times)."

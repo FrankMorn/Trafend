@@ -642,7 +642,7 @@ func (st *state) dnsCard(c *ui.Context, tk *theme.Tokens, d apitypes.DNSSummary)
 		fixLabel, fix = l10n.T("更换服务商"), func() { st.goTo(route{page: "settings"}) }
 	case d.SelfCheck == "failed":
 		icon, color = lucide.ShieldAlert(), tk.Warning
-		desc = l10n.T("自检未通过：其他程序（如 VPN）接管了 DNS，这部分查询未经 Trafend。")
+		desc = l10n.T("自检未通过：DNS 查询没有经过 Trafend。可能是 VPN 等程序接管了 DNS，也可能是 Trafend 的 DNS 代理没有运行。")
 	}
 	layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined, Shadow: true}).Column().Margin(16, 0, 0, 0).Children(func() {
 		ui.Row(c).Gap(12).Padding(16, 20, 14, 20).AlignItems(ui.Start).Children(func() {

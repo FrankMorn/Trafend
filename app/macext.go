@@ -108,7 +108,13 @@ func updateSysext() {
 	if s, err := m.Status(ctx); err != nil || !s.Filter {
 		return
 	}
-	m.Activate(ctx, id, func() {})
+	if m.Activate(ctx, id, func() {}) == nil {
+		// Saving the filter and DNS proxy again records this copy's code
+		// signature: macOS rejects a copy signed otherwise than the one
+		// that saved them (a development build over a release, or the
+		// other way), and the protection stops until they are saved.
+		m.Configure(ctx, id, true)
+	}
 }
 
 // enableSysext installs the extension, turns its filter and DNS proxy on,
