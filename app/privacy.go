@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	goruntime "runtime"
 	"slices"
 	"time"
 
@@ -22,16 +21,20 @@ import (
 //你在上面做什么，应用联网有没有可疑之处。最紧急的在最上面。
 
 var privacyGroups = []struct{ key, title, desc string }{
+	// 有人在攻击
 	{"probe", "外部探测", "端口扫描和反复尝试登录本机"},
-	{"exposure", "对外开放", "其他设备能连接的端口，以及路由器转发到互联网的端口"},
 	{"network", "网络环境", "当前网络的网关与 DNS，以及网关冒充和 DNS 篡改"},
+	// 被监视或被植入
 	{"monitor", "监控和管控软件", "员工监控、终端管控、数据防泄漏、家长控制和间谍软件"},
 	{"https", "HTTPS 解密", "加密连接是否被中途解密查看"},
 	{"remote", "远程控制和设备管理", "他人能否远程连入，或由组织统一管理"},
 	{"capaccess", "摄像头与麦克风", "近 7 天使用过摄像头、麦克风或位置的应用"},
-	{"telemetry", "遥测", "应用向厂商上报的使用统计、诊断数据和崩溃报告"},
 	{"persist", "开机启动与后台", "新增的开机启动项、系统服务和计划任务"},
 	{"behavior", "应用联网行为", "定时上报、上传突增、可疑服务、少见端口、系统工具联网等"},
+	// 本机现状
+	{"exposure", "对外开放", "其他设备能连接的端口，以及路由器转发到互联网的端口"},
+	{"lan", "局域网设备", "与本机通信过或主动广播的设备"},
+	{"telemetry", "遥测", "应用向厂商上报的使用统计、诊断数据和崩溃报告"},
 }
 
 // probing reports a finding about someone outside probing this computer.
@@ -105,87 +108,26 @@ func (st *state) privacyPage(c *ui.Context, tk *theme.Tokens) {
 	r := st.r.privacy
 	page(c, 760, 32, func() {
 		st.privacyVerdict(c, tk, r)
-		for _, g := range privacyGroups {
-			var fs []apitypes.PrivacyFinding
-			for _, f := range r.Findings {
-				if f.Group == g.key {
-					fs = append(fs, f)
-				}
+		var hot, rest, empty []privGroup
+		for _, g := range st.privGroups(r) {
+			switch {
+			case g.hot:
+				hot = append(hot, g)
+			case g.empty:
+				empty = append(empty, g)
+			default:
+				rest = append(rest, g)
 			}
-			checked := ""
-			for _, ch := range r.Checks {
-				if ch.Group == g.key {
-					checked = ch.Text
-				}
-			}
-			switch g.key {
-			case "exposure":
-				st.exposureGroup(c, tk, g.title)
-				continue
-			case "probe":
-				st.riskGroup(c, tk, g.title, g.desc, "实时监测连入本机的连接，发现扫描或反复登录会立即提醒", probing)
-				continue
-			case "persist":
-				if goruntime.GOOS != "windows" {
-					continue // Windows only for now
-				}
-				st.riskGroup(c, tk, g.title, g.desc, "定期检查启动项、启动文件夹、系统服务和计划任务，新增的会列在这里", persisting)
-				continue
-			case "network":
-				st.netenvSection(c, tk, g.title, g.desc)
-				continue
-			case "behavior":
-				st.riskGroup(c, tk, g.title, g.desc, checked, func(f apitypes.RiskFinding) bool {
-					return !probing(f) && !persisting(f) && !netFinding(f) && !capturing(f)
-				})
-				continue
-			case "capaccess":
-				st.capGroup(c, tk, g.title, g.desc)
-				continue
-			case "telemetry":
-				st.telemetryGroup(c, tk, g.title, g.desc)
-				continue
-			}
-			ui.Column(c).Margin(28, 0, 0, 0).Gap(10).Children(func() {
-				// open ones first; acknowledged ones are not counted
-				slices.SortStableFunc(fs, func(a, b apitypes.PrivacyFinding) int { return cmpBool(a.Acked, b.Acked) })
-				count, open := "", 0
-				for _, f := range fs {
-					if !f.Acked {
-						open++
-					}
-				}
-				if open > 0 {
-					count = fmt.Sprint(open)
-				}
-				section(c, tk, g.title, count, nil)
-				if len(fs) == 0 {
-					layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Gap(10).Padding(14, 16).AlignItems(ui.Start).Children(func() {
-						icon, color, text := lucide.CircleCheck(), tk.TextTertiary, "未发现"
-						if r.At.IsZero() {
-							icon, text = lucide.Clock(), "尚未检查"
-						} else {
-							color = tk.Success
-						}
-						ui.Icon(c, icon).FontSize(16).TextColor(color).Shrink(0).Margin(1, 0, 0, 0)
-						ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
-							ui.Text(c, text).FontSize(14)
-							desc := g.desc
-							if checked != "" {
-								desc = checked
-							}
-							ui.Text(c, desc).FontSize(12).LineHeight(1.6).TextColor(tk.TextTertiary)
-						})
-					})
-					return
-				}
-				for _, f := range fs {
-					st.privacyFinding(c, tk, f)
-				}
-				if checked != "" {
-					ui.Text(c, checked).FontSize(12).TextColor(tk.TextQuaternary)
-				}
-			})
+		}
+		st.privHot = map[string]bool{}
+		for _, g := range hot {
+			st.privHot[g.title] = true
+		}
+		for _, g := range append(hot, rest...) {
+			g.draw(c, tk)
+		}
+		if len(empty) > 0 {
+			emptyGroups(c, tk, empty)
 		}
 		ui.Column(c).Margin(32, 0, 0, 0).Gap(6).Children(func() {
 			for _, s := range []string{

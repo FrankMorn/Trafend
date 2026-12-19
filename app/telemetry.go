@@ -51,7 +51,7 @@ func (st *state) telemetryGroup(c *ui.Context, tk *theme.Tokens, title, desc str
 		if open > 0 {
 			count = fmt.Sprint(open)
 		}
-		section(c, tk, title, count, nil)
+		st.head(c, tk, title, count)
 		if len(r.Apps) == 0 {
 			layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Gap(10).Padding(14, 16).AlignItems(ui.Start).Children(func() {
 				icon, color, text := lucide.CircleCheck(), tk.Success, "近 7 天未发现已知遥测"

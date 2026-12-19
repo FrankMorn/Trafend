@@ -111,6 +111,7 @@ type state struct {
 	fl       flowUI          // home's flow picture
 	dg       diagUI          // 网络诊断
 	privOpen map[string]bool // privacy findings showing their evidence
+	privHot  map[string]bool // security check groups with something to handle, by title
 	px       extrasUI        // camera and microphone, telemetry (capaccess.go)
 	// riskConns: the recent connections of an open finding, by its ID
 	// (nil entry: loading)

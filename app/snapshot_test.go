@@ -157,7 +157,7 @@ func TestSnapshots(t *testing.T) {
 		st.goTo(route{page: "privacy"})
 		h.settle()
 		st.r.netenv, st.r.risk = sampleHomeEnv(), sampleNetRisk()
-		h.tt.SetSize(1120, 2600)
+		h.tt.SetSize(1120, 3400)
 		shot(mode + "-privacy-network")
 		st.r.netenv, st.r.risk = sampleNetEnv(), sampleRisk()
 		st.privOpen = map[string]bool{"net:devices": true}

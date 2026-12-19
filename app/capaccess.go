@@ -53,7 +53,7 @@ func (st *state) capGroup(c *ui.Context, tk *theme.Tokens, title, desc string) {
 		if open > 0 {
 			count = fmt.Sprint(open)
 		}
-		section(c, tk, title, count, nil)
+		st.head(c, tk, title, count)
 		for _, f := range fs {
 			st.riskFinding(c.Key(f.ID), tk, f)
 		}

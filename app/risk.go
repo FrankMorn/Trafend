@@ -555,7 +555,7 @@ func (st *state) riskGroup(c *ui.Context, tk *theme.Tokens, title, desc, checked
 		if open > 0 {
 			count = fmt.Sprint(open)
 		}
-		section(c, tk, title, count, nil)
+		st.head(c, tk, title, count)
 		if len(fs) == 0 {
 			layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Gap(10).Padding(14, 16).AlignItems(ui.Start).Children(func() {
 				text, icon, color := "未发现", lucide.CircleCheck(), tk.Success

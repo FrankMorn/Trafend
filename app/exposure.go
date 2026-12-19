@@ -68,7 +68,7 @@ func (st *state) exposureGroup(c *ui.Context, tk *theme.Tokens, title string) {
 		if n := st.exposureAlerts(); n > 0 {
 			count = fmt.Sprint(n)
 		}
-		section(c, tk, title, count, nil)
+		st.head(c, tk, title, count)
 		for _, f := range fs {
 			if f.Level == "notice" || f.Acked {
 				st.exposureFinding(c.Key(f.ID), tk, f)

@@ -147,20 +147,17 @@ func (st *state) netLine(c *ui.Context, tk *theme.Tokens) {
 	})
 }
 
-// netenvSection is the security check's 网络环境 and 局域网设备.
+// netenvSection is the security check's 网络环境.
 func (st *state) netenvSection(c *ui.Context, tk *theme.Tokens, title, desc string) {
 	env := st.r.netenv
-	var netFs, lan []apitypes.RiskFinding
+	var netFs []apitypes.RiskFinding
 	for _, f := range st.r.risk.Findings {
-		switch {
-		case f.Kind == "landevice":
-			lan = append(lan, f)
-		case netFinding(f):
+		if netFinding(f) && f.Kind != "landevice" {
 			netFs = append(netFs, f)
 		}
 	}
 	ui.Column(c).Margin(28, 0, 0, 0).Gap(10).Children(func() {
-		section(c, tk, title, openCount(netFs), nil)
+		st.head(c, tk, title, openCount(netFs))
 		n := env.Network
 		if n == nil {
 			layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Gap(10).Padding(14, 16).AlignItems(ui.Start).Children(func() {
@@ -177,9 +174,17 @@ func (st *state) netenvSection(c *ui.Context, tk *theme.Tokens, title, desc stri
 			st.riskFinding(c.Key(f.ID), tk, f)
 		}
 	})
-	if env.Network != nil {
-		st.lanSection(c, tk, env, lan)
+}
+
+// lanGroup is the security check's 局域网设备.
+func (st *state) lanGroup(c *ui.Context, tk *theme.Tokens, title string) {
+	var lan []apitypes.RiskFinding
+	for _, f := range st.r.risk.Findings {
+		if f.Kind == "landevice" {
+			lan = append(lan, f)
+		}
 	}
+	st.lanSection(c, tk, title, st.r.netenv, lan)
 }
 
 // netCard is the current network: its name and type, then the facts.
@@ -243,14 +248,14 @@ func (st *state) netCard(c *ui.Context, tk *theme.Tokens, env apitypes.NetEnv, c
 const lanDevicesShown = 8
 
 // lanSection lists the devices seen on the current network.
-func (st *state) lanSection(c *ui.Context, tk *theme.Tokens, env apitypes.NetEnv, fs []apitypes.RiskFinding) {
+func (st *state) lanSection(c *ui.Context, tk *theme.Tokens, title string, env apitypes.NetEnv, fs []apitypes.RiskFinding) {
 	n := env.Network
 	ui.Column(c).Margin(28, 0, 0, 0).Gap(10).Children(func() {
 		count := ""
 		if len(env.Devices) > 0 {
 			count = fmt.Sprint(len(env.Devices))
 		}
-		section(c, tk, "局域网设备", count, nil)
+		st.head(c, tk, title, count)
 		for _, f := range sortFindings(fs) {
 			st.riskFinding(c.Key(f.ID), tk, f)
 		}
