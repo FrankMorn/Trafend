@@ -24,7 +24,7 @@ func good() Facts {
 		Upstream:    Probe{Name: "Cloudflare", Latency: 25 * time.Millisecond},
 		DNS:         DNSState{Provider: "Cloudflare", Encrypted: true, SelfCheck: "ok"},
 		WebDone:     true,
-		Web:         []Probe{{Name: "www.msftconnecttest.com", Latency: 80 * time.Millisecond}, {Name: "www.baidu.com", Latency: 40 * time.Millisecond}},
+		Web:         []Probe{{Name: "www.microsoft.com", Latency: 80 * time.Millisecond}, {Name: "www.baidu.com", Latency: 40 * time.Millisecond}},
 		TrafendDone: true, Trafend: TrafendState{Status: apitypes.Status{Level: apitypes.Green}, Window: 2 * time.Minute},
 		RatesDone: true, Rates: []AppRate{{AppID: "c", Name: "Chrome", In: 10 << 10, Out: 1 << 10}},
 	}
@@ -121,7 +121,7 @@ func TestNoNetwork(t *testing.T) {
 
 func TestCaptivePortal(t *testing.T) {
 	f := good()
-	f.Web = []Probe{{Name: "www.msftconnecttest.com", Err: errRedirected.Error()}, {Name: "www.apple.com", Err: errRewritten.Error()}}
+	f.Web = []Probe{{Name: "www.microsoft.com", Err: errRedirected.Error()}, {Name: "www.apple.com", Err: errRewritten.Error()}}
 	f.Captive, f.PortalURL = true, "http://login.hotel.example/"
 	r := Compose(f, "")
 	if r.Title != "需要先登录这个网络" {
@@ -345,9 +345,9 @@ func TestRunErrors(t *testing.T) {
 	if s := stepOf(t, r, "network"); s.State != apitypes.DiagOK {
 		t.Fatalf("%+v", s)
 	}
-	// the baidu probe takes any answer; the others expect their page
+	// Microsoft and baidu take any answer; Apple expects its page
 	web := stepOf(t, r, "internet")
-	if web.Items[0].Detail != errRedirected.Error() || web.Items[2].State != apitypes.DiagOK {
+	if web.Items[1].Detail != errRedirected.Error() || web.Items[2].State != apitypes.DiagOK {
 		t.Fatalf("%+v", web.Items)
 	}
 }

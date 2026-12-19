@@ -94,7 +94,9 @@ type Endpoint struct {
 
 // Endpoints are well known and up nearly always, one of them in China.
 var Endpoints = []Endpoint{
-	{"www.msftconnecttest.com", "https://www.msftconnecttest.com/connecttest.txt", "Microsoft Connect Test"},
+	// not msftconnecttest.com: it answers plain HTTP only, over HTTPS it
+	// shows Akamai's own certificate
+	{"www.microsoft.com", "https://www.microsoft.com/favicon.ico", ""},
 	{"www.apple.com", "https://www.apple.com/library/test/success.html", "Success"},
 	{"www.baidu.com", "https://www.baidu.com/", ""},
 }
