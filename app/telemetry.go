@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -151,7 +152,11 @@ func (st *state) telemetrySetting(c *ui.Context, fld func(string, string, string
 	}
 	desc := "按厂商拦截使用统计、诊断数据和崩溃报告，不影响更新和登录"
 	if len(on) > 0 {
-		desc = "已拦截 " + strings.Join(on, "、")
+		names := strings.Join(on, "、")
+		if len(on) > 3 {
+			names = strings.Join(on[:3], "、") + fmt.Sprintf(" 等 %d 家", len(on))
+		}
+		desc = "已拦截 " + names
 		if r.BlockedToday > 0 {
 			desc += fmt.Sprintf(" · 今日 %s 次", num(r.BlockedToday))
 		}
@@ -173,7 +178,12 @@ func (st *state) telemetrySetting(c *ui.Context, fld func(string, string, string
 	if !st.px.telOpen {
 		return
 	}
-	for _, v := range r.Vendors {
+	// the ones found here or turned on first, then the list's order
+	vs := slices.Clone(r.Vendors)
+	slices.SortStableFunc(vs, func(a, b apitypes.TelemetryVendor) int {
+		return cmpBool(!(a.Detected || a.On), !(b.Detected || b.On))
+	})
+	for _, v := range vs {
 		note := v.Note
 		if v.Detected {
 			note = "本机已发现 · " + note

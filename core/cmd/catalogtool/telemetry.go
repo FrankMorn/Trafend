@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,15 +12,14 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
-
-	"trafend.local/core/internal/telemetry"
 )
 
 // telemetryLeads lists hosts in a connection log (a copy of history.db)
 // whose names look like telemetry and are not on telemetry.json yet, with
 // the apps that reached them: leads to check by hand against the
 // vendor's documentation before anything goes on the list.
-func telemetryLeads(db string, days, min int) {
+func telemetryLeads(dir, db string, days, min int) {
+	listed := loadListed(filepath.Join(dir, "telemetry.json"))
 	if db == "" {
 		fail("-db is required (a copy of history.db)")
 	}
@@ -47,7 +47,7 @@ func telemetryLeads(db string, days, min int) {
 		var n int
 		var out sql.NullInt64
 		check(rows.Scan(&host, &app, &n, &out))
-		if _, _, ok := telemetry.Match(host); ok || !Lead(host) {
+		if listed(host) || !Lead(host) {
 			continue
 		}
 		l := leads[host]
@@ -127,4 +127,30 @@ func size(n int64) string {
 		return fmt.Sprintf("%.1f KB", float64(n)/(1<<10))
 	}
 	return fmt.Sprintf("%d B", n)
+}
+
+// loadListed reads telemetry.json (not the telemetry package: that checks
+// the built-in manifest, which is stale while the list is being edited).
+func loadListed(path string) func(host string) bool {
+	raw, err := os.ReadFile(path)
+	check(err)
+	var c struct {
+		Vendors []struct {
+			Domains []struct {
+				Domain string `json:"domain"`
+				Suffix bool   `json:"suffix"`
+			} `json:"domains"`
+		} `json:"vendors"`
+	}
+	check(json.Unmarshal(raw, &c))
+	return func(host string) bool {
+		for _, v := range c.Vendors {
+			for _, d := range v.Domains {
+				if host == d.Domain || d.Suffix && strings.HasSuffix(host, "."+d.Domain) {
+					return true
+				}
+			}
+		}
+		return false
+	}
 }

@@ -78,7 +78,7 @@ func main() {
 		check(os.WriteFile(filepath.Join(*dir, "manifest.sig"), sig, 0o644))
 		fmt.Println("signed")
 	case "telemetry":
-		telemetryLeads(*db, *days, *min)
+		telemetryLeads(*dir, *db, *days, *min)
 	default:
 		fail("unknown command " + os.Args[1])
 	}

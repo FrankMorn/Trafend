@@ -1,5 +1,5 @@
 {
-  "about": "「拦截遥测」认的遥测地址，按厂商分组，用户逐家开启后才拦截。只收只做遥测（使用统计、诊断数据、崩溃报告）的地址：更新、登录、激活、授权、配置下发一律不收，宁缺毋滥。domains 默认只认这个域名本身；suffix 为 true 时连同它的子域名。apps 是常见的发送程序（程序名小写、不带 .exe），只用来在检测结果里说明，不影响拦截。每家写上出处（evidence）。未收录：Google Chrome（统计与崩溃报告同更新、实验配置共用 clients2.google.com、clientservices.googleapis.com）；Adobe（cc-api-data.adobe.io 在 Adobe 的网络白名单里列为登录所需）；Apple、360、金山（未找到可靠出处）。",
+  "about": "「拦截遥测」认的遥测地址，按厂商分组，用户逐家开启后才拦截。只收只做遥测（使用统计、诊断数据、崩溃报告）的地址：更新、登录、激活、授权、配置下发一律不收，宁缺毋滥。domains 默认只认这个域名本身；suffix 为 true 时连同它的子域名。apps 是常见的发送程序（程序名小写、不带 .exe），只用来在检测结果里说明，不影响拦截。每家写上出处（evidence）。未收录：Google Chrome（统计与崩溃报告同更新、实验配置共用 clients2.google.com、clientservices.googleapis.com）；Adobe（cc-api-data.adobe.io 在 Adobe 的网络白名单里列为登录所需）；Mixpanel、Rollbar、Raygun（上报与功能开关或管理 API 同一地址）；Apple、360、金山、友盟、百度统计、Firebase、Tailscale、腾讯会议的其他上报地址（未找到可靠出处，或拦截无效）。",
   "vendors": [
     {
       "id": "microsoft",
@@ -12,13 +12,16 @@
         {"domain": "watson.telemetry.microsoft.com", "note": "Windows 错误报告"},
         {"domain": "oca.telemetry.microsoft.com", "note": "联机崩溃分析"},
         {"domain": "oca.microsoft.com", "note": "联机崩溃分析"},
-        {"domain": "nexusrules.officeapps.live.com", "note": "Office 遥测规则下载：决定上报哪些事件"}
+        {"domain": "nexusrules.officeapps.live.com", "note": "Office 遥测规则下载：决定上报哪些事件"},
+        {"domain": "telemetry.visualstudio.microsoft.com", "note": "Visual Studio 体验改善计划：使用情况与卡顿上报"},
+        {"domain": "dc.services.visualstudio.com", "note": "Application Insights 旧版收集端：Visual Studio 可靠性统计，也有第三方程序使用"}
       ],
       "evidence": [
         "https://learn.microsoft.com/en-us/windows/privacy/configure-windows-diagnostic-data-in-your-organization",
-        "https://support.office.com/article/afdae969-4046-44b9-9adb-f1bab216414b"
+        "https://support.office.com/article/afdae969-4046-44b9-9adb-f1bab216414b",
+        "https://learn.microsoft.com/en-us/visualstudio/install/install-and-use-visual-studio-behind-a-firewall-or-proxy-server（体验改善计划一行）"
       ],
-      "keep": "settings-win.data.microsoft.com（诊断设置下发，微软注明不可拦截）、login.live.com（设备认证）、nexus.officeapps.live.com（也用于 Office 商店配置）不收"
+      "keep": "settings-win.data.microsoft.com（诊断设置下发，微软注明不可拦截）、login.live.com（设备认证）、nexus.officeapps.live.com（也用于 Office 商店配置）、settings.visualstudio.microsoft.com（远程设置）、visualstudio-devdiv-c2s.msedge.net（也用于实验功能开关）不收"
     },
     {
       "id": "nvidia",
@@ -59,6 +62,146 @@
       ],
       "evidence": [
         "https://beacon-help.gitbook.io/beacon-help/sdk-wen-dang/sdkji-cheng-zhi-nan/xiao-cheng-xu-ji-cheng-zhi-nan"
+      ]
+    },
+    {
+      "id": "sentry",
+      "name": "Sentry",
+      "note": "Sentry 崩溃与错误报告的上报，许多桌面程序内置",
+      "apps": [],
+      "domains": [
+        {"domain": "ingest.sentry.io", "suffix": true, "note": "事件收集端 o<编号>.ingest.sentry.io"},
+        {"domain": "ingest.us.sentry.io", "suffix": true, "note": "事件收集端（美区）"},
+        {"domain": "ingest.de.sentry.io", "suffix": true, "note": "事件收集端（欧区）"}
+      ],
+      "evidence": [
+        "https://github.com/getsentry/sentry-docs/blob/master/docs/security-legal-pii/security/ip-ranges.mdx",
+        "https://docs.sentry.io/concepts/key-terms/dsn-explainer/"
+      ],
+      "keep": "sentry.io、us.sentry.io、de.sentry.io 是网页控制台与 API，不收"
+    },
+    {
+      "id": "bugsnag",
+      "name": "BugSnag",
+      "note": "BugSnag 错误报告与会话统计的上报",
+      "apps": [],
+      "domains": [
+        {"domain": "notify.bugsnag.com", "note": "错误报告"},
+        {"domain": "sessions.bugsnag.com", "note": "会话统计"},
+        {"domain": "notify.bugsnag.smartbear.com", "note": "错误报告（SmartBear 区）"},
+        {"domain": "sessions.bugsnag.smartbear.com", "note": "会话统计（SmartBear 区）"}
+      ],
+      "evidence": [
+        "https://developer.smartbear.com/bugsnag/docs/reporting-events-and-sessions"
+      ],
+      "keep": "api.bugsnag.com（管理 API）、build.bugsnag.com、upload.bugsnag.com（开发者上传）不收"
+    },
+    {
+      "id": "appcenter",
+      "name": "App Center",
+      "note": "Visual Studio App Center 统计与崩溃报告的上报",
+      "apps": [],
+      "domains": [
+        {"domain": "in.appcenter.ms", "note": "统计与崩溃日志收集端（SDK 默认地址）"}
+      ],
+      "evidence": [
+        "https://github.com/microsoft/appcenter-sdk-dotnet/blob/develop/SDK/AppCenter/Microsoft.AppCenter.Shared.Windows/Ingestion/Http/IngestionHttp.cs",
+        "https://learn.microsoft.com/en-us/appcenter/retirement"
+      ],
+      "keep": "api.appcenter.ms（应用内更新等）不收，不按 appcenter.ms 整体拦截"
+    },
+    {
+      "id": "segment",
+      "name": "Segment",
+      "note": "Segment 统计的事件上报",
+      "apps": [],
+      "domains": [
+        {"domain": "api.segment.io", "note": "事件上报（美区）"},
+        {"domain": "events.eu1.segmentapis.com", "note": "事件上报（欧区）"}
+      ],
+      "evidence": [
+        "https://www.twilio.com/docs/segment/connections/sources/catalog/libraries/server/http-api",
+        "https://www.twilio.com/docs/segment/guides/regional-segment"
+      ],
+      "keep": "cdn.segment.com（SDK 与配置下发）、api.segmentapis.com（管理 API）不收"
+    },
+    {
+      "id": "amplitude",
+      "name": "Amplitude",
+      "note": "Amplitude 统计的事件上报",
+      "apps": [],
+      "domains": [
+        {"domain": "api2.amplitude.com", "note": "事件上报"},
+        {"domain": "api.eu.amplitude.com", "note": "事件上报（欧区）"}
+      ],
+      "evidence": [
+        "https://amplitude.com/docs/apis/analytics/http-v2"
+      ],
+      "keep": "api.lab.amplitude.com、flag.lab.amplitude.com（功能开关）、sr-client-cfg.amplitude.com（远程配置）不收；api.amplitude.com 未找到可靠出处，暂不收"
+    },
+    {
+      "id": "google-analytics",
+      "name": "Google Analytics",
+      "note": "网页和程序内嵌的 Google Analytics 统计",
+      "apps": [],
+      "domains": [
+        {"domain": "www.google-analytics.com", "note": "统计脚本与数据收集"},
+        {"domain": "region1.google-analytics.com", "note": "分区域数据收集"},
+        {"domain": "ssl.google-analytics.com", "note": "旧版统计"},
+        {"domain": "google-analytics.com", "note": "统计脚本（不含子域名）"}
+      ],
+      "evidence": [
+        "https://developers.google.com/tag-platform/security/guides/csp"
+      ],
+      "keep": "googletagmanager.com（标签管理，也加载其他脚本）、analytics.google.com（控制台）不收"
+    },
+    {
+      "id": "datadog",
+      "name": "Datadog",
+      "note": "Datadog 前端监控与日志的上报，部分桌面程序内置",
+      "apps": ["claude"],
+      "domains": [
+        {"domain": "browser-intake-datadoghq.com", "note": "前端监控与浏览器日志（US1）"},
+        {"domain": "browser-intake-us3-datadoghq.com", "note": "前端监控（US3）"},
+        {"domain": "browser-intake-us5-datadoghq.com", "note": "前端监控（US5）"},
+        {"domain": "browser-intake-datadoghq.eu", "note": "前端监控（EU）"},
+        {"domain": "browser-intake-ap1-datadoghq.com", "note": "前端监控（AP1）"},
+        {"domain": "http-intake.logs.datadoghq.com", "note": "日志收集（US1）"},
+        {"domain": "http-intake.logs.us3.datadoghq.com", "note": "日志收集（US3）"},
+        {"domain": "http-intake.logs.us5.datadoghq.com", "note": "日志收集（US5）"},
+        {"domain": "http-intake.logs.datadoghq.eu", "note": "日志收集（EU）"},
+        {"domain": "http-intake.logs.ap1.datadoghq.com", "note": "日志收集（AP1）"}
+      ],
+      "evidence": [
+        "https://docs.datadoghq.com/real_user_monitoring/guide/proxy-rum-data/",
+        "https://docs.datadoghq.com/api/latest/logs/send-logs/"
+      ],
+      "keep": "ff-cdn.datadoghq.com 下的功能开关下发、api.datadoghq.com 与 app.datadoghq.com（控制台与 API）、服务器 Agent 的日志地址不收；不按 datadoghq.com 整体拦截"
+    },
+    {
+      "id": "backtrace",
+      "name": "Backtrace",
+      "note": "Backtrace 崩溃报告的上传",
+      "apps": [],
+      "domains": [
+        {"domain": "submit.backtrace.io", "note": "崩溃报告提交端"}
+      ],
+      "evidence": [
+        "https://github.com/backtrace-labs/crashpad/blob/backtrace/examples/windows/demo/README.md",
+        "https://github.com/backtrace-labs/backtrace-unity/blob/master/Runtime/Model/BacktraceCredentials.cs"
+      ],
+      "keep": "<实例>.sp.backtrace.io 也是网页控制台，不收"
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "note": "GitHub 网页的访问统计",
+      "apps": [],
+      "domains": [
+        {"domain": "collector.github.com", "note": "网页统计收集端"}
+      ],
+      "evidence": [
+        "https://github.com/ 页面源码：<meta name=\"octolytics-url\" content=\"https://collector.github.com/github/collect\">"
       ]
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "version": 18,
+  "version": 20,
   "files": {
     "agents.json": "a9735b86822d6aa9fdc5c817ef51ac38227cf7fcf6a3944303b633ffa87b3881",
     "apps.json": "5ced774e141edcb53cf84f63c6d4823c35f58cfc7c5c6ef6ec1a50645350f936",
@@ -7,6 +7,6 @@
     "lists.json": "f1048bb1380d33afd439350e3d734ad224f9d302fe9f073ee9e335a5ffdfa5b1",
     "privacy.json": "3f3740fc87cc106a6900241a88dc961f23f92c9e017c4e64273197611829935c",
     "risk.json": "f9c2cc1d3a97458ce098401af1deff084085c818a8b7e8f7b318a76cf6257d7b",
-    "telemetry.json": "58f476b7d6a9344780ddbf38ea0e9b49d7dc1c688ad5ddbeeea38c839d9b6fde"
+    "telemetry.json": "6f9feeb9e9abf80fc58a9dfa3802b30cca13a2725124c43dd6483dd2b5b7c9a7"
   }
 }
