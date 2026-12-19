@@ -84,10 +84,13 @@ func noise(proto string, port int) bool {
 
 // reply reports a packet that is a server answering late, to a port this
 // computer had already closed: it comes from a service's port (HTTPS,
-// DNS over TLS…), where a scanner sends from a port of its own.
+// DNS over TLS…), where a scanner sends from a port of its own. The
+// router answers port mapping (NAT-PMP/PCP 5351) and UPnP discovery
+// (1900) the same way: VPNs such as Tailscale ask it every few seconds,
+// each time from a new port.
 func reply(remotePort int) bool {
 	switch remotePort {
-	case 1935, 3478, 5223, 5228, 8080, 8443, 19302:
+	case 1900, 1935, 3478, 3702, 5223, 5228, 5351, 5353, 8080, 8443, 19302:
 		return true
 	}
 	return remotePort <= 1023

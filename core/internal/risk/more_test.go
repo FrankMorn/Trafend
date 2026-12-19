@@ -164,6 +164,10 @@ func TestInboundWatch(t *testing.T) {
 	for p := range 30 { // a server answering late to closed ports is no scan
 		w.Observe(netip.MustParseAddrPort("9.9.9.9:853"), at(9000+p), "tcp", true)
 	}
+	for p := range 50 { // the router answering port mapping and UPnP late
+		w.Observe(netip.MustParseAddrPort("192.168.1.1:5351"), at(49300+p), "udp", true)
+		w.Observe(netip.MustParseAddrPort("192.168.1.1:1900"), at(53300+p), "udp", true)
+	}
 	wan := netip.MustParseAddrPort("203.0.113.66:40000")
 	for range 25 {
 		w.Observe(wan, at(3389), "tcp", false)
