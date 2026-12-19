@@ -163,7 +163,8 @@ type state struct {
 	edits       map[string]string // advanced text settings being edited
 	promptLater map[string]bool   // prompts put off in the panel ("稍后决定")
 	panel       *mygo.Window      // the floating prompt window
-	panelAt     int               // the panel's height as last placed
+	panelAt     int               // last placed height
+	panelLastW  int               // last placed width
 	panelShown  atomic.Bool
 	revealed    string // last path shown in the file manager (tests)
 

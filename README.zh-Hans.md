@@ -1,160 +1,159 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="app/brand/logo-on-dark.svg">
-    <img src="app/brand/logo-on-light.svg" width="88" alt="Trafend">
-  </picture>
-</p>
-
-<h1 align="center">Trafend 流盾</h1>
-
-<p align="center">
-  看得见、管得住：你电脑上的每个程序，连去了哪里。<br>
-  给普通人用的应用防火墙，macOS 与 Windows。
-</p>
-
-<p align="center">
   <a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · <b>简体中文</b>
 </p>
 
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/trafend-dark.svg">
+    <img src="docs/media/trafend-light.svg" width="252" alt="Trafend">
+  </picture>
+</h1>
+
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white" alt="macOS 15+">
-  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20预览-0078D4?logo=windows&logoColor=white" alt="Windows 10/11 preview">
-  <img src="https://img.shields.io/badge/状态-预览版-orange" alt="预览版">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="GPL-3.0"></a>
+  <strong>看清应用连到哪里，决定哪些连接可以放行。</strong><br>
+  Trafend 流盾是适用于 macOS 和 Windows 的开源应用防火墙，无需注册。
 </p>
+
+<p align="center">
+  <b><a href="https://github.com/FrankMorn/Trafend/releases/latest">下载最新版</a></b> &nbsp;·&nbsp; <a href="#安装">安装</a> &nbsp;·&nbsp; <a href="#功能一览">功能一览</a> &nbsp;·&nbsp; <a href="#开发">开发</a> &nbsp;·&nbsp; <a href="docs/why.zh-Hans.md">为什么做 Trafend</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/home-dark.png">
+    <img src="docs/media/home-light.png" width="880" alt="流量概览">
+  </picture><br>
+  <sub>文中截图均使用模拟流量。</sub>
+</p>
+
+## 安装
+
+从 [发布页](https://github.com/FrankMorn/Trafend/releases/latest) 下载对应系统的安装包。
+
+| 系统 | 安装包 | 开启保护 |
+| --- | --- | --- |
+| **macOS 15+** | 经 Apple 公证的 `.dmg` | 将 Trafend 拖入「应用程序」并打开。按引导在「系统设置」中允许系统扩展，再允许过滤网络内容。 |
+| **Windows 10 / 11** （预览版） | `trafend-setup-….exe` | 安装应用无需管理员权限。首次开启拦截时，需要管理员授权安装后台服务。 |
+
+> [!NOTE]
+> Windows 安装包尚未签名，SmartScreen 可能会显示警告。
+
+界面默认跟随系统语言，也可以在设置中切换简体中文、英文或日文。
+
+## 功能一览
+
+### 查看实时数据流
+
+左侧是正在联网的应用，右侧是连接目标。线条越粗，当前传输速度越快。
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/media/flow-dark.gif">
-    <img src="docs/media/flow-light.gif" width="780" alt="数据流：应用经过 Trafend 连到哪里">
+    <img src="docs/media/flow-light.gif" width="780" alt="实时数据流展示各应用与目标网站之间的连接">
   </picture>
 </p>
 
-界面支持简体中文、英文和日文，跟随系统语言（也可以在设置里改）。
+### 新应用第一次联网时，你来决定
 
-## 为什么做 Trafend
+比如 Docker 想连接 `production.cloudflare.docker.com`，弹窗会列出目标域名、放行建议和理由。你可以只允许或拒绝这一次，也可以勾选「记住这个选择」。
 
-看看 2026 年的日本。
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/prompt-dark.png">
+    <img src="docs/media/prompt-light.png" width="340" alt="Docker 联网请求">
+  </picture>
+</p>
 
-6 月，KDDI 托管的邮件系统被零日漏洞打穿，BIGLOBE、NIFTY、J:COM 等 6 家运营商的 1223 万个邮箱地址和 761 万个密码外泄[^kddi]。同一个月，Aflac 日本 438 万客户和代理人的资料被人拿走，里面有 23 万人的银行账户[^aflac]。9 月，Times Car 660 万个会员账户的姓名、住址、生日被窃，其中 160 万个账户的身份验证资料也被访问了[^times]。同月，京王集团被勒索软件攻击，最多约 1063 万人的信息可能外泄，其中包括京王广场酒店约 160 万份海外住客的护照复印件[^keio]。10 月，第一兴商（BIG ECHO）872 万条会员信息可能外泄，起因只是受托公司一名员工的一台电脑中了恶意软件[^dk]。11 月，宜得利公布，最多 3762 万条顾客信息可能流出[^nitori]。
+### 应用
 
-个人信息保护委员会的数字更直白：从 4 月到 10 月中旬，因非法入侵上报的泄露事件有 2094 起，已经是上一年度全年的 1.7 倍，累计涉及约 2.6 亿人份[^ppc]。日本只有 1.2 亿人。你的名字、电话、邮箱和住址，多半早就在某个黑客论坛的压缩包里了，而且不止一份。
+按流量排序，查看每个应用的用量和拦截次数。关闭右侧的开关，就能禁止该应用联网。
 
-这些泄露你管不了。但它们接下来会变成什么，跟你有关系：一封写着你真名、提到你刚买过的东西的「快递通知」，一个看起来是正版的安装包，一个「请更新验证方式」的链接。点下去之后，事情就发生在你自己的电脑上了。第一兴商那 872 万条，就是从一台员工电脑开始的。
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/apps-dark.png">
+    <img src="docs/media/apps-light.png" width="880" alt="Trafend · 应用">
+  </picture>
+</p>
 
-**偷东西的程序，第一件事是联网。** 现在最常见的是信息窃取木马：不勒索、不搞破坏，悄悄打包浏览器里存的密码、登录状态和聊天记录，几秒钟发走。它能骗过你的眼睛，但骗不过一件事：东西总要发出去。
+### 网络活动
 
-**AI 智能体让这件事更近了一步。** 2025 年 8 月，被投毒的 Nx 开发工具包在安装时直接调用开发者电脑上的 Claude Code 和 Gemini CLI，用跳过所有确认的参数让它们去翻 `.env`、密钥和钱包文件，2000 多个密钥被传到了网上[^nx]。今年 2 月更离谱：有人在 GitHub 的一个 issue 标题里藏了一句指令，Cline 项目用来分类 issue 的 AI 机器人照做了，攻击者一路拿到发布凭据，以官方名义发布了被篡改的 Cline，在 npm 上挂了约 8 小时[^cline]。你给 AI 的权限越大，被人借用时能拿走的就越多。
+哪些网站被拦截得最多？展开统计，点击应用或网站即可筛选记录，查看每次连接的时间和拦截原因。
 
-可你看得见这些吗？打开电脑的那一刻，几十个程序就开始联网了：浏览器、聊天软件、办公套件，还有一堆你没听说过的后台助手和 AI 工具。绝大多数是在做正经事，可你看不见，也就分不出哪个不是。老派的防火墙能管，但它们说的是端口、协议、IP 地址，普通人看不懂，最后只能一路点「允许」。
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/activity-dark.png">
+    <img src="docs/media/activity-light.png" width="880" alt="Trafend · 网络活动">
+  </picture>
+</p>
 
-Trafend 想做的事很简单：**把你电脑上每一次联网翻译成人话，摆在你眼前，让你自己做决定。** 陌生程序第一次往外连，先问你；某个工具半夜往陌生地址传了几百 MB，告诉你；AI 智能体把你的代码发去了哪里，让你看清。
+### 按项目查看 AI 编程工具的连接
 
-它挡不住大公司的服务器被攻破，也不是杀毒软件。它守的是最后一道门：你自己的电脑往外发东西的那一刻。
+查看每个项目里 AI 编程工具访问的地址，以及它启动的命令。你可以单独拦截已识别的遥测上报，检查这些命令发起的异常连接。
 
-[^kddi]: [The Japan Times, 2026-07-07](https://www.japantimes.co.jp/business/2026/07/07/companies/kddi-passwords-number/)，[SecurityWeek](https://www.securityweek.com/12-million-impacted-by-data-breach-at-japanese-telco-kddi/)
-[^aflac]: [SecurityWeek](https://www.securityweek.com/aflac-japan-data-breach-impacts-4-38-million/)，[Aflac Form 8-K, 2026-06-30](https://www.sec.gov/Archives/edgar/data/0000004977/000162828026046124/afl-20260630.htm)
-[^times]: [BleepingComputer](https://www.bleepingcomputer.com/news/security/times-car-confirms-data-breach-affecting-66-million-user-accounts/)
-[^keio]: [TechnoEdge, 2026-11-24](https://www.techno-edge.net/article/2026/11/24/5804.html)，[@IT](https://atmarkit.itmedia.co.jp/ait/articles/2611/26/news035.html)
-[^dk]: [ビジネス+IT](https://www.sbbit.jp/article/cont1/187367)
-[^nitori]: [@IT, 2026-11-10](https://atmarkit.itmedia.co.jp/ait/articles/2611/10/news032.html)，[INTERNET Watch](https://internet.watch.impress.co.jp/docs/news/2154931.html)
-[^ppc]: [nippon.com（時事通信）](https://www.nippon.com/ja/articles/-/56646)，[サイバーセキュリティ.com](https://cybersecurity-jp.com/news/117908)
-[^nx]: [Socket](https://socket.dev/blog/nx-packages-compromised)，[BleepingComputer](https://www.bleepingcomputer.com/news/security/ai-powered-malware-hit-2-180-github-accounts-in-s1ngularity-attack/)
-[^cline]: [Cloud Security Alliance](https://labs.cloudsecurityalliance.org/research/csa-research-note-clinejection-prompt-injection-cicd-cache-p/)，[Snyk](https://dev.to/snyk/how-clinejection-turned-an-ai-bot-into-a-supply-chain-attack-4hke)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/agents-dark.png">
+    <img src="docs/media/agents-light.png" width="880" alt="智能体网控中的项目与连接">
+  </picture>
+</p>
 
-## 理念
+### 安全体检
 
-- **说人话。** 「Spotify 想连接 api.spotify.com」，而不是「出站 TCP 443 → 35.186.224.25」。每一次拦截都写明原因：哪个列表、哪一条。
-- **你说了算，但不烦你。** 新程序第一次联网先问你；刚装好的头 15 分钟先学习，不打扰；全屏、演示、勾选专注模式或者人不在电脑前时不弹窗，回来再补问。
-- **先看见，再管住。** 数据流、每个应用的流量和常去的网站、每小时的趋势，都在首页。看懂了，才谈得上管。
-- **老实。** Trafend 会自检保护是不是真的生效；安全体检只给线索和证据，不替你下结论、不动你的软件；做不到的事直接说做不到。
-- **数据留在本机。** 没有账号，不收集你的任何数据。Trafend 自己联网只为三件事：下载拦截列表、更新识别规则，以及把 DNS 查询加密发给你选的服务商。
+Trafend 每天自动检查，也可以手动复查或导出报告。需要优先处理的发现会排在前面。
 
-## 它能做什么
+- **网络环境** · 查看网关、DNS、局域网设备和开放端口，留意端口扫描或反复登录尝试。
+- **设备与隐私** · 检查监控软件、远程控制工具和 HTTPS 解密迹象，回顾近 7 天哪些应用用过摄像头或麦克风。
+- **应用行为** · 查看哪些应用在向厂商上报使用统计，排查定时上报或上传量突增。展开「连接与证据」核对细节，再决定是否限制联网。
 
-**新程序联网，先问你。** 小窗口告诉你是谁、想连哪里、程序在哪个文件夹、是谁启动的。没回答之前，它的连接先被挡住。
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/checkup-dark.png">
+    <img src="docs/media/checkup-light.png" width="880" alt="Trafend · 安全体检">
+  </picture>
+</p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/prompt-dark.png">
-  <img src="docs/media/prompt-light.png" width="340" alt="询问小窗">
-</picture>
+<details>
+<summary><strong>查看每 5 分钟发送一次数据的示例</strong></summary>
 
-**智能体网控。** 看清 AI 编程工具在哪个项目里、把你的代码和对话发去了哪里；它们自己的统计上报一键拦掉；它们启动的命令连了不该连的地方，会提醒你看一眼。
+一个后台程序每五分钟就访问同一个地址，可能只是在检查更新。安全体检会列出连接时间、上传量和程序路径，方便你核对来源，再决定是否限制联网。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/agents-dark.png">
-  <img src="docs/media/agents-light.png" width="780" alt="智能体网控">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/privacy-dark.png">
+    <img src="docs/media/privacy-light.png" width="780" alt="安全体检中的周期性连接记录">
+  </picture>
+</p>
 
-**安全体检。** 有人扫描本机端口或反复尝试登录时立即提醒；找出电脑上可能在监视你的东西：终端管控软件、解密你 HTTPS 的证书、远程控制工具，以及行为可疑的程序，比如每 5 分钟准时往同一个地址发一次数据，或者半夜悄悄上传了几百 MB。每一条都带证据，由你判断。
+</details>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/privacy-dark.png">
-  <img src="docs/media/privacy-light.png" width="780" alt="安全体检：应用联网行为">
-</picture>
+### 过滤与隐私
 
-**还有：**
-
-- 加密 DNS（Cloudflare、Quad9、AdGuard、阿里、腾讯 DNSPod），连不上时自动退回网络自带的 DNS，拦截照常
-- 广告追踪、恶意网站、成人内容三类拦截列表，一个开关一类
-- 每个应用一个「允许联网」开关，也可以只拦它的某几个网站
-- 用人话写的连接记录，可筛选；每条都能看到是谁、什么时候、为什么
-- 识别酒店和机场 Wi‑Fi 的登录页；一键暂停；Windows 上有游戏模式，给带反作弊的游戏让路
-- 菜单栏常驻、开机自启、系统通知
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/home-dark.png">
-  <img src="docs/media/home-light.png" width="780" alt="概览">
-</picture>
-
-## 安装
-
-**macOS 15 或更新版本：** 从 [Releases](../../releases/latest) 下载 `.dmg`，把 Trafend 拖进「应用程序」后打开。安装包已经过 Apple 公证。以后有新版本，Trafend 会提示你，点「更新并重启」就好。
-
-第一次开启保护时，macOS 会请你确认两次：先在「系统设置」里允许 Trafend 的系统扩展，再允许它过滤网络内容。Trafend 会一步步告诉你在哪里点。
-
-**Windows 10 / 11（预览）：** 从 [Releases](../../releases/latest) 下载 `trafend-setup-….exe` 安装，不需要管理员权限。安装包还没有代码签名，SmartScreen 会提示「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」。要真实拦截时，Trafend 会请你同意一次管理员权限，安装后台服务。Windows 版还在实测中，遇到问题欢迎提 [Issue](../../issues)。
+- **应用规则** · 可以禁止整个应用联网，也可以只拦指定网站。刚开始使用时，可开启学习模式减少弹窗。
+- **拦截列表** · 广告与追踪、恶意网站、成人内容三类列表可分别开关。
+- **加密 DNS** · 可自选服务商。连接失败时会回退到当前网络的 DNS，过滤规则继续生效。
+- **本地记录** · 连接记录保存在本机。Trafend 会联网检查更新、下载拦截列表和识别规则。
 
 ## 路线图
 
-**已经可以用**
+- **近期** · 在更多 Windows 设备上验证拦截效果，为安装包签名，降低内存占用。
+- **后续** · 入站连接管理、文本规则编辑、跨设备设置同步和团队策略。
 
-- [x] macOS：系统扩展（内容过滤 + DNS 代理），Developer ID 签名并公证
-- [x] 新应用询问、按应用开关、按网站拦截、学习模式
-- [x] 加密 DNS、三类拦截列表、强制门户识别、自检
-- [x] 数据流、流量统计、人话连接记录
-- [x] 智能体网控：识别 AI 编程工具和它们启动的命令，按项目区分
-- [x] 安全体检：外部探测（端口扫描、反复登录）、监控软件、HTTPS 解密、远程控制、可疑联网行为
-- [x] 应用内更新：签名的更新包，系统扩展跟着一起更新
-- [x] 英文、日文界面
-
-**接下来**
-
-- [x] 第一个公开版本：v0.1.0
-- [ ] Windows 版正式可用：后台服务和真实拦截的实测、代码签名（安装包已有）
-- [ ] 更省内存：只留菜单栏时释放主窗口（约 110 MB → 85 MB）；拦截列表换成更紧凑的存法
-
-**以后**
-
-- [ ] 入站连接管理
-- [ ] 文本规则编辑，给想自己写规则的人
-- [ ] 多台设备之间同步设置
-- [ ] 团队版：为一组电脑统一下发智能体和应用的联网策略
-
-想法和问题欢迎提 [Issue](../../issues)。
+[更新日志](CHANGELOG.md) · [反馈问题或提出建议](https://github.com/FrankMorn/Trafend/issues)
 
 ## 开发
 
-Go 写的核心（`core/`）负责 DNS、拦截列表、判定和记录；界面（`app/`）用 [MyGo](https://github.com/egoist/mygo) 和 lobe-mygo；macOS 的系统扩展在 `macos/`。没有真实拦截时，核心可以用模拟流量运行，任何系统上都能开发：
+在仓库根目录用 Go 启动应用。如果没有正在运行的核心，应用会启动内置核心，可在设置中触发「模拟联网」。
 
 ```sh
 cd app && go run .
 ```
 
-运行、测试、打包和代码结构见 [docs/dev.md](docs/dev.md)，macOS 打包见 [macos/README.md](macos/README.md)，设计见 [docs/design/](docs/design/00-trafend-design.md)。翻译在 `core/pkg/l10n/catalog/` 和 `app/l10n/`，以中文原文为键。
+[Go 核心](core/) · [MyGo UI](app/) · [macOS 系统扩展](macos/) · [核心翻译](core/pkg/l10n/catalog/) · [界面翻译](app/l10n/)
+
+[构建与测试](docs/dev.md) · [macOS 打包](macos/README.md) · [设计文档](docs/design/00-trafend-design.md)
 
 ## 许可证
 
-[GPL-3.0](LICENSE)。你可以自由使用、研究、修改和分发 Trafend；分发修改后的版本时，也要以 GPL-3.0 公开源码。
+[GPL-3.0](LICENSE)。你可以自由使用、研究、修改和分发 Trafend。分发修改后的版本时，也要以 GPL-3.0 公开源码。
 
-第三方组件和数据的许可见 [docs/licenses/](docs/licenses/)、[app/brand/](app/brand/) 和 [app/devlogos/](app/devlogos/)。「Trafend」名称和图标不随代码授权：分叉的版本请换一个名字。
+第三方组件和数据的许可见 [docs/licenses/](docs/licenses/)、[app/brand/](app/brand/) 和 [app/devlogos/](app/devlogos/)。「Trafend」名称和图标不随代码授权。分叉的版本请换一个名字。

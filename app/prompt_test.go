@@ -14,7 +14,7 @@ import (
 func TestPromptPanel(t *testing.T) {
 	h := newHarness(t, true)
 	st := h.st
-	pt := ui.NewTester(st.panelView, panelW, panelH)
+	pt := ui.NewTester(st.panelView, panelWidth(), panelH)
 	h.waitFor(func() bool { _, ok := st.currentPrompt(); return ok })
 	p, ok := st.currentPrompt()
 	if !ok {

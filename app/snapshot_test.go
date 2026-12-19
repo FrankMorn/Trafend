@@ -252,7 +252,7 @@ func TestSnapshots(t *testing.T) {
 		st.r.intercept, st.r.interceptWhy = "", ""
 		// the harness's questions have timed out by now: ask the first again
 		st.r.prompts[0].Expired, st.r.prompts[0].Created, st.r.prompts[0].Expires = false, time.Now(), time.Now().Add(15*time.Second)
-		pt := ui.NewTester(st.panelView, panelW, st.panelHeight(st.r.prompts[0]))
+		pt := ui.NewTester(st.panelView, panelWidth(), st.panelHeight(st.r.prompts[0]))
 		pt.SetDark(dark)
 		pt.Advance(400 * time.Millisecond)
 		pf, _ := os.Create(filepath.Join(dir, "app-"+mode+"-panel.png"))
@@ -263,7 +263,7 @@ func TestSnapshots(t *testing.T) {
 		now := time.Now()
 		st.r.prompts = append([]apitypes.Prompt{{ID: "dev-snap", AppID: "dev:go", AppName: "Go", AppPath: `C:\Program Files\Go\bin\go.exe`,
 			Domain: "proxy.golang.org", Created: now, Expires: now.Add(15 * time.Second)}}, prompts...)
-		dt := ui.NewTester(st.panelView, panelW, st.panelHeight(st.r.prompts[0]))
+		dt := ui.NewTester(st.panelView, panelWidth(), st.panelHeight(st.r.prompts[0]))
 		dt.SetDark(dark)
 		dt.Advance(400 * time.Millisecond)
 		if !slices.ContainsFunc(dt.Texts(), func(s string) bool {
@@ -280,7 +280,7 @@ func TestSnapshots(t *testing.T) {
 			Cmdline: "/Users/a/btlab/.venv/bin/python /Users/a/btlab/.venv/bin/btlab watch --every 30", StartedBy: "launchd",
 			Created: now.Add(-time.Hour), Expires: now.Add(-time.Hour + 15*time.Second), Expired: true}}
 		st.missed = map[string]bool{"night-snap": true}
-		nt := ui.NewTester(st.panelView, panelW, st.panelHeight(st.r.prompts[0]))
+		nt := ui.NewTester(st.panelView, panelWidth(), st.panelHeight(st.r.prompts[0]))
 		nt.SetDark(dark)
 		nt.Advance(400 * time.Millisecond)
 		nf, _ := os.Create(filepath.Join(dir, "app-"+mode+"-panel-missed.png"))
@@ -291,7 +291,7 @@ func TestSnapshots(t *testing.T) {
 		st.r.prompts = append([]apitypes.Prompt{{ID: "odd-snap", AppID: "odd", AppName: "setup", AppPath: `C:\Users\a\Downloads\setup.exe`,
 			Caution: "没有数字签名，又从下载或临时文件夹运行，不像正常安装的软件。不认识就拒绝。",
 			Created: now, Expires: now.Add(15 * time.Second)}}, prompts...)
-		ct := ui.NewTester(st.panelView, panelW, st.panelHeight(st.r.prompts[0]))
+		ct := ui.NewTester(st.panelView, panelWidth(), st.panelHeight(st.r.prompts[0]))
 		ct.SetDark(dark)
 		ct.Advance(400 * time.Millisecond)
 		cf, _ := os.Create(filepath.Join(dir, "app-"+mode+"-panel-caution.png"))

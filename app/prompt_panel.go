@@ -22,9 +22,17 @@ import (
 // 应用留在「待决定」里，之后还能在主窗口回答。
 
 const (
-	panelW, panelH = 340, 158
-	panelMargin    = 16
+	panelH      = 158
+	panelMargin = 16
 )
+
+// Leave room for the translated checkbox and both actions on one row.
+func panelWidth() int {
+	if l10n.Lang() == l10n.Chinese {
+		return 340
+	}
+	return 420
+}
 
 // currentPrompt is the prompt the panel asks about: the oldest one that is
 // still counting down and that the user did not put off.
@@ -101,7 +109,7 @@ func background(p apitypes.Prompt) bool {
 func (st *state) openPanel() {
 	st.panel = mygo.NewWindow(mygo.WindowOptions{
 		Title:           panelTitle(),
-		Width:           panelW,
+		Width:           panelWidth(),
 		Height:          panelH,
 		Hidden:          true,
 		Panel:           true,
@@ -159,7 +167,7 @@ func (st *state) syncPanel() {
 		st.placePanel(h)
 		st.panel.ShowInactive() // keep the keyboard in the app the user is typing in
 		st.panelShown.Store(true)
-	case ask && h != st.panelAt:
+	case ask && (h != st.panelAt || panelWidth() != st.panelLastW):
 		st.placePanel(h) // the next question has a line more or less
 	case !ask && st.panelShown.Load():
 		st.panel.Hide()
@@ -173,9 +181,10 @@ func (st *state) syncPanel() {
 // placePanel puts the panel in the bottom right corner, h tall.
 func (st *state) placePanel(h int) {
 	wa := mygo.Screen.PrimaryDisplay().WorkArea
-	st.panel.SetBounds(mygo.Rectangle{X: wa.X + wa.Width - panelW - panelMargin, Y: wa.Y + wa.Height - h - panelMargin,
-		Width: panelW, Height: h})
-	st.panelAt = h
+	w := panelWidth()
+	st.panel.SetBounds(mygo.Rectangle{X: wa.X + wa.Width - w - panelMargin, Y: wa.Y + wa.Height - h - panelMargin,
+		Width: w, Height: h})
+	st.panelAt, st.panelLastW = h, w
 }
 
 // panelHeight is how tall the panel must be for p: taller when the card
