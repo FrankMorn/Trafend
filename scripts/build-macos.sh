@@ -94,13 +94,15 @@ echo "==> Xcode: extension + host ($bundle, team $team)"
 cd "$here"
 xcodegen generate --quiet
 build_no="$(date +%Y%m%d%H%M)"
+# the extension shows in System Settings with the app's version
+version="$(plutil -extract version raw "$root/app/mygo.json")"
 if (( release )); then
 	# archive, then export for Developer ID: Xcode signs both with the
 	# Developer ID certificate and Developer ID profiles
 	rm -rf "$out/Trafend.xcarchive" "$out/export"
 	xcodebuild -project Trafend.xcodeproj -scheme TrafendHost -configuration Release \
 		-derivedDataPath "$out/dd" -archivePath "$out/Trafend.xcarchive" -allowProvisioningUpdates ${XCODEBUILD_FLAGS:-} \
-		CURRENT_PROJECT_VERSION="$build_no" archive -quiet
+		MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build_no" archive -quiet
 	cat > "$out/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -116,7 +118,7 @@ PLIST
 else
 	xcodebuild -project Trafend.xcodeproj -scheme TrafendHost -configuration Release \
 		-derivedDataPath "$out/dd" -allowProvisioningUpdates ${XCODEBUILD_FLAGS:-} \
-		CURRENT_PROJECT_VERSION="$build_no" build -quiet
+		MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build_no" build -quiet
 	host="$out/dd/Build/Products/Release/TrafendHost.app"
 fi
 ext="$(ls -d "$host"/Contents/Library/SystemExtensions/*.systemextension)"
