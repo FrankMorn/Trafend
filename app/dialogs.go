@@ -357,7 +357,7 @@ func (st *state) sysextSetup(c *ui.Context, tk *theme.Tokens) {
 				logo(c, tk.Dark, 32)
 				ui.Text(c, l10n.T("开启保护")).FontSize(24).FontWeight(600).LetterSpacing(-0.3)
 			})
-			ui.Text(c, l10n.T("macOS 会请求两次授权，约需一分钟。按下面的步骤操作，其余由 Trafend 自动完成。")).
+			ui.Text(c, l10n.T("macOS 会请求两次授权，约需一分钟。点下方「开始设置」后按步骤操作，其余由 Trafend 自动完成。")).
 				FontSize(14).LineHeight(1.5).TextColor(tk.TextSecondary)
 			// step N of M, and a bar
 			at, pct, status := cur, float32(0), feedback.ProgressActive
@@ -380,11 +380,16 @@ func (st *state) sysextSetup(c *ui.Context, tk *theme.Tokens) {
 				status = feedback.ProgressNormal
 			case bad >= 0:
 				label = l10n.Tf("第 %d 步，共 %d 步：未完成", at+1, n)
+			case st.r.sysextStep == "done":
+				label = l10n.T("已全部完成")
 			case cur >= n:
-				label = l10n.T("已全部完成，Trafend 正在重新打开…")
+				label = l10n.T("Trafend 正在重新打开…")
 			}
 			feedback.Progress(c, pct, feedback.ProgressProps{Label: label, Status: status, Size: theme.Middle})
 			switch {
+			case st.r.sysextStep == "done":
+				feedback.Alert(c, l10n.T("保护已开启"), feedback.AlertProps{Type: feedback.Success,
+					Description: l10n.T("Trafend 的系统扩展已在运行。请让系统设置里 Trafend 的开关保持打开，关掉后网络就不再受保护。")})
 			case st.setup.reboot:
 				feedback.Alert(c, l10n.T("需要重启 Mac 才能完成"), feedback.AlertProps{Type: feedback.Warning, Description: st.r.sysextErr})
 			case st.r.sysextErr != "" && st.r.sysextStep == "":
@@ -399,7 +404,7 @@ func (st *state) sysextSetup(c *ui.Context, tk *theme.Tokens) {
 					ui.Box(c).Height(1).Background(tk.BorderSecondary)
 					ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(0, 4, 0, 4).Children(func() {
 						ui.Icon(c, lucide.RotateCw()).FontSize(13).TextColor(tk.TextTertiary)
-						ui.Text(c, l10n.T("无需重启电脑；完成后 Trafend 会自动重新打开。")).FontSize(12).TextColor(tk.TextTertiary)
+						ui.Text(c, l10n.T("无需重启电脑。完成后点「进入 Trafend」，Trafend 会重新打开一次。")).FontSize(12).TextColor(tk.TextTertiary)
 					})
 				}
 			})
@@ -421,26 +426,27 @@ func (st *state) sysextSetup(c *ui.Context, tk *theme.Tokens) {
 	})
 }
 
-// sysextSetupFooter: 重试 after an error; leaving for the overview (the
-// simulator) either way.
+// sysextSetupFooter: 开始设置 or 重试, and a quiet way to the overview,
+// where the banner still offers to turn protection on.
 func (st *state) sysextSetupFooter(c *ui.Context) {
 	busy := st.r.sysextStep != "" || st.setup.resume
 	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+		if st.r.sysextStep == "done" {
+			if action.Button(c, l10n.T("进入 Trafend"), action.ButtonProps{Variant: action.Primary, Size: theme.Large}).Clicked() {
+				st.enterExtension()
+			}
+			return
+		}
 		if !busy {
 			label := l10n.T("重试")
 			if st.r.sysextErr == "" {
-				label = l10n.T("开启保护")
+				label = l10n.T("开始设置")
 			}
 			// after a restart of the Mac, the next launch continues by itself
 			if !st.setup.reboot && action.Button(c, label, action.ButtonProps{Variant: action.Primary, Size: theme.Large}).Clicked() {
 				st.enableSysext()
 			}
-			if action.Button(c, l10n.T("暂不开启，先用模拟模式"), action.ButtonProps{Size: theme.Large}).Clicked() {
-				st.skipSysext()
-			}
-			return
-		}
-		if st.r.sysextStep == "restarting" || st.r.sysextStep == "waiting" || st.setup.resume {
+		} else if st.r.sysextStep == "restarting" || st.r.sysextStep == "waiting" || st.setup.resume {
 			return
 		}
 		if action.Button(c, l10n.T("先进入 Trafend，稍后在概览页完成"), action.ButtonProps{Variant: action.Link}).Margin(0, 0, 0, -8).Clicked() {

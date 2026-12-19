@@ -25,6 +25,7 @@ import (
 	"trafend.local/app/internal/restart"
 	"trafend.local/app/internal/service"
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // prefs 是只属于界面的设置，存在界面自己的 prefs.json 里（核心的设置在核心里）。
@@ -438,6 +439,18 @@ func (st *state) loop(embed bool) {
 			}
 		})
 		if reconnect && embedded == nil {
+			// The system extension was turned off in System Settings:
+			// rather than waiting for a core that will not come back,
+			// Trafend goes on with the built-in one (the simulator)
+			// and the overview offers to turn protection on again.
+			if embed && macProtectionOff() {
+				st.postUI(func() {
+					st.r.sysextErr = l10n.T("Trafend 的系统扩展在系统设置中被关闭，网络已不受保护。点「开启真实拦截」重新开启。")
+					st.route = route{page: "home"}
+				})
+				st.connect(true, 0)
+				continue
+			}
 			st.connect(false, 0)
 		}
 	}

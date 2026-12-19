@@ -70,18 +70,21 @@ func (st *state) dialExtension() *client.Client {
 		}
 		return c
 	}
-	if c := dial(); c != nil {
-		return c
-	}
 	m := sysextManager()
 	if m == nil {
-		return nil
+		return dial()
 	}
+	// The extension's core can answer while its filter is gone (turned
+	// off in System Settings, then on again): that is no protection, and
+	// Trafend runs on the simulator and offers to turn it on.
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	s, err := m.Status(ctx)
 	cancel()
 	if err != nil || !s.Filter {
 		return nil
+	}
+	if c := dial(); c != nil {
+		return c
 	}
 	for range 20 {
 		time.Sleep(time.Second)
@@ -90,6 +93,20 @@ func (st *state) dialExtension() *client.Client {
 		}
 	}
 	return nil
+}
+
+// macProtectionOff: macOS has the system extension's filter off, so its
+// core will not come back by itself. The user turned Trafend off in
+// System Settings (Login Items & Extensions, or the VPN & Filters list).
+func macProtectionOff() bool {
+	m := sysextManager()
+	if m == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	s, err := m.Status(ctx)
+	return err == nil && !s.Filter
 }
 
 // updateSysext runs at launch: when protection is on, it asks macOS to
@@ -171,7 +188,7 @@ func sysextProgress(step, err, failed string) (cur, bad int) {
 			bad = i
 		}
 	}
-	if step == "restarting" {
+	if step == "done" || step == "restarting" {
 		cur = len(sysextOrder)
 	}
 	return cur, bad
@@ -233,16 +250,15 @@ func (st *state) enableSysext() {
 				carryWelcome(c, carry)
 				c.Close()
 				st.postUI(func() {
-					st.r.sysextStep = "restarting"
-					// only now is the first run over: the new instance
+					// only now is the first run over: the next launch
 					// opens on the overview, not on the welcome page
 					st.prefs.Onboarded, st.prefs.Setup = true, nil
 					st.savePrefs()
-					if err := restart.Self(); err != nil {
-						st.r.sysextStep, st.r.sysextErr, st.setup.failed = "", l10n.T("真实拦截已开启，但 Trafend 没能自动重新打开。请退出 Trafend 再打开它。"), "waiting"
-						return
-					}
-					mygo.App.Quit()
+					// The user may still be in System Settings: Trafend
+					// waits for them to come back and press 进入 Trafend
+					// rather than restarting under them.
+					st.r.sysextStep = "done"
+					st.showWindow()
 				})
 				return
 			}
@@ -250,6 +266,17 @@ func (st *state) enableSysext() {
 		}
 		fail(errors.New(l10n.T("系统扩展装好了，但它的核心没有响应。可以重启电脑后再打开 Trafend。")))
 	}()
+}
+
+// enterExtension starts Trafend again on the extension's core once the
+// setup is done.
+func (st *state) enterExtension() {
+	st.r.sysextStep = "restarting"
+	if err := restart.Self(); err != nil {
+		st.r.sysextStep, st.r.sysextErr, st.setup.failed = "", l10n.T("真实拦截已开启，但 Trafend 没能自动重新打开。请退出 Trafend 再打开它。"), "waiting"
+		return
+	}
+	mygo.App.Quit()
 }
 
 // carryWelcome saves the welcome page's protection preset and developer
@@ -273,8 +300,9 @@ func carryWelcome(c *client.Client, w *welcomeSetup) {
 func (st *state) startSetup() {
 	st.prefs.Setup = &welcomeSetup{Preset: st.settingString("preset"), DevMode: st.settingBool("dev.mode")}
 	st.savePrefs()
+	// The steps show first; macOS asks only once the user starts them
+	// from the setup screen, so they know what each dialog is for.
 	st.setup.on = true
-	st.enableSysext()
 }
 
 // resumeSetup runs once the setup screen is back at launch and Trafend

@@ -475,6 +475,9 @@ func (st *state) macBanner(c *ui.Context, button func(string, func()), alert fun
 		return
 	}
 	switch r.sysextStep {
+	case "done":
+		alert(feedback.Success, l10n.T("保护已开启"), l10n.T("Trafend 需要重新打开一次，才能显示真实的连接。"),
+			func() { button(l10n.T("重新打开 Trafend"), st.enterExtension) })
 	case "activating", "approval", "configuring", "waiting", "restarting":
 		alert(feedback.Info, l10n.T("正在开启真实拦截"), l10n.T("按以下步骤操作，其余由 Trafend 自动完成。"), func() { st.sysextSteps(c) })
 	default:
@@ -498,12 +501,12 @@ func (st *state) sysextSteps(c *ui.Context) {
 	cur, bad := sysextProgress(st.r.sysextStep, st.r.sysextErr, st.setup.failed)
 	steps := []struct{ title, how, note string }{
 		{l10n.T("在系统设置中允许系统扩展"),
-			l10n.T("打开「系统设置 → 通用 → 登录项与扩展」，在「扩展」中点「网络扩展」右侧的 ⓘ，打开 Trafend 后点「完成」。可能需要输入密码或验证指纹。"),
+			l10n.T("macOS 弹出提示时点「打开系统设置」（或点下方按钮），在「通用 → 登录项与扩展」的「扩展」中点「网络扩展」右侧的 ⓘ，打开 Trafend 后点「完成」。可能需要输入密码或验证指纹。之后请保持这个开关打开。"),
 			l10n.T("macOS 14 及更早：在「系统设置 → 隐私与安全性」底部点「允许」。")},
 		{l10n.T("允许「过滤网络内容」"),
 			l10n.T("弹出「“Trafend”想要过滤网络内容」时点「允许」。若随后弹出「添加代理配置」，同样点「允许」，这是 Trafend 的 DNS 过滤组件。"), ""},
 		{l10n.T("等待启动"),
-			l10n.T("无需操作。系统扩展启动后 Trafend 会自动重新打开。"), ""},
+			l10n.T("无需操作，等系统扩展启动即可。"), ""},
 	}
 	// what is happening at the step in progress
 	doing := map[string]string{

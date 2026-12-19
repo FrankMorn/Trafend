@@ -115,7 +115,6 @@
   "异常": "Error",
   "弹出「“Trafend”想要过滤网络内容」时点「允许」。若随后弹出「添加代理配置」，同样点「允许」，这是 Trafend 的 DNS 过滤组件。": "When “Trafend” Would Like to Filter Network Content appears, click Allow. If “Add Proxy Configurations” follows, click Allow too: it's Trafend's DNS filtering component.",
   "当前网络的网关和 DNS。网关被冒充或 DNS 被篡改时，流量可能被截取。": "The current network's gateway and DNS. If the gateway is impersonated or DNS is tampered with, your traffic can be intercepted.",
-  "打开「系统设置 → 通用 → 登录项与扩展」，在「扩展」中点「网络扩展」右侧的 ⓘ，打开 Trafend 后点「完成」。可能需要输入密码或验证指纹。": "Open System Settings → General → Login Items & Extensions. Under Extensions, click ⓘ next to Network Extensions, turn on Trafend, then click Done. You may need to enter your password or use Touch ID.",
   "把网址翻译成服务器地址的服务。被篡改时，可能把你带到假网站。": "The service that turns web addresses into server addresses. If it's tampered with, it can send you to fake sites.",
   "拒绝联网": "Deny",
   "拦截本机应用的联网需要安装系统扩展。系统会请求两次授权，约需一分钟。安装后开机即保护，无需打开窗口。": "Blocking this Mac's apps needs a system extension. macOS asks for approval twice; it takes about a minute. After that, protection starts with your Mac, without opening the window.",

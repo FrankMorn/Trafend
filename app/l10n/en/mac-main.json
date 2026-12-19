@@ -1,3 +1,4 @@
 {
-  "macOS 不区分网络类型，暂按家庭网络对待；在咖啡店、机场等公共场所，请在右侧改为公共网络": "macOS doesn't tell network types apart, so this counts as a home network for now. At a café, airport or other public place, change it to public on the right"
+  "macOS 不区分网络类型，暂按家庭网络对待；在咖啡店、机场等公共场所，请在右侧改为公共网络": "macOS doesn't tell network types apart, so this counts as a home network for now. At a café, airport or other public place, change it to public on the right",
+  "Trafend 的系统扩展在系统设置中被关闭，网络已不受保护。点「开启真实拦截」重新开启。": "Trafend's system extension was turned off in System Settings, so the network is no longer protected. Click \"Turn on real blocking\" to turn it on again."
 }
