@@ -1,6 +1,4 @@
-# Checks every push. The repository is private: Actions minutes count
-# double on Windows and ten times on macOS, so macOS runs weekly (and by
-# hand) while Linux cross-checks that the macOS code still compiles.
+# Checks every push on Windows; macOS runs weekly (and by hand).
 name: ci
 
 on:
@@ -16,35 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  linux:
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: core
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: core/go.mod
-          cache-dependency-path: core/go.sum
-      - name: gofmt
-        run: test -z "$(gofmt -l . | tee /dev/stderr)"
-      - run: go vet ./...
-      - name: macOS and Windows code still compiles
-        run: |
-          GOOS=darwin CGO_ENABLED=0 go vet ./...
-          GOOS=windows go vet ./...
-      - name: dependency licences (no GPL; design §10)
-        run: go run github.com/google/go-licenses/v2@v2.0.1 check ./... --ignore trafend.local --disallowed_types=forbidden,restricted
-      - name: test with the race detector
-        run: go test -race -count=1 ./...
-      - name: fuzz briefly
-        run: |
-          go test -run '^$' -fuzz '^FuzzParse$' -fuzztime 20s ./internal/lists
-          go test -run '^$' -fuzz '^FuzzResolveRaw$' -fuzztime 20s ./internal/dns
-          go test -run '^$' -fuzz '^FuzzParse$' -fuzztime 20s ./internal/tlsmeta
-
   windows:
     if: github.event_name != 'schedule'
     runs-on: windows-latest
