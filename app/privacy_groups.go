@@ -22,6 +22,8 @@ type privGroup struct {
 	empty   bool   // nothing found: one line in the folded block
 	waiting bool   // not checked yet
 	note    string // the line beside an empty group
+	key     string
+	summary string // an informational group's one line (info: folded to it)
 	draw    func(c *ui.Context, tk *theme.Tokens)
 }
 
@@ -43,7 +45,7 @@ func (st *state) privGroups(r apitypes.PrivacyReport) []privGroup {
 	var out []privGroup
 	for _, g := range privacyGroups {
 		g := g
-		pg := privGroup{title: g.title, note: g.desc}
+		pg := privGroup{title: g.title, note: g.desc, key: g.key}
 		risk := func(checked string, in func(apitypes.RiskFinding) bool) {
 			hot, any := st.groupOpen(in)
 			pg.hot, pg.empty, pg.waiting = hot, !any, st.r.risk.Updated.IsZero()
@@ -70,6 +72,9 @@ func (st *state) privGroups(r apitypes.PrivacyReport) []privGroup {
 			pg.hot = hot
 			pg.empty = !any && len(cr.Apps) == 0 && cr.Supported && !cr.At.IsZero()
 			pg.note = "近 7 天无应用使用摄像头、麦克风或位置"
+			if len(cr.Apps) > 0 {
+				pg.summary = fmt.Sprintf("近 7 天 %d 个应用", len(cr.Apps))
+			}
 			pg.draw = func(c *ui.Context, tk *theme.Tokens) { st.capGroup(c, tk, g.title, g.desc) }
 		case "persist":
 			if goruntime.GOOS != "windows" {
@@ -82,17 +87,26 @@ func (st *state) privGroups(r apitypes.PrivacyReport) []privGroup {
 			})
 		case "exposure":
 			pg.hot = st.exposureAlerts() > 0
+			if er := st.r.exposure; er.Supported && !er.At.IsZero() {
+				pg.summary = fmt.Sprintf("%d 个端口", len(er.Ports))
+			}
 			pg.draw = func(c *ui.Context, tk *theme.Tokens) { st.exposureGroup(c, tk, g.title) }
 		case "lan":
 			if st.r.netenv.Network == nil {
 				continue // no network, no devices
 			}
 			pg.hot, _ = st.groupOpen(func(f apitypes.RiskFinding) bool { return f.Kind == "landevice" })
+			pg.summary = fmt.Sprintf("%d 台", len(st.r.netenv.Devices))
 			pg.draw = func(c *ui.Context, tk *theme.Tokens) { st.lanGroup(c, tk, g.title) }
 		case "telemetry":
 			tr := st.r.telemetry
 			pg.empty = len(tr.Apps) == 0 && !tr.At.IsZero()
 			pg.note = "近 7 天未发现已知遥测"
+			if n, _ := telemetryOpen(tr); n > 0 {
+				pg.summary = fmt.Sprintf("%d 个应用在上报", n)
+			} else if len(tr.Apps) > 0 {
+				pg.summary = "已全部拦截"
+			}
 			pg.draw = func(c *ui.Context, tk *theme.Tokens) { st.telemetryGroup(c, tk, g.title, g.desc) }
 		default: // monitor, https, remote: the privacy check's own
 			var fs []apitypes.PrivacyFinding
@@ -173,7 +187,10 @@ func emptyGroups(c *ui.Context, tk *theme.Tokens, gs []privGroup) {
 						icon, color = lucide.Clock(), tk.TextTertiary
 					}
 					ui.Icon(c, icon).FontSize(16).TextColor(color).Shrink(0).Margin(1, 0, 0, 0)
-					ui.Text(c, g.title).FontSize(14).Width(136).Shrink(0)
+					ui.Row(c).Gap(4).AlignItems(ui.Center).Width(160).Shrink(0).Children(func() {
+						ui.Text(c, g.title).FontSize(14)
+						helpMark(c, tk, g.title)
+					})
 					note := g.note
 					if g.waiting {
 						note = "尚未检查"
@@ -183,4 +200,48 @@ func emptyGroups(c *ui.Context, tk *theme.Tokens, gs []privGroup) {
 			}
 		})
 	})
+}
+
+// infoGroups folds what only describes this computer (open ports,
+// devices nearby, telemetry, camera use) into a line each; a line opens
+// its group below.
+func (st *state) infoGroups(c *ui.Context, tk *theme.Tokens, gs []privGroup) {
+	ui.Column(c).Margin(28, 0, 0, 0).Gap(10).Children(func() {
+		section(c, tk, "了解这台电脑", "", nil)
+		layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Column().Padding(4, 0).Children(func() {
+			for i, g := range gs {
+				if i > 0 {
+					ui.Box(c).Height(1).Margin(0, 16).Background(tk.BorderSecondary)
+				}
+				open := st.privOpen["grp:"+g.key]
+				b := ui.ButtonBase(c.Key(g.key)).Label(g.title).Row().Padding(12, 16).Gap(10).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+				if b.Hovered() {
+					b.Background(tk.FillQuaternary)
+				}
+				b.Children(func() {
+					ui.Row(c).Gap(4).AlignItems(ui.Center).Grow(1).Basis(0).MinWidth(0).Children(func() {
+						ui.Text(c, g.title).FontSize(14)
+						helpMark(c, tk, g.title)
+					})
+					ui.Text(c, g.summary).FontSize(13).FontFeatures("tnum").TextColor(tk.TextTertiary).Shrink(0)
+					icon := lucide.ChevronRight()
+					if open {
+						icon = lucide.ChevronDown()
+					}
+					ui.Icon(c, icon).FontSize(14).TextColor(tk.TextQuaternary).Shrink(0)
+				})
+				if b.Clicked() {
+					if st.privOpen == nil {
+						st.privOpen = map[string]bool{}
+					}
+					st.privOpen["grp:"+g.key] = !open
+				}
+			}
+		})
+	})
+	for _, g := range gs {
+		if st.privOpen["grp:"+g.key] {
+			g.draw(c, tk)
+		}
+	}
 }

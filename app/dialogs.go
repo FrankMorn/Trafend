@@ -56,6 +56,22 @@ func (st *state) dialogs(c *ui.Context, tk *theme.Tokens) {
 		}
 	}
 
+	if st.trustAsk != "" {
+		open, signer := true, st.trustAsk
+		if feedback.Modal(c.Key("trust"), &open, feedback.ModalProps{Title: "信任 " + signerShort(signer) + "？", Width: 420, OkText: "信任开发者", CancelText: "取消"}, func() {
+			ui.Column(c).Gap(8).Children(func() {
+				ui.Text(c, "它的应用首次联网时直接允许，不再逐个询问；正在等你决定的也一并允许。").FontSize(14).LineHeight(1.6).TextColor(tk.TextSecondary)
+				ui.Text(c, "已单独设置过的应用不变。可在「设置 → 信任的开发者」中撤销。").FontSize(13).LineHeight(1.6).TextColor(tk.TextTertiary)
+			})
+		}) {
+			st.trustDeveloper(signer, true)
+			open = false
+		}
+		if !open {
+			st.trustAsk = ""
+		}
+	}
+
 	if st.clearOpen {
 		if feedback.Modal(c.Key("clear"), &st.clearOpen, feedback.ModalProps{Title: "清空全部记录？", Width: 400, OkText: "清空", CancelText: "取消"}, func() {
 			ui.Text(c, "将删除所有连接记录和统计，且无法恢复。应用设置不受影响。").FontSize(14).TextColor(tk.TextSecondary)
@@ -241,25 +257,15 @@ func (st *state) welcomePage(c *ui.Context, tk *theme.Tokens) {
 					}
 				}
 			})
-			ui.Column(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
-				ui.Text(c, "已安装应用的熟悉期").FontSize(13).FontWeight(600).TextColor(tk.TextSecondary)
-				for i, o := range learnChoices {
-					b := ui.ButtonBase(c.Key(fmt.Sprint("learn", i))).Label(o.label).Column().AlignItems(ui.Start).Gap(2).
-						Padding(8, 14).Radius(tk.BorderRadiusLG).Border(1, tk.BorderSecondary).Cursor(ui.CursorPointer)
-					if st.learnChoice == i {
-						b.Border(1.5, tk.Text)
-					} else if b.Hovered() {
-						b.Background(tk.FillQuaternary)
-					}
-					b.Children(func() {
-						ui.Text(c, o.label).FontSize(14).FontWeight(600)
-						if st.learnChoice == i {
-							ui.Text(c, o.desc).FontSize(13).LineHeight(1.5).TextColor(tk.TextTertiary)
-						}
-					})
-					if b.Clicked() {
-						st.learnChoice = i
-					}
+			ui.Column(c).Gap(4).Margin(4, 0, 0, 0).Children(func() {
+				quiet := st.learnChoice == 0
+				choice.Checkbox(c, &quiet, "首日少打扰", choice.CheckboxProps{})
+				if quiet {
+					st.learnChoice = 0
+					ui.Text(c, "24 小时内，本机已安装的正规应用联网时不询问；新装的按保护强度处理。").
+						FontSize(12).LineHeight(1.5).TextColor(tk.TextTertiary).Margin(0, 0, 0, 24)
+				} else {
+					st.learnChoice = 1
 				}
 			})
 			ui.Column(c).Gap(4).Children(func() {
@@ -323,16 +329,10 @@ func (st *state) activate() {
 	}
 }
 
-// learnChoices: how long new apps that were already on the computer are
-// allowed without asking, chosen on the welcome page.
-var learnChoices = []struct {
-	label, desc string
-	minutes     int
-}{
-	{"熟悉一天（推荐）", "24 小时内，已有的正规应用直接允许；新装或来源不明的应用仍会询问", 24 * 60},
-	{"熟悉 15 分钟", "足够常驻应用完成一轮联网，之后新应用都会询问", 15},
-	{"立即开始询问", "每个应用首次联网时都会询问，初期询问较多", 0},
-}
+// learnChoices: how long apps already on the computer are allowed
+// without asking (首日少打扰 on or off on the welcome page). How new apps
+// are treated is the protection preset's, not this.
+var learnChoices = []struct{ minutes int }{{24 * 60}, {0}}
 
 // syncLearn keeps the core's learning period to the welcome page's
 // choice: a core started after it (the Windows service, installed later

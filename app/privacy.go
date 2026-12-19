@@ -30,9 +30,9 @@ var privacyGroups = []struct{ key, title, desc string }{
 	{"remote", "远程控制和设备管理", "他人能否远程连入，或由组织统一管理"},
 	{"capaccess", "摄像头与麦克风", "近 7 天使用过摄像头、麦克风或位置的应用"},
 	{"persist", "开机启动与后台", "新增的开机启动项、系统服务和计划任务"},
-	{"behavior", "应用联网行为", "定时上报、上传突增、可疑服务、少见端口、系统工具联网等"},
+	{"behavior", "异常联网活动", "定时上报、上传突增、可疑服务、少见端口、系统工具联网等"},
 	// 本机现状
-	{"exposure", "对外开放", "其他设备能连接的端口，以及路由器转发到互联网的端口"},
+	{"exposure", "开放的网络服务", "其他设备能连接的端口，以及路由器转发到互联网的端口"},
 	{"lan", "局域网设备", "与本机通信过或主动广播的设备"},
 	{"telemetry", "遥测", "应用向厂商上报的使用统计、诊断数据和崩溃报告"},
 }
@@ -108,13 +108,15 @@ func (st *state) privacyPage(c *ui.Context, tk *theme.Tokens) {
 	r := st.r.privacy
 	page(c, 760, 32, func() {
 		st.privacyVerdict(c, tk, r)
-		var hot, rest, empty []privGroup
+		var hot, rest, info, empty []privGroup
 		for _, g := range st.privGroups(r) {
 			switch {
 			case g.hot:
 				hot = append(hot, g)
 			case g.empty:
 				empty = append(empty, g)
+			case g.summary != "":
+				info = append(info, g)
 			default:
 				rest = append(rest, g)
 			}
@@ -125,6 +127,9 @@ func (st *state) privacyPage(c *ui.Context, tk *theme.Tokens) {
 		}
 		for _, g := range append(hot, rest...) {
 			g.draw(c, tk)
+		}
+		if len(info) > 0 {
+			st.infoGroups(c, tk, info)
 		}
 		if len(empty) > 0 {
 			emptyGroups(c, tk, empty)

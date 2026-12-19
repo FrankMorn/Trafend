@@ -87,7 +87,7 @@ func TestSnapshots(t *testing.T) {
 		st.r.exposure = sampleExposure()
 		h.tt.SetSize(1120, 1700)
 		shot(mode + "-privacy-exposure")
-		st.privOpen = map[string]bool{"exposure:ports": true}
+		st.privOpen = map[string]bool{"exposure:ports": true, "grp:exposure": true}
 		shot(mode + "-privacy-exposure-all")
 		st.privOpen = nil
 		calm := sampleExposure()
@@ -160,7 +160,7 @@ func TestSnapshots(t *testing.T) {
 		h.tt.SetSize(1120, 3400)
 		shot(mode + "-privacy-network")
 		st.r.netenv, st.r.risk = sampleNetEnv(), sampleRisk()
-		st.privOpen = map[string]bool{"net:devices": true}
+		st.privOpen = map[string]bool{"net:devices": true, "grp:lan": true, "grp:telemetry": true}
 		shot(mode + "-privacy-network-public")
 		st.privOpen = nil
 		st.r.netenv = apitypes.NetEnv{}

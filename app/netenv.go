@@ -215,7 +215,10 @@ func (st *state) netCard(c *ui.Context, tk *theme.Tokens, env apitypes.NetEnv, c
 		ui.Column(c).Gap(4).Padding(10, 12).Radius(tk.BorderRadius).Background(tk.FillQuaternary).Children(func() {
 			fact := func(label, value string) {
 				ui.Row(c).Gap(12).Children(func() {
-					ui.Text(c, label).FontSize(12).LineHeight(1.6).TextColor(tk.TextTertiary).Width(56).Shrink(0)
+					ui.Row(c).Gap(4).AlignItems(ui.Center).Width(56).Shrink(0).Children(func() {
+						ui.Text(c, label).FontSize(12).LineHeight(1.6).TextColor(tk.TextTertiary)
+						helpMark(c, tk, label)
+					})
 					ui.Text(c, value).FontSize(12).LineHeight(1.6).FontFeatures("tnum").TextColor(tk.TextSecondary).Selectable().Grow(1).Basis(0).MinWidth(0)
 				})
 			}

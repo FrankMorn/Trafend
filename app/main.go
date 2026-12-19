@@ -137,6 +137,7 @@ type state struct {
 	pauseOpen   bool
 	decideMenu  string // the pending app whose 更多选择 menu is open
 	forgetOpen  bool
+	trustAsk    string // the developer 信任这个开发者 asks about
 	clearOpen   bool
 	record      *apitypes.Connection // record detail dialog
 	moreInfo    bool

@@ -25,7 +25,7 @@ var settingsForm = form.New(struct{}{})
 var presets = []struct{ key, label, desc string }{
 	{"relaxed", "宽松", "新应用直接允许，仅拦截恶意网站"},
 	{"standard", "标准", "已验证的新应用直接允许，其余询问；拦截广告、追踪和恶意网站"},
-	{"strict", "严格", "在标准基础上，拒绝无法识别的程序"},
+	{"strict", "严格", "每个新应用首次联网都询问；拒绝无法识别的程序，阻止其他设备主动连入"},
 }
 
 // settingsPage：外观（界面自己的）、保护、拦截、安全查网址（DNS）、记录、通知与启动、高级。

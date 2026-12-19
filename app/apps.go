@@ -269,7 +269,11 @@ func (st *state) appPage(c *ui.Context, tk *theme.Tokens) {
 					ui.Row(c).Children(func() { // a row: the link as wide as its text, on the left
 						if action.Button(c.Key("trust"), label, action.ButtonProps{Variant: action.Link, Size: theme.Small}).
 							Tooltip(signerShort(a.TeamID) + " 的程序第一次联网时直接允许，不再询问").Clicked() {
-							st.trustDeveloper(a.TeamID, trust)
+							if trust {
+								st.trustAsk = a.TeamID // it reaches further than this app: ask first
+							} else {
+								st.trustDeveloper(a.TeamID, false)
+							}
 						}
 					})
 				}

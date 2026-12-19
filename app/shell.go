@@ -323,6 +323,7 @@ func page(c *ui.Context, width, top float32, body func()) {
 func section(c *ui.Context, tk *theme.Tokens, title, count string, extra func()) {
 	ui.Row(c).Gap(6).Height(24).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, title).FontSize(12).LineHeight(18.0 / 12).FontWeight(600).LetterSpacing(0.48).TextColor(tk.TextSecondary)
+		helpMark(c, tk, title)
 		if count != "" {
 			ui.Row(c).MinWidth(20).Height(18).PaddingX(5).Radius(5).Background(tk.FillTertiary).Center().Children(func() {
 				ui.Text(c, count).FontSize(12).LineHeight(1).FontWeight(500).FontFeatures("tnum").TextColor(tk.TextTertiary)

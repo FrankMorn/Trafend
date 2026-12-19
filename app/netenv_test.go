@@ -71,6 +71,15 @@ func TestNetenvViews(t *testing.T) {
 	st.r.netenv, st.r.risk = sampleHomeEnv(), sampleNetRisk()
 	h.tt.SetSize(1120, 2600)
 	h.settle()
+	// nothing to handle: the devices fold into a line under 了解这台电脑
+	h.must("了解这台电脑")
+	h.must("10 台")
+	if h.has("随机地址（手机隐私功能）") {
+		t.Fatal("devices should be folded into their line")
+	}
+	h.click("局域网设备")
+	h.tt.SetSize(1120, 3400)
+	h.settle()
 	for _, s := range []string{"网络环境", "网关的硬件地址发生变化", "10.20.0.1 · a0:11:22:33:44:55", "局域网设备",
 		"随机地址（手机隐私功能）", "显示全部 10 台", "认识此设备", "知道了"} {
 		h.must(s)

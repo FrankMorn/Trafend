@@ -177,7 +177,10 @@ func (st *state) diagStep(c *ui.Context, tk *theme.Tokens, s apitypes.DiagnoseSt
 		ui.Row(c).Gap(12).AlignItems(ui.Start).Children(func() {
 			ui.Box(c).Margin(2, 0, 0, 0).Children(func() { diagIcon(c, tk, s.State, 18) })
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, s.Title).FontSize(14).FontWeight(600)
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, s.Title).FontSize(14).FontWeight(600)
+					helpMark(c, tk, s.Title)
+				})
 				color := tk.TextSecondary
 				if s.State == apitypes.DiagRunning {
 					color = tk.TextQuaternary

@@ -28,7 +28,7 @@ func (st *state) setTelemetry(vendors []string, on bool) {
 	call(st, apitypes.MTelemetrySet, map[string]any{"vendors": vendors, "on": on}, func(r apitypes.TelemetryReport) {
 		st.r.telemetry = r
 		if len(vendors) == 0 && on {
-			st.toast("已拦截遥测", "之后的遥测上报会被拦截，不影响更新和登录。")
+			st.toast("已拦截遥测", "不影响更新和登录。")
 		}
 	})
 }
