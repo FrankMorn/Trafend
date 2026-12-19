@@ -60,6 +60,7 @@ type remote struct {
 	// the step of turning it on ("activating", "approval", "configuring",
 	// "waiting", "removing") and the last error
 	sysextID, sysextStep, sysextErr string
+	sysextKnown                     bool // whether this build carries a system extension is known (sysextID)
 
 	logPage    apitypes.LogPage
 	logLoaded  apitypes.LogQuery // the query logPage answers

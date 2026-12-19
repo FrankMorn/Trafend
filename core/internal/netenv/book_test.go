@@ -2,6 +2,7 @@ package netenv
 
 import (
 	"net/netip"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -334,4 +335,10 @@ func TestMAC(t *testing.T) {
 	if !RandomMAC(phoneMAC) || !RandomMAC(phone2MAC) || RandomMAC(routerMAC) || RandomMAC(evilMAC) {
 		t.Fatal("random bit")
 	}
+}
+
+// The tests model Windows, where a network without a category is public.
+func TestMain(m *testing.M) {
+	UnknownType = Public
+	os.Exit(m.Run())
 }

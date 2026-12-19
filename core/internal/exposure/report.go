@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/netip"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -109,6 +110,7 @@ func cmpTrue(a, b bool) int {
 func findings(rep apitypes.ExposureReport) []apitypes.ExposureFinding {
 	var out []apitypes.ExposureFinding
 	forwarded := map[string]bool{}
+	behind := BehindNAT(rep.Router.ExternalIP)
 	for _, m := range rep.Router.Mappings {
 		if !m.Enabled {
 			continue
@@ -133,13 +135,24 @@ func findings(rep apitypes.ExposureReport) []apitypes.ExposureFinding {
 		if d := strings.TrimSpace(m.Description); d != "" {
 			detail = append(detail, l10n.Tf("映射说明：%s", d))
 		}
-		out = append(out, apitypes.ExposureFinding{
+		f := apitypes.ExposureFinding{
 			ID:    fmt.Sprintf("upnp:%s:%d:%d", m.Protocol, m.ExternalPort, m.InternalPort),
 			Level: "notice", AppID: m.AppID, AppName: m.AppName, Port: m.InternalPort,
 			Title:  title,
 			Detail: strings.Join(detail, " · "),
 			Advice: l10n.T("互联网上的任何人都能连接这个端口。如不需要，请在路由器管理页面删除这条端口映射，或关闭路由器的 UPnP；添加它的应用再次运行时可能重新添加。"),
-		})
+		}
+		if behind {
+			// the router's own outside is another private network: the
+			// mapping opens the port to that network, not the internet
+			f.Level = "info"
+			f.Title = l10n.Tf("路由器为本机转发了端口 %d", m.InternalPort)
+			if m.Service != "" {
+				f.Title = l10n.Tf("路由器为本机转发了 %d（%s）", m.InternalPort, m.Service)
+			}
+			f.Advice = l10n.Tf("路由器的外网地址 %s 不是公网地址：它前面还有一台路由器，或宽带运营商共用了公网地址。互联网上的设备通常连不进来，但上一层网络中的设备可能可以。如不需要，请在路由器管理页面删除这条端口映射，或关闭路由器的 UPnP。", rep.Router.ExternalIP)
+		}
+		out = append(out, f)
 	}
 	told := map[string]bool{}
 	for _, p := range rep.Ports {
@@ -154,6 +167,9 @@ func findings(rep apitypes.ExposureReport) []apitypes.ExposureFinding {
 		advice := l10n.T("如不需要其他设备连入，可在「设置 → 保护」中开启「阻止入站连接」，或关闭这项服务。")
 		if p.System {
 			advice = l10n.T("这是系统服务，「阻止入站连接」不作用于它。如不需要，可在 Windows 设置中关闭对应功能（如文件共享、远程桌面）。")
+			if runtime.GOOS == "darwin" {
+				advice = l10n.T("这是系统服务，「阻止入站连接」不作用于它。如不需要，可在「系统设置 → 通用 → 共享」中关闭对应功能（如文件共享、远程登录、屏幕共享）。")
+			}
 		}
 		out = append(out, apitypes.ExposureFinding{
 			ID: id, Level: "info", AppID: p.AppID, AppName: p.AppName, Port: p.Port,
@@ -173,4 +189,20 @@ func portName(a apitypes.App) string {
 		return l10n.Tf("系统组件 · %s", filepath.Base(strings.ReplaceAll(a.Path, `\`, "/")))
 	}
 	return a.Name
+}
+
+// cgnat is the shared address space providers use for carrier-grade NAT.
+var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+
+// BehindNAT reports a router external address that is not a public one
+// (a private or CGNAT address): the router sits behind another router or
+// the provider's NAT (double NAT), so devices on the internet usually
+// cannot reach in, even through its port mappings.
+func BehindNAT(external string) bool {
+	a, err := netip.ParseAddr(external)
+	if err != nil {
+		return false
+	}
+	a = a.Unmap()
+	return a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLoopback() || cgnat.Contains(a)
 }

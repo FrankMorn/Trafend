@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"net/netip"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -115,10 +116,14 @@ func HostsFindings(es []HostsEntry) []apitypes.RiskFinding {
 	}
 	var out []apitypes.RiskFinding
 	if len(sensitive) > 0 {
+		advice := l10n.T("可能是为了加速或调试，也可能是恶意软件把你引到假网站。不是你修改的，请用记事本（以管理员身份）打开 hosts 文件删除这些行，并查杀病毒。")
+		if runtime.GOOS == "darwin" {
+			advice = l10n.T("可能是为了加速或调试，也可能是恶意软件把你引到假网站。不是你修改的，请在「终端」中运行 sudo nano /etc/hosts 删除这些行，并检查最近安装的软件。")
+		}
 		out = append(out, hostsFinding("hosts:sites:", sensitive, "notice",
 			l10n.Tf("hosts 文件改写了 %s 的地址", names(sensitive)),
 			l10n.T("访问这些网站时不经过 DNS，直接连到文件中写的地址。"),
-			l10n.T("可能是为了加速或调试，也可能是恶意软件把你引到假网站。不是你修改的，请用记事本（以管理员身份）打开 hosts 文件删除这些行，并查杀病毒。")))
+			advice))
 	}
 	if len(moved) > 0 {
 		out = append(out, hostsFinding("hosts:other:", moved, "info",

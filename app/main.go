@@ -32,6 +32,9 @@ type prefs struct {
 	Appearance int  `json:"appearance"` // 0 跟随系统 1 浅色 2 深色
 	Notify     bool `json:"notify"`     // 拦截时发系统通知
 	Onboarded  bool `json:"onboarded"`  // 看过欢迎页
+	// Setup: 开启保护 was pressed on the welcome page and turning on the
+	// macOS system extension has not finished; the next launch resumes it
+	Setup *welcomeSetup `json:"setup,omitempty"`
 	// LearnReviewed: 看过学习期自动允许的应用清单
 	LearnReviewed bool `json:"learnReviewed"`
 	// PrivacyKnown: 已经通知过的安全体检发现，有新的才再通知
@@ -123,6 +126,7 @@ type state struct {
 	// again on return (noteExpired); seenExpired: expiries already looked at
 	missed, seenExpired map[string]bool
 	learnChoice         int       // welcome page: index into learnChoices
+	setup               setupUI   // welcome page: turning on the macOS system extension (macext.go)
 	weeklyBusy          bool      // a weekly summary is being put together
 	privScanAt          time.Time // when a privacy check was started from here
 	privDoneAt          time.Time // when its result shows (after the scan has shown long enough)
@@ -360,8 +364,9 @@ func main() {
 		})
 		st.forceSim = *forceSim
 		go func() {
-			if id := bundledExtension(); id != "" {
-				st.postUI(func() { st.r.sysextID = id })
+			id := bundledExtension()
+			st.postUI(func() { st.r.sysextID, st.r.sysextKnown = id, true })
+			if id != "" {
 				updateSysext()
 			}
 		}()

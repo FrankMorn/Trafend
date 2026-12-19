@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"net/netip"
+	goruntime "runtime"
 	"testing"
 
 	"trafend.local/core/internal/config"
@@ -14,6 +15,8 @@ import (
 // setting is on; the user can call it home; its findings join the
 // behaviour analysis's report.
 func TestNetEnv(t *testing.T) {
+	defer func(u string) { netenv.UnknownType = u }(netenv.UnknownType)
+	netenv.UnknownType = netenv.Public // as on Windows
 	e, _, c := start(t)
 	ctx := context.Background()
 	s := netenv.Snapshot{Interface: "WLAN", Wireless: true, SSID: "Cafe", Local: netip.MustParsePrefix("10.0.0.5/24"),
@@ -33,6 +36,13 @@ func TestNetEnv(t *testing.T) {
 	}
 	if !e.blockInbound(zoom) {
 		t.Fatal("inbound not blocked on a public network")
+	}
+	za, _ := e.apps.Resolve(zoom)
+	if _, ok := e.tightFlow(true, false, za); ok != (goruntime.GOOS == "darwin") {
+		t.Fatalf("tightFlow on %s: %v", goruntime.GOOS, ok)
+	}
+	if _, ok := e.tightFlow(false, false, za); ok {
+		t.Fatal("an outgoing connection tightened")
 	}
 	e.cfg.Set(config.NetPublicTighten, false)
 	if e.blockInbound(zoom) {

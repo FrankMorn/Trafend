@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/netip"
+	goruntime "runtime"
 	"slices"
 	"strings"
 	"time"
@@ -118,7 +119,9 @@ func (b *Book) Current() *Profile { return b.Profiles[b.cur] }
 func (b *Book) Last() Snapshot { return b.last }
 
 // EffectiveType is what the network counts as: the user's choice, else
-// Windows' category (public, or one not known, as 公共).
+// Windows' category (public, or one not known, as 公共). macOS has no
+// category: a network counts as 家庭 until the user says it is public, so
+// nothing nearby is shut out on a guess.
 func (p *Profile) EffectiveType() string {
 	if p.Type != "" {
 		return p.Type
@@ -128,9 +131,21 @@ func (p *Profile) EffectiveType() string {
 		return Home
 	case "domain":
 		return Work
+	case "public":
+		return Public
+	}
+	return UnknownType
+}
+
+// UnknownType is what a network with no category counts as: 公共 where the
+// system names categories (Windows); macOS names none, so there it is 家庭
+// until the user says otherwise, and nothing nearby is shut out on a guess.
+var UnknownType = func() string {
+	if goruntime.GOOS == "darwin" {
+		return Home
 	}
 	return Public
-}
+}()
 
 func (p *Profile) learned(now time.Time) bool {
 	return time.Duration(p.Seen)*time.Second >= learnSeen && now.Sub(p.First) >= learnDays

@@ -1,10 +1,17 @@
-//go:build !windows
+//go:build !windows && !darwin
 
 package capaccess
 
-// Supported: only Windows keeps this record (macOS keeps camera and
-// microphone use in its unified log and TCC database, not read yet).
+import "time"
+
+// Supported: only Windows and macOS keep the record.
 const Supported = false
+
+// Watched: macOS only.
+const Watched = false
 
 // Read is only implemented on Windows.
 func Read() []Entry { return nil }
+
+// BootTime is only needed on macOS.
+func BootTime() time.Time { return time.Time{} }

@@ -16,9 +16,11 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/native"
 
 	"trafend.local/app/internal/restart"
 	"trafend.local/app/modules/sysext"
+	"trafend.local/core/pkg/apitypes"
 	"trafend.local/core/pkg/client"
 	"trafend.local/core/pkg/l10n"
 )
@@ -117,25 +119,102 @@ func updateSysext() {
 	}
 }
 
+// setupUI is the welcome page's setup screen, where turning on the system
+// extension is guided step by step (dialogs.go sysextSetup).
+type setupUI struct {
+	on bool // the welcome page shows the setup screen
+	// resume: the screen came back at launch (prefs.Setup) and has yet to
+	// pick up where the last run stopped; resumed: it did
+	resume, resumed bool
+	// failed: the step that failed ("approval", "configuring", "waiting"),
+	// shown with sysextErr; "" when it did not fail
+	failed string
+	// reboot: macOS finishes installing the extension when the Mac
+	// restarts (failed is "approval")
+	reboot        bool
+	approvalAsked bool // System Settings approval was asked for this time
+}
+
+// welcomeSetup is what the welcome page chose, kept in prefs while the
+// setup runs: the extension's core has a store of its own, and gets them
+// before Trafend restarts onto it.
+type welcomeSetup struct {
+	Preset  string `json:"preset,omitempty"`
+	DevMode bool   `json:"devMode,omitempty"`
+}
+
+// errNeedsReboot: the Swift module's error when macOS will finish
+// activating the extension only after the Mac restarts
+// (OSSystemExtensionRequest.Result.willCompleteAfterReboot).
+func errNeedsReboot(err error) bool {
+	var ne *native.Error
+	return errors.As(err, &ne) && ne.Domain == "TrafendSysext" && ne.Number == 1
+}
+
+// sysextOrder: the steps turning on the system extension shows, in order.
+// "activating" (asking macOS) and "approval" (System Settings) are one.
+var sysextOrder = []string{"approval", "configuring", "waiting"}
+
+// sysextProgress says how far turning the extension on got: the step in
+// progress (-1 none; len(sysextOrder) once it is all done and Trafend
+// restarts) and the step that failed (-1 none).
+func sysextProgress(step, err, failed string) (cur, bad int) {
+	cur, bad = -1, -1
+	if step == "activating" {
+		step = "approval"
+	}
+	for i, s := range sysextOrder {
+		if s == step {
+			cur = i
+		}
+		if step == "" && err != "" && s == failed {
+			bad = i
+		}
+	}
+	if step == "restarting" {
+		cur = len(sysextOrder)
+	}
+	return cur, bad
+}
+
 // enableSysext installs the extension, turns its filter and DNS proxy on,
-// waits for its core, then starts Trafend again to use it.
+// waits for its core, then starts Trafend again to use it. Each step shows
+// as it happens, also while the user is in System Settings.
 func (st *state) enableSysext() {
 	m, id := sysextManager(), st.r.sysextID
 	if m == nil || id == "" || st.r.sysextStep != "" {
 		return
 	}
-	st.r.sysextStep, st.r.sysextErr = "activating", ""
+	st.r.sysextStep, st.r.sysextErr, st.setup.failed, st.setup.reboot, st.setup.approvalAsked = "activating", "", "", false, false
+	carry := st.prefs.Setup
 	go func() {
-		step := func(s string) { st.postUI(func() { st.r.sysextStep = s }) }
+		cur := "approval"
+		step := func(s string) {
+			cur = s
+			st.postUI(func() {
+				if s == "approval" {
+					st.setup.approvalAsked = true
+				}
+				// approved in System Settings: the filter alert comes
+				// next, so Trafend comes back to the front with its steps
+				if s == "configuring" && st.setup.approvalAsked {
+					st.showWindow()
+				}
+				st.r.sysextStep = s
+			})
+		}
 		fail := func(err error) {
-			msg := err.Error()
+			msg, reboot := err.Error(), false
 			switch {
 			case errors.Is(err, sysext.ErrNotInApplications):
 				msg = l10n.T("请先把 Trafend 拖进「应用程序」文件夹，从那里打开，再开启。")
 			case errors.Is(err, sysext.ErrDenied):
-				msg = l10n.T("你没有允许 Trafend 过滤网络内容。再点一次「开启真实拦截」，在弹出的对话框里点「允许」。")
+				msg = l10n.T("你没有允许 Trafend 过滤网络内容。再试一次，在弹出的对话框里点「允许」。")
+			case errNeedsReboot(err):
+				msg, reboot = l10n.T("macOS 要在重启后才能装好 Trafend 的系统扩展。请重启 Mac，之后打开 Trafend，它会从这里继续。"), true
 			}
-			st.postUI(func() { st.r.sysextStep, st.r.sysextErr = "", msg })
+			failed := cur
+			st.postUI(func() { st.r.sysextStep, st.r.sysextErr, st.setup.failed, st.setup.reboot = "", msg, failed, reboot })
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
@@ -151,11 +230,19 @@ func (st *state) enableSysext() {
 		step("waiting")
 		for range 30 {
 			if c := st.dialExtension(); c != nil {
+				carryWelcome(c, carry)
 				c.Close()
 				st.postUI(func() {
-					if restart.Self() == nil {
-						mygo.App.Quit()
+					st.r.sysextStep = "restarting"
+					// only now is the first run over: the new instance
+					// opens on the overview, not on the welcome page
+					st.prefs.Onboarded, st.prefs.Setup = true, nil
+					st.savePrefs()
+					if err := restart.Self(); err != nil {
+						st.r.sysextStep, st.r.sysextErr, st.setup.failed = "", l10n.T("真实拦截已开启，但 Trafend 没能自动重新打开。请退出 Trafend 再打开它。"), "waiting"
+						return
 					}
+					mygo.App.Quit()
 				})
 				return
 			}
@@ -163,6 +250,78 @@ func (st *state) enableSysext() {
 		}
 		fail(errors.New(l10n.T("系统扩展装好了，但它的核心没有响应。可以重启电脑后再打开 Trafend。")))
 	}()
+}
+
+// carryWelcome saves the welcome page's protection preset and developer
+// mode in the extension's core. The learning period follows by itself
+// (syncLearn).
+func carryWelcome(c *client.Client, w *welcomeSetup) {
+	if w == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if w.Preset != "" {
+		c.Call(ctx, apitypes.MPreset, map[string]string{"preset": w.Preset}, nil)
+	}
+	c.Call(ctx, apitypes.MSettingSet, apitypes.SetSetting{Key: "dev.mode", Value: w.DevMode}, nil)
+}
+
+// startSetup: 开启保护 on the welcome page. The choices and that the
+// setup began are saved, so a quit, crash or restart of the Mac comes
+// back to the setup screen.
+func (st *state) startSetup() {
+	st.prefs.Setup = &welcomeSetup{Preset: st.settingString("preset"), DevMode: st.settingBool("dev.mode")}
+	st.savePrefs()
+	st.setup.on = true
+	st.enableSysext()
+}
+
+// resumeSetup runs once the setup screen is back at launch and Trafend
+// is connected: turning the extension on again skips what is done
+// already (an active extension, saved configurations) and continues
+// where it stopped. Already on the extension's core, it only remains to
+// hand over the welcome page's choices.
+func (st *state) resumeSetup() {
+	if !st.setup.resume || !st.r.connected || !st.r.sysextKnown {
+		return
+	}
+	if st.r.sysextID == "" { // a build without the extension: nothing to resume
+		st.setup.resume = false
+		st.finishSetup()
+		return
+	}
+	st.setup.resume, st.setup.resumed = false, true
+	if st.r.embedded {
+		st.enableSysext()
+		return
+	}
+	if w := st.prefs.Setup; w != nil {
+		if w.Preset != "" {
+			st.setPreset(w.Preset)
+		}
+		st.setSetting("dev.mode", w.DevMode)
+	}
+	st.finishSetup()
+}
+
+// finishSetup ends the first run on the overview.
+func (st *state) finishSetup() {
+	st.setup.on = false
+	st.prefs.Onboarded, st.prefs.Setup = true, nil
+	st.savePrefs()
+	st.route = route{page: "home"}
+	st.refreshAll()
+}
+
+// skipSysext ends the first run without the system extension: Trafend
+// runs on the simulator, and the overview still offers 开启真实拦截 (or
+// shows the steps still under way).
+func (st *state) skipSysext() {
+	if st.r.sysextStep == "" {
+		st.r.sysextErr, st.setup.failed, st.setup.reboot = "", "", false
+	}
+	st.finishSetup()
 }
 
 // disableSysext turns the filter and DNS proxy off and removes the

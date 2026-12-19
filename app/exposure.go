@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"net/netip"
+	goruntime "runtime"
 	"slices"
 	"strings"
 
@@ -80,8 +82,11 @@ func (st *state) exposureGroup(c *ui.Context, tk *theme.Tokens, title string) {
 			ui.Box(c).Height(1).Background(tk.BorderSecondary)
 			st.exposureRouter(c, tk, r.Router)
 		})
-		ui.Text(c, l10n.T("「局域网可连」指 Trafend 未阻止连入，Windows 防火墙可能另有拦截。只读取路由器，不做改动。")).
-			FontSize(12).LineHeight(1.6).TextColor(tk.TextQuaternary)
+		foot := l10n.T("「局域网可连」指 Trafend 未阻止连入，Windows 防火墙可能另有拦截。只读取路由器，不做改动。")
+		if goruntime.GOOS == "darwin" {
+			foot = l10n.T("「局域网可连」指 Trafend 未阻止连入，macOS 防火墙（「系统设置 → 网络 → 防火墙」）可能另有拦截。只读取路由器，不做改动。")
+		}
+		ui.Text(c, foot).FontSize(12).LineHeight(1.6).TextColor(tk.TextQuaternary)
 	})
 }
 
@@ -205,6 +210,8 @@ func (st *state) exposurePort(c *ui.Context, tk *theme.Tokens, p apitypes.OpenPo
 		})
 		status, color := l10n.T("局域网可连"), tk.TextSecondary
 		switch {
+		case p.Forwarded && behindNAT(st.r.exposure.Router.ExternalIP):
+			status, color = l10n.T("路由器已转发"), tk.Text
 		case p.Forwarded:
 			status, color = l10n.T("互联网可连"), tk.Text
 		case p.Blocked:
@@ -235,6 +242,9 @@ func (st *state) exposureRouter(c *ui.Context, tk *theme.Tokens, r apitypes.Rout
 		desc = l10n.T("已开启 UPnP，未把本机端口转发到互联网")
 		if len(r.Mappings) > 0 {
 			desc = l10n.Tn(len(r.Mappings), "已开启 UPnP，把本机的 %d 个端口转发到互联网", len(r.Mappings))
+			if behindNAT(r.ExternalIP) {
+				desc = l10n.Tn(len(r.Mappings), "已开启 UPnP，转发了本机的 %d 个端口", len(r.Mappings))
+			}
 		}
 		if r.Others > 0 {
 			desc = l10n.Tn(r.Others, "%s · 另有 %d 条转发到其他设备", desc, r.Others)
@@ -254,7 +264,15 @@ func (st *state) exposureRouter(c *ui.Context, tk *theme.Tokens, r apitypes.Rout
 			ui.Text(c, title).FontSize(14).FontWeight(600).SingleLine()
 			ui.Text(c, desc).FontSize(12).LineHeight(1.6).TextColor(tk.TextTertiary)
 			if r.ExternalIP != "" {
-				ui.Text(c, l10n.Tf("外网地址 %s", r.ExternalIP)).FontSize(12).LineHeight(1.6).TextColor(tk.TextTertiary).Selectable()
+				addr := l10n.Tf("外网地址 %s", r.ExternalIP)
+				if behindNAT(r.ExternalIP) {
+					addr = l10n.Tf("路由器的 WAN 口地址 %s", r.ExternalIP)
+				}
+				ui.Text(c, addr).FontSize(12).LineHeight(1.6).TextColor(tk.TextTertiary).Selectable()
+				if behindNAT(r.ExternalIP) {
+					ui.Text(c, l10n.T("这不是公网地址：路由器前面还有一台路由器，或宽带运营商让多户共用一个公网地址（双重 NAT）。互联网上的设备通常连不进本机，即使路由器转发了端口。")).
+						FontSize(12).LineHeight(1.6).TextColor(tk.TextTertiary)
+				}
 			}
 		})
 		if r.Running {
@@ -279,4 +297,19 @@ func (st *state) exposureRouter(c *ui.Context, tk *theme.Tokens, r apitypes.Rout
 			}
 		})
 	}
+}
+
+// cgnat is the shared address space providers use for carrier-grade NAT.
+var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+
+// behindNAT: the router's external address is not a public one (private
+// or CGNAT), so it sits behind another router or the provider's NAT.
+// The core's exposure.BehindNAT says the same for its findings.
+func behindNAT(external string) bool {
+	a, err := netip.ParseAddr(external)
+	if err != nil {
+		return false
+	}
+	a = a.Unmap()
+	return a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLoopback() || cgnat.Contains(a)
 }

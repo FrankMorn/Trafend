@@ -3,8 +3,12 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"net"
+	goruntime "runtime"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
@@ -113,8 +117,12 @@ func (st *state) netTypeMenu(c *ui.Context, tk *theme.Tokens, where string, n *a
 		items = append(items, it)
 	}
 	if n.TypeSet {
-		items = append(items, overlay.MenuItem{Divider: true},
-			overlay.MenuItem{Key: "auto", Label: l10n.T("跟随 Windows"), Extra: winCategory(n.Category)})
+		auto := overlay.MenuItem{Key: "auto", Label: l10n.T("跟随 Windows"), Extra: winCategory(n.Category)}
+		if goruntime.GOOS != "windows" {
+			// macOS has no category of its own: back to the default
+			auto = overlay.MenuItem{Key: "auto", Label: l10n.T("恢复默认"), Extra: netTypeLabel(apitypes.NetPublic)}
+		}
+		items = append(items, overlay.MenuItem{Divider: true}, auto)
 	}
 	k := overlay.DropdownMenu(c.Key(key), &open, overlay.DropdownMenuProps{Items: items}, func(t ui.Element) {
 		action.StyleButton(c, t, "", action.ButtonProps{Size: theme.Small}).PaddingX(8).Label(l10n.T("网络类型")).Children(func() {
@@ -175,11 +183,17 @@ func (st *state) netenvSection(c *ui.Context, tk *theme.Tokens, title, desc stri
 		st.head(c, tk, title, openCount(netFs))
 		n := env.Network
 		if n == nil {
+			icon, head, sub := lucide.WifiOff(), l10n.T("未检测到网络"), desc
+			if hostOnline() {
+				// connected, but the core has not read the network (yet)
+				icon, head = lucide.Wifi(), l10n.T("暂未读取到当前网络")
+				sub = l10n.T("本机已联网，但还没有读到网关和局域网设备的信息，稍后会自动重试。")
+			}
 			layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Gap(10).Padding(14, 16).AlignItems(ui.Start).Children(func() {
-				ui.Icon(c, lucide.WifiOff()).FontSize(16).TextColor(tk.TextTertiary).Shrink(0).Margin(1, 0, 0, 0)
+				ui.Icon(c, icon).FontSize(16).TextColor(tk.TextTertiary).Shrink(0).Margin(1, 0, 0, 0)
 				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, l10n.T("未检测到网络")).FontSize(14)
-					ui.Text(c, desc).FontSize(12).LineHeight(1.6).TextColor(tk.TextTertiary)
+					ui.Text(c, head).FontSize(14)
+					ui.Text(c, sub).FontSize(12).LineHeight(1.6).TextColor(tk.TextTertiary)
 				})
 			})
 		} else {
@@ -189,6 +203,39 @@ func (st *state) netenvSection(c *ui.Context, tk *theme.Tokens, title, desc stri
 			st.riskFinding(c.Key(f.ID), tk, f)
 		}
 	})
+}
+
+// online is whether this computer has an address on a network, checked
+// now and then: without one the core's empty network means offline.
+var online struct {
+	mu sync.Mutex
+	at time.Time
+	v  bool
+}
+
+// hostOnline reports an interface that is up with a routable IPv4
+// address (not loopback, not self-assigned 169.254).
+func hostOnline() bool {
+	online.mu.Lock()
+	defer online.mu.Unlock()
+	if time.Since(online.at) < 5*time.Second {
+		return online.v
+	}
+	online.at, online.v = time.Now(), false
+	ifs, _ := net.Interfaces()
+	for _, i := range ifs {
+		if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, _ := i.Addrs()
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && n.IP.IsGlobalUnicast() {
+				online.v = true
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // lanGroup is the security check's 局域网设备.
@@ -211,7 +258,11 @@ func (st *state) netCard(c *ui.Context, tk *theme.Tokens, env apitypes.NetEnv, c
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
 				ui.Text(c, n.Name).FontSize(16).FontWeight(600).SingleLine()
 				sub := l10n.T("类型由你设定")
-				if !n.TypeSet {
+				switch {
+				case n.TypeSet:
+				case goruntime.GOOS != "windows":
+					sub = l10n.T("macOS 不区分网络类型，暂按家庭网络对待；在咖啡店、机场等公共场所，请在右侧改为公共网络")
+				default:
 					sub = l10n.T("类型按 Windows 的判断")
 					if w := winCategory(n.Category); w != "" {
 						sub = l10n.Tf("类型按 Windows 的判断（%s）", w)

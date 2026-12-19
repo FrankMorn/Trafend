@@ -17,7 +17,7 @@ final class NativeManager: Manager {
     }
 
     func activate(extensionID: String, onApproval: @escaping @Sendable () -> Void) async throws {
-        try await submit(.activationRequest(forExtensionWithIdentifier: extensionID, queue: .main), onApproval: onApproval)
+        try await submit(.activationRequest(forExtensionWithIdentifier: extensionID, queue: .main), onApproval: onApproval, rebootIsError: true)
     }
 
     func deactivate(extensionID: String) async throws {
@@ -67,8 +67,8 @@ final class NativeManager: Manager {
         return Status(filter: filter.isEnabled, dns: dns.isEnabled)
     }
 
-    private func submit(_ req: OSSystemExtensionRequest, onApproval: @escaping @Sendable () -> Void) async throws {
-        let delegate = RequestDelegate(onApproval: onApproval)
+    private func submit(_ req: OSSystemExtensionRequest, onApproval: @escaping @Sendable () -> Void, rebootIsError: Bool = false) async throws {
+        let delegate = RequestDelegate(onApproval: onApproval, rebootIsError: rebootIsError)
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
             delegate.done = { result in c.resume(with: result) }
             req.delegate = delegate
@@ -80,9 +80,15 @@ final class NativeManager: Manager {
 
 private final class RequestDelegate: NSObject, OSSystemExtensionRequestDelegate {
     let onApproval: @Sendable () -> Void
+    // an activation that completes only after the Mac restarts is not done:
+    // Go sees the error TrafendSysext 1 (macext.go errNeedsReboot)
+    let rebootIsError: Bool
     var done: ((Result<Void, Error>) -> Void)?
 
-    init(onApproval: @escaping @Sendable () -> Void) { self.onApproval = onApproval }
+    init(onApproval: @escaping @Sendable () -> Void, rebootIsError: Bool) {
+        self.onApproval = onApproval
+        self.rebootIsError = rebootIsError
+    }
 
     private func finish(_ r: Result<Void, Error>) {
         let d = done
@@ -99,6 +105,10 @@ private final class RequestDelegate: NSObject, OSSystemExtensionRequestDelegate 
     func requestNeedsUserApproval(_ request: OSSystemExtensionRequest) { onApproval() }
 
     func request(_ request: OSSystemExtensionRequest, didFinishWithResult result: OSSystemExtensionRequest.Result) {
+        if rebootIsError && result == .willCompleteAfterReboot {
+            return finish(.failure(NSError(domain: "TrafendSysext", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "the system extension will be activated after a restart"])))
+        }
         finish(.success(()))
     }
 

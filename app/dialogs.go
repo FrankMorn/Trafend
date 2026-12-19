@@ -213,6 +213,15 @@ func (st *state) recordDialog(c *ui.Context, tk *theme.Tokens) {
 // welcomePage is the first-run guide (design §7.1): what it does, the
 // preset, then turn protection on.
 func (st *state) welcomePage(c *ui.Context, tk *theme.Tokens) {
+	if !st.setup.on && st.prefs.Setup != nil {
+		// the setup began before Trafend last quit: back to it
+		st.setup.on, st.setup.resume = true, true
+	}
+	if st.setup.on {
+		st.resumeSetup()
+		st.sysextSetup(c, tk)
+		return
+	}
 	page(c, 560, 24, func() {
 		ui.Column(c).Gap(12).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
@@ -292,8 +301,12 @@ func (st *state) welcomeFooter(c *ui.Context, tk *theme.Tokens) {
 	ui.Box(c).Height(1).Shrink(0).Background(tk.BorderSecondary)
 	ui.Column(c).AlignItems(ui.Center).Padding(12, 24, 16, 24).Shrink(0).Children(func() {
 		ui.Column(c).Width(560).MaxWidthPercent(100).Gap(10).Children(func() {
+			if st.setup.on {
+				st.sysextSetupFooter(c)
+				return
+			}
 			if st.r.embedded && st.r.sysextID != "" {
-				ui.Text(c, l10n.T("接下来需要两次系统授权：在系统设置中允许 Trafend 的网络扩展，再允许它过滤网络内容。首页会逐步引导。")).
+				ui.Text(c, l10n.T("接下来需要两次系统授权：在系统设置中允许 Trafend 的网络扩展，再允许它过滤网络内容。下一步会逐步引导。")).
 					FontSize(12).LineHeight(1.5).TextColor(tk.TextTertiary)
 			}
 			ui.Row(c).Children(func() {
@@ -310,8 +323,9 @@ func (st *state) welcomeFooter(c *ui.Context, tk *theme.Tokens) {
 }
 
 // activate turns protection on. On macOS, when the system extension is
-// not running yet, it starts turning it on; the overview page shows how far
-// that got (approval in System Settings, the filter alert).
+// not running yet, the welcome page goes on to its setup screen, which
+// guides the approvals; the first run is over when that succeeded (and
+// Trafend restarted onto the extension) or the user skipped it.
 func (st *state) activate() {
 	st.prefs.LearnChosen, st.prefs.LearnUntil = true, time.Time{}
 	if m := learnChoices[st.learnChoice].minutes; m > 0 {
@@ -321,13 +335,118 @@ func (st *state) activate() {
 		call(st, apitypes.MLearnSet, map[string]int{"minutes": learnChoices[st.learnChoice].minutes},
 			func(s apitypes.Status) { st.r.status = s })
 	}
+	if st.r.embedded && st.r.sysextID != "" {
+		st.startSetup()
+		return
+	}
 	st.prefs.Onboarded = true
 	st.savePrefs()
 	st.route = route{page: "home"}
 	st.refreshAll()
-	if st.r.embedded && st.r.sysextID != "" {
-		st.enableSysext()
-	}
+}
+
+// sysextSetup is the welcome page's setup screen on macOS: how far turning
+// on the system extension got, what macOS shows at each step and where to
+// click, and why it asks.
+func (st *state) sysextSetup(c *ui.Context, tk *theme.Tokens) {
+	cur, bad := sysextProgress(st.r.sysextStep, st.r.sysextErr, st.setup.failed)
+	n := len(sysextOrder)
+	page(c, 560, 24, func() {
+		ui.Column(c).Gap(16).Children(func() {
+			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+				logo(c, tk.Dark, 32)
+				ui.Text(c, l10n.T("开启保护")).FontSize(24).FontWeight(600).LetterSpacing(-0.3)
+			})
+			ui.Text(c, l10n.T("macOS 会请求两次授权，约需一分钟。按下面的步骤操作，其余由 Trafend 自动完成。")).
+				FontSize(14).LineHeight(1.5).TextColor(tk.TextSecondary)
+			// step N of M, and a bar
+			at, pct, status := cur, float32(0), feedback.ProgressActive
+			switch {
+			case bad >= 0:
+				at, pct, status = bad, (float32(bad)+0.5)/float32(n)*100, feedback.ProgressException
+			case cur >= n:
+				at, pct, status = n-1, 100, feedback.ProgressSuccess
+			case cur >= 0:
+				pct = (float32(cur) + 0.5) / float32(n) * 100
+			default:
+				at = 0
+			}
+			label := l10n.Tf("第 %d 步，共 %d 步", at+1, n)
+			switch {
+			case st.setup.resume:
+				label = l10n.T("正在查看上次进行到哪一步…")
+			case st.setup.reboot:
+				label = l10n.T("需要重启 Mac 才能完成")
+				status = feedback.ProgressNormal
+			case bad >= 0:
+				label = l10n.Tf("第 %d 步，共 %d 步：未完成", at+1, n)
+			case cur >= n:
+				label = l10n.T("已全部完成，Trafend 正在重新打开…")
+			}
+			feedback.Progress(c, pct, feedback.ProgressProps{Label: label, Status: status, Size: theme.Middle})
+			switch {
+			case st.setup.reboot:
+				feedback.Alert(c, l10n.T("需要重启 Mac 才能完成"), feedback.AlertProps{Type: feedback.Warning, Description: st.r.sysextErr})
+			case st.r.sysextErr != "" && st.r.sysextStep == "":
+				feedback.Alert(c, l10n.T("没能开启真实拦截"), feedback.AlertProps{Type: feedback.Error, Description: st.r.sysextErr})
+			case st.setup.resume || st.setup.resumed:
+				feedback.Alert(c, l10n.T("从上次中断的地方继续"), feedback.AlertProps{Type: feedback.Info,
+					Description: l10n.T("上次的设置没有完成。已经做完的步骤不用再做，Trafend 会接着往下走。")})
+			}
+			ui.Column(c).Gap(10).Padding(12, 12, 12, 12).Radius(tk.BorderRadiusLG).Border(1, tk.BorderSecondary).Children(func() {
+				st.sysextSteps(c)
+				if !st.setup.reboot {
+					ui.Box(c).Height(1).Background(tk.BorderSecondary)
+					ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(0, 4, 0, 4).Children(func() {
+						ui.Icon(c, lucide.RotateCw()).FontSize(13).TextColor(tk.TextTertiary)
+						ui.Text(c, l10n.T("无需重启电脑；完成后 Trafend 会自动重新打开。")).FontSize(12).TextColor(tk.TextTertiary)
+					})
+				}
+			})
+			ui.Row(c).Gap(10).AlignItems(ui.Start).Padding(12, 14, 12, 14).Radius(tk.BorderRadiusLG).Background(tk.FillQuaternary).Children(func() {
+				ui.Icon(c, lucide.ShieldCheck()).FontSize(16).TextColor(tk.TextSecondary).Margin(2, 0, 0, 0)
+				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4).Children(func() {
+					ui.Text(c, l10n.T("为什么需要这些权限")).FontSize(13).FontWeight(600).TextColor(tk.TextSecondary)
+					for i, s := range []string{
+						l10n.T("网络扩展：让 Trafend 看到哪个应用连向哪里。"),
+						l10n.T("过滤网络内容：按你的选择放行或拦截连接。"),
+						l10n.T("代理配置（DNS）：拦截广告、追踪和恶意网站。"),
+						l10n.T("一切都在这台电脑上完成，连接记录不会离开它。"),
+					} {
+						ui.Text(c.Key(i), s).FontSize(12).LineHeight(1.5).TextColor(tk.TextTertiary)
+					}
+				})
+			})
+		})
+	})
+}
+
+// sysextSetupFooter: 重试 after an error; leaving for the overview (the
+// simulator) either way.
+func (st *state) sysextSetupFooter(c *ui.Context) {
+	busy := st.r.sysextStep != "" || st.setup.resume
+	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+		if !busy {
+			label := l10n.T("重试")
+			if st.r.sysextErr == "" {
+				label = l10n.T("开启保护")
+			}
+			// after a restart of the Mac, the next launch continues by itself
+			if !st.setup.reboot && action.Button(c, label, action.ButtonProps{Variant: action.Primary, Size: theme.Large}).Clicked() {
+				st.enableSysext()
+			}
+			if action.Button(c, l10n.T("暂不开启，先用模拟模式"), action.ButtonProps{Size: theme.Large}).Clicked() {
+				st.skipSysext()
+			}
+			return
+		}
+		if st.r.sysextStep == "restarting" || st.r.sysextStep == "waiting" || st.setup.resume {
+			return
+		}
+		if action.Button(c, l10n.T("先进入 Trafend，稍后在概览页完成"), action.ButtonProps{Variant: action.Link}).Margin(0, 0, 0, -8).Clicked() {
+			st.skipSysext()
+		}
+	})
 }
 
 // learnChoices: how long apps already on the computer are allowed

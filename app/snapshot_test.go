@@ -326,5 +326,31 @@ func TestSnapshots(t *testing.T) {
 	h.st.prefs.Onboarded = false
 	h.tt.SetDark(false)
 	shot("light-welcome")
+	// macOS: the welcome page's setup screen at each step, and failed
+	st.r.sysextID, st.setup.on = "app.example.extension", true
+	for _, dark := range []bool{false, true} {
+		h.tt.SetDark(dark)
+		mode := map[bool]string{false: "light", true: "dark"}[dark]
+		for _, k := range []struct{ step, err, failed string }{
+			{"approval", "", ""}, {"configuring", "", ""}, {"waiting", "", ""}, {"restarting", "", ""},
+			{"", "你没有允许 Trafend 过滤网络内容。再试一次，在弹出的对话框里点「允许」。", "configuring"},
+			{"", "请先把 Trafend 拖进「应用程序」文件夹，从那里打开，再开启。", "approval"},
+		} {
+			st.r.sysextStep, st.r.sysextErr, st.setup.failed = k.step, l10n.T(k.err), k.failed
+			name := k.step
+			if name == "" {
+				name = "failed-" + k.failed
+			}
+			shot(mode + "-welcome-setup-" + name)
+		}
+		// back at launch after a quit midway, and macOS wanting a restart
+		st.r.sysextStep, st.r.sysextErr, st.setup.failed, st.setup.resumed = "configuring", "", "", true
+		shot(mode + "-welcome-setup-resumed")
+		st.r.sysextStep, st.setup.failed, st.setup.reboot, st.setup.resumed = "", "approval", true, false
+		st.r.sysextErr = l10n.T("macOS 要在重启后才能装好 Trafend 的系统扩展。请重启 Mac，之后打开 Trafend，它会从这里继续。")
+		shot(mode + "-welcome-setup-reboot")
+		st.setup.reboot = false
+	}
+	st.r.sysextID, st.r.sysextStep, st.r.sysextErr, st.setup = "", "", "", setupUI{}
 	fmt.Println("snapshots in", dir)
 }

@@ -3,13 +3,17 @@ package engine
 import (
 	"context"
 	"reflect"
+	goruntime "runtime"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"trafend.local/core/internal/apps"
 	"trafend.local/core/internal/config"
 	"trafend.local/core/internal/netenv"
+	"trafend.local/core/internal/verdict"
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // netState is the network watch: the networks this computer has been on
@@ -98,6 +102,18 @@ func (e *Engine) netPublicLocked() {
 // every program that listens, every couple of seconds).
 func (e *Engine) netTight() bool {
 	return e.net.public.Load() && e.cfg.Bool(config.NetPublicTighten, nil)
+}
+
+// tightFlow is the public network's tightening for a connection coming
+// in, where the platform asks about each one (macOS: the content filter
+// sees connections coming in). Windows applies it with its own filters
+// (platform.InboundGuard), so this leaves it alone. ok: block it.
+func (e *Engine) tightFlow(inbound, self bool, app apitypes.App) (verdict.Result, bool) {
+	if goruntime.GOOS != "darwin" || !inbound || self || app.System || app.ID == apps.SelfID || !e.netTight() {
+		return verdict.Result{}, false
+	}
+	return verdict.Result{Verdict: apitypes.Block,
+		Reason: apitypes.Reason{Decider: apitypes.DeciderScope, Text: l10n.T("公共网络：已阻止其他设备主动连入")}}, true
 }
 
 // netEnv is the current network for the app.

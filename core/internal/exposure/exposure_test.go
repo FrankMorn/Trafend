@@ -211,6 +211,28 @@ func TestBuild(t *testing.T) {
 	}
 }
 
+// TestDoubleNAT: a router whose outside is itself a private network
+// forwards to that network, not the internet: said so, for reference.
+func TestDoubleNAT(t *testing.T) {
+	for ip, want := range map[string]bool{"192.168.151.12": true, "10.1.2.3": true, "172.20.0.1": true, "100.64.0.1": true,
+		"100.127.255.254": true, "100.128.0.1": false, "198.51.100.7": false, "": false, "2001:db8::1": false, "fd00::1": true} {
+		if BehindNAT(ip) != want {
+			t.Errorf("BehindNAT(%q) = %v", ip, !want)
+		}
+	}
+	rdp := apitypes.App{ID: "rdp", Name: "远程助手"}
+	router := apitypes.RouterInfo{State: "upnp", ExternalIP: "192.168.151.12", Mappings: []apitypes.PortMapping{
+		{Protocol: "tcp", ExternalPort: 13389, InternalPort: 3389, Client: "192.168.1.23", Enabled: true}}}
+	rep := Build(time.Now(), []Socket{sock(rdp, "tcp", "0.0.0.0:3389", false)}, router, true)
+	if len(rep.Findings) != 1 {
+		t.Fatalf("findings %+v", rep.Findings)
+	}
+	f := rep.Findings[0]
+	if f.Level != "info" || strings.Contains(f.Title, "互联网") || !strings.Contains(f.Advice, "192.168.151.12") {
+		t.Fatalf("double NAT %+v", f)
+	}
+}
+
 func TestBuildNothing(t *testing.T) {
 	rep := Build(time.Now(), nil, apitypes.RouterInfo{State: "noupnp"}, false)
 	if len(rep.Ports) != 0 || len(rep.Findings) != 0 || rep.Supported {

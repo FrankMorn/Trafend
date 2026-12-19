@@ -1,0 +1,11 @@
+{
+  "公共网络：已阻止其他设备主动连入": "Public network: other devices can't connect in",
+  "可能是为了加速或调试，也可能是恶意软件把你引到假网站。不是你修改的，请在「终端」中运行 sudo nano /etc/hosts 删除这些行，并检查最近安装的软件。": "It may be for speed or debugging, or malware sending you to fake sites. If you didn't change it, run sudo nano /etc/hosts in Terminal, delete these lines, and check recently installed software.",
+  "多数应用会因此连不上网，常见于代理或 VPN 软件退出后没有还原设置。重新打开那个软件，或在「系统设置 → 网络」中当前网络的「详细信息 → 代理」里关闭代理。": "Most apps can't get online because of this. It's common when proxy or VPN software quits without restoring the settings. Open that software again, or turn off the proxy in System Settings → Network, under Details → Proxies of the network you're on.",
+  "如果不是你或公司设置的，请在「系统设置 → 网络」中当前网络的「详细信息 → 代理」里关闭，并检查最近安装的软件。": "If you or your company didn't set it, turn it off in System Settings → Network, under Details → Proxies of the network you're on, and check recently installed software.",
+  "常见于代理和 VPN 软件。是你在用的软件可确认；否则检查这个程序的来源，并在「系统设置 → 网络」中当前网络的「详细信息 → 代理」里关闭代理。": "Common with proxy and VPN software. If it's software you use, you can confirm it's fine; otherwise check where this program came from, and turn off the proxy in System Settings → Network, under Details → Proxies of the network you're on.",
+  "路由器为本机转发了 %d（%s）": "The router forwards port %d (%s) to this computer",
+  "路由器为本机转发了端口 %d": "The router forwards port %d to this computer",
+  "路由器的外网地址 %s 不是公网地址：它前面还有一台路由器，或宽带运营商共用了公网地址。互联网上的设备通常连不进来，但上一层网络中的设备可能可以。如不需要，请在路由器管理页面删除这条端口映射，或关闭路由器的 UPnP。": "The router's outside address %s isn't a public one: there's another router in front of it, or your internet provider shares one public address among many customers. Devices on the internet usually can't get in, but devices on the network in front of your router may. If you don't need it, delete this port mapping on the router's admin page, or turn off UPnP on the router.",
+  "这是系统服务，「阻止入站连接」不作用于它。如不需要，可在「系统设置 → 通用 → 共享」中关闭对应功能（如文件共享、远程登录、屏幕共享）。": "This is a system service, so “Block incoming connections” doesn't apply to it. If you don't need it, turn off the feature in System Settings → General → Sharing (such as File Sharing, Remote Login or Screen Sharing)."
+}

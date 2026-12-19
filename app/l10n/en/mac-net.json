@@ -1,0 +1,12 @@
+{
+  "「局域网可连」指 Trafend 未阻止连入，macOS 防火墙（「系统设置 → 网络 → 防火墙」）可能另有拦截。只读取路由器，不做改动。": "“Reachable on the local network” means Trafend doesn't block incoming connections; the macOS firewall (System Settings → Network → Firewall) may still block them. The router is only read, never changed.",
+  "已开启 UPnP，转发了本机的 %d 个端口": [
+    "UPnP is on and forwards %d port of this computer",
+    "UPnP is on and forwards %d ports of this computer"
+  ],
+  "暂未读取到当前网络": "Current network not read yet",
+  "本机已联网，但还没有读到网关和局域网设备的信息，稍后会自动重试。": "This computer is online, but the gateway and local network devices haven't been read yet. Trafend will try again shortly.",
+  "路由器已转发": "Forwarded by the router",
+  "路由器的 WAN 口地址 %s": "Router's WAN address %s",
+  "这不是公网地址：路由器前面还有一台路由器，或宽带运营商让多户共用一个公网地址（双重 NAT）。互联网上的设备通常连不进本机，即使路由器转发了端口。": "This isn't a public address: there's another router in front of yours, or your internet provider shares one public address among many customers (double NAT). Devices on the internet usually can't reach this computer, even through ports the router forwards."
+}

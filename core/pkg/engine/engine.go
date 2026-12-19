@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"trafend.local/core/internal/apps"
+	"trafend.local/core/internal/capaccess"
 	"trafend.local/core/internal/catalog"
 	"trafend.local/core/internal/config"
 	"trafend.local/core/internal/dns"
@@ -115,6 +116,8 @@ type Engine struct {
 	traffic  trafficState // system proxy and hosts file (流量劫持)
 	checker  status.SelfChecker
 	features features.Gate
+	// capWatch follows the privacy indicators (macOS, capaccess.go)
+	capWatch *capaccess.Watcher
 
 	mu          sync.Mutex
 	paused      bool
@@ -364,6 +367,7 @@ func (e *Engine) startNetlog(context.Context) error {
 	e.startRisk()
 	e.startMetered()
 	e.startSchedules()
+	e.startCapWatch()
 	// countries of destinations, for the flow picture (downloaded monthly)
 	e.geo = geo.New(e.path("geo"), nil, e.log)
 	if e.opts.DataDir != "" {
@@ -1216,6 +1220,13 @@ func (e *Engine) newFlow(f platform.Flow) platform.Decision {
 		res = verdict.Result{Verdict: apitypes.Allow, Reason: apitypes.Reason{Decider: apitypes.DeciderPaused, Text: l10n.T("保护已暂停")}}
 	} else {
 		res = e.pipe.Decide(&s)
+		// on a public network, devices nearby don't connect in (macOS: the
+		// filter sees inbound flows; Windows applies it with its filters)
+		if res.Verdict != apitypes.Block && !f.Remote.Addr().IsLoopback() {
+			if r, ok := e.tightFlow(f.Inbound, f.Self, app); ok {
+				res = r
+			}
+		}
 	}
 	conn := apitypes.Connection{Kind: "flow", AppID: app.ID, AppName: app.Name, Domain: s.Domain,
 		RemoteIP: f.Remote.Addr().String(), RemotePort: int(f.Remote.Port()), Protocol: f.Protocol,

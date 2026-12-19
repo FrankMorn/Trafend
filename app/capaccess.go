@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"runtime"
 	"slices"
 
 	"github.com/egoist/mygo/ui"
@@ -15,7 +16,8 @@ import (
 )
 
 // 摄像头与麦克风：近 7 天哪些应用用过摄像头、麦克风和位置（Windows 自己
-// 记的账），正在用的排在最前。不寻常的用法（无签名、从下载文件夹运行、
+// 记的账；macOS 上是核心跟着菜单栏的隐私指示器记下的，还有屏幕录制），
+// 正在用的排在最前。不寻常的用法（无签名、从下载文件夹运行、
 // 边录边大量上传）作为发现列在上面。
 
 // extrasUI is the security check's own state for the camera and
@@ -41,6 +43,8 @@ func capLabel(c string) string {
 		return l10n.T("麦克风")
 	case "location":
 		return l10n.C("cap", "位置")
+	case "screen":
+		return l10n.T("屏幕录制")
 	}
 	return c
 }
@@ -49,6 +53,9 @@ const capFirst = 6 // apps shown before 显示全部
 
 func (st *state) capGroup(c *ui.Context, tk *theme.Tokens, title, desc string) {
 	r := st.r.capaccess
+	if runtime.GOOS == "darwin" {
+		desc = l10n.T("近 7 天使用过摄像头、麦克风、屏幕录制或位置的应用")
+	}
 	var fs []apitypes.RiskFinding
 	open := 0
 	for _, f := range st.r.risk.Findings {
@@ -99,7 +106,11 @@ func (st *state) capGroup(c *ui.Context, tk *theme.Tokens, title, desc string) {
 			}
 		})
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, l10n.T("数据来自 Windows 的隐私记录，Trafend 只读取，不更改权限")).FontSize(12).TextColor(tk.TextQuaternary).Grow(1)
+			source := l10n.T("数据来自 Windows 的隐私记录，Trafend 只读取，不更改权限")
+			if runtime.GOOS == "darwin" {
+				source = l10n.T("数据来自 macOS 菜单栏的隐私指示器，在 Trafend 运行时记录，Trafend 不更改权限")
+			}
+			ui.Text(c, source).FontSize(12).TextColor(tk.TextQuaternary).Grow(1)
 			if len(r.Apps) > capFirst {
 				label := l10n.Tf("显示全部（%d）", len(r.Apps))
 				if st.px.capAll {
@@ -130,8 +141,11 @@ func (st *state) capRow(c *ui.Context, tk *theme.Tokens, a apitypes.CapApp) {
 				}
 			})
 			where := a.Path
-			if a.Package != "" {
+			switch {
+			case a.Package != "" && runtime.GOOS == "windows":
 				where = l10n.T("Microsoft Store 应用")
+			case where == "":
+				where = a.Package // macOS: the bundle ID, when the app was not found
 			}
 			ui.Text(c, where).FontSize(12).TextColor(tk.TextTertiary).SingleLine()
 		})

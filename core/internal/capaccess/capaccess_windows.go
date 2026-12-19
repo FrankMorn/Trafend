@@ -2,6 +2,7 @@ package capaccess
 
 import (
 	"strings"
+	"time"
 
 	"golang.org/x/sys/windows/registry"
 )
@@ -10,6 +11,12 @@ const consentStore = `Software\Microsoft\Windows\CurrentVersion\CapabilityAccess
 
 // Supported: Windows keeps the record.
 const Supported = true
+
+// Watched: macOS only; Windows' record is read (Read).
+const Watched = false
+
+// BootTime is only needed on macOS.
+func BootTime() time.Time { return time.Time{} }
 
 // Read reads every loaded user's records. The core runs as SYSTEM, whose
 // own HKEY_CURRENT_USER says nothing about the people using the computer:

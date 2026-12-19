@@ -1,6 +1,7 @@
 package risk
 
 import (
+	goruntime "runtime"
 	"strings"
 	"time"
 
@@ -95,7 +96,16 @@ func CaptureFindings(cs []Capture, alerts string) []apitypes.RiskFinding {
 			Title:    title,
 			Detail:   l10n.Tf("%s · 最近一次 %s", c.Name, c.Last.Local().Format(l10n.T("1 月 2 日 15:04"))),
 			Evidence: []string{l10n.Tf("程序：%s", c.Path)},
-			Advice:   l10n.Tf("正规软件通常带有数字签名并安装在程序目录。如不认识此程序，请在「设置 → 隐私和安全性」中关闭它的%s权限，拒绝它联网并查杀病毒。", used)})
+			Advice:   l10n.Tf(privacyAdvice(), used)})
 	}
 	return out
+}
+
+// privacyAdvice is the advice for an unsigned program that used the
+// camera or the microphone, with where the system keeps the permission.
+func privacyAdvice() string {
+	if goruntime.GOOS == "darwin" {
+		return l10n.T("正规软件通常带有数字签名并安装在「应用程序」文件夹。如不认识此程序，请在「系统设置 → 隐私与安全性」中关闭它的%s权限，拒绝它联网并查杀病毒。")
+	}
+	return l10n.T("正规软件通常带有数字签名并安装在程序目录。如不认识此程序，请在「设置 → 隐私和安全性」中关闭它的%s权限，拒绝它联网并查杀病毒。")
 }

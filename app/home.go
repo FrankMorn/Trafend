@@ -475,7 +475,7 @@ func (st *state) macBanner(c *ui.Context, button func(string, func()), alert fun
 		return
 	}
 	switch r.sysextStep {
-	case "activating", "approval", "configuring", "waiting":
+	case "activating", "approval", "configuring", "waiting", "restarting":
 		alert(feedback.Info, l10n.T("正在开启真实拦截"), l10n.T("按以下步骤操作，其余由 Trafend 自动完成。"), func() { st.sysextSteps(c) })
 	default:
 		desc := l10n.T("拦截本机应用的联网需要安装系统扩展。系统会请求两次授权，约需一分钟。安装后开机即保护，无需打开窗口。")
@@ -490,11 +490,12 @@ func (st *state) macBanner(c *ui.Context, button func(string, func()), alert fun
 }
 
 // sysextSteps lists what turning on the system extension asks of the
-// user, where to go and what to press, with the current step marked.
+// user, where to go and what to press, each step marked waiting, in
+// progress (turning), done or failed. The welcome page's setup screen and
+// the overview's banner both show it.
 func (st *state) sysextSteps(c *ui.Context) {
 	tk := theme.TokensOf(c)
-	cur := map[string]int{"activating": 0, "approval": 0, "configuring": 1, "waiting": 2}[st.r.sysextStep]
-	started := st.r.sysextStep != ""
+	cur, bad := sysextProgress(st.r.sysextStep, st.r.sysextErr, st.setup.failed)
 	steps := []struct{ title, how, note string }{
 		{l10n.T("在系统设置中允许系统扩展"),
 			l10n.T("打开「系统设置 → 通用 → 登录项与扩展」，在「扩展」中点「网络扩展」右侧的 ⓘ，打开 Trafend 后点「完成」。可能需要输入密码或验证指纹。"),
@@ -502,20 +503,42 @@ func (st *state) sysextSteps(c *ui.Context) {
 		{l10n.T("允许「过滤网络内容」"),
 			l10n.T("弹出「“Trafend”想要过滤网络内容」时点「允许」。若随后弹出「添加代理配置」，同样点「允许」，这是 Trafend 的 DNS 过滤组件。"), ""},
 		{l10n.T("等待启动"),
-			l10n.T("无需操作。系统扩展启动后 Trafend 会自动重新打开，此提示随之消失。"), ""},
+			l10n.T("无需操作。系统扩展启动后 Trafend 会自动重新打开。"), ""},
 	}
-	ui.Column(c).Gap(10).Padding(4, 4, 4, 4).Children(func() {
+	// what is happening at the step in progress
+	doing := map[string]string{
+		"activating":  l10n.T("正在请求 macOS 安装…"),
+		"approval":    l10n.T("等你在系统设置中允许…"),
+		"configuring": l10n.T("等你在弹出的对话框中点「允许」…"),
+		"waiting":     l10n.T("系统扩展正在启动…"),
+	}[st.r.sysextStep]
+	ui.Column(c).Gap(14).Padding(4, 4, 4, 4).Children(func() {
 		for i, s := range steps {
-			done, now := started && i < cur, started && i == cur
+			done := i < cur || (bad >= 0 && i < bad)
+			now, failed := i == cur, i == bad
 			ui.Row(c.Key(i)).Gap(10).AlignItems(ui.Start).Children(func() {
-				ui.Row(c).Size(22, 22).Shrink(0).Radius(11).Center().Background(map[bool]ui.Color{true: tk.Text, false: tk.FillTertiary}[now]).Children(func() {
-					switch {
-					case done:
+				mark := ui.Row(c).Size(22, 22).Shrink(0).Radius(11).Center()
+				reboot := failed && st.setup.reboot
+				switch {
+				case reboot:
+					mark.Background(tk.Warning).Children(func() {
+						ui.Icon(c, lucide.RotateCw()).FontSize(12).TextColor(ui.RGBA(255, 255, 255, 1))
+					})
+				case failed:
+					mark.Background(tk.Error).Children(func() {
+						ui.Icon(c, lucide.X()).FontSize(13).TextColor(ui.RGBA(255, 255, 255, 1))
+					})
+				case done:
+					mark.Background(tk.FillTertiary).Children(func() {
 						ui.Icon(c, lucide.Check()).FontSize(13).TextColor(tk.Success)
-					default:
-						ui.Text(c, fmt.Sprint(i+1)).FontSize(12).FontWeight(600).TextColor(map[bool]ui.Color{true: tk.BgContainer, false: tk.TextSecondary}[now])
-					}
-				})
+					})
+				case now:
+					mark.Children(func() { feedback.Spin(c, feedback.SpinProps{CustomSize: 20}, nil).TextColor(tk.Info) })
+				default:
+					mark.Background(tk.FillTertiary).Children(func() {
+						ui.Text(c, fmt.Sprint(i+1)).FontSize(12).FontWeight(600).TextColor(tk.TextSecondary)
+					})
+				}
 				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(3).Children(func() {
 					color := tk.Text
 					if done {
@@ -525,11 +548,21 @@ func (st *state) sysextSteps(c *ui.Context) {
 					if done {
 						return
 					}
+					if now && doing != "" {
+						ui.Text(c, doing).FontSize(13).FontWeight(500).TextColor(tk.Info)
+					}
+					switch {
+					case reboot:
+						ui.Text(c, l10n.T("重启 Mac 后完成")).FontSize(13).FontWeight(500).TextColor(tk.Warning)
+						return
+					case failed:
+						ui.Text(c, l10n.T("这一步没有完成")).FontSize(13).FontWeight(500).TextColor(tk.Error)
+					}
 					ui.Text(c, s.how).FontSize(13).LineHeight(1.5).TextColor(tk.TextSecondary)
 					if s.note != "" {
 						ui.Text(c, s.note).FontSize(12).LineHeight(1.5).TextColor(tk.TextTertiary)
 					}
-					if now && i == 0 && st.r.sysextStep == "approval" {
+					if i == 0 && now && st.r.sysextStep == "approval" {
 						ui.Row(c).Margin(4, 0, 0, 0).Children(func() {
 							if action.Button(c, l10n.T("打开系统设置"), action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Clicked() {
 								openExtensionSettings()

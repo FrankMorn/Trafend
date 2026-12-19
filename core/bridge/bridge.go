@@ -55,6 +55,7 @@ import (
 	"unsafe"
 
 	"trafend.local/core/internal/platform"
+	"trafend.local/core/internal/platform/darwinports"
 	"trafend.local/core/internal/platform/darwinproc"
 	"trafend.local/core/internal/platform/proctree"
 	"trafend.local/core/pkg/engine"
@@ -124,6 +125,93 @@ func (b *bridgeInterceptor) Resume(id uint64, d platform.Decision) {
 // Update is never called while CanRetroDrop is false. It must not reach
 // Swift's resume: a flow that was not paused cannot be resumed.
 func (b *bridgeInterceptor) Update(uint64, platform.Decision) {}
+
+// ports lists the sockets waiting for connections (lsof, as root: every
+// process's).
+var ports = &darwinports.Lister{}
+
+// procs are the processes of the sockets last listed, by PID (describing
+// one asks Swift for its signature): renewed with each list.
+var procs struct {
+	sync.Mutex
+	at time.Time
+	m  map[int]*platform.Process
+}
+
+// sockProc is the process of a listed socket; nil when it is gone.
+func sockProc(pid int, at time.Time) *platform.Process {
+	procs.Lock()
+	if !procs.at.Equal(at) {
+		procs.at, procs.m = at, map[int]*platform.Process{}
+	}
+	p, ok := procs.m[pid]
+	procs.Unlock()
+	if ok {
+		return p
+	}
+	p = describe(pid)
+	if p != nil && p.Path == "" {
+		p = nil
+	}
+	procs.Lock()
+	if procs.at.Equal(at) {
+		procs.m[pid] = p
+	}
+	procs.Unlock()
+	return p
+}
+
+// listening are the sockets keep says, with their processes; IPv4 and
+// IPv6 sockets on one address count once per protocol. Trafend's own are
+// left out.
+func listening(keep func(darwinports.Socket) bool) []platform.Listening {
+	socks, at := ports.Sockets()
+	self := os.Getpid()
+	seen := map[string]bool{}
+	var out []platform.Listening
+	for _, s := range socks {
+		k := s.Protocol + " " + s.Local.String()
+		if s.PID == self || seen[k] || !keep(s) {
+			continue
+		}
+		seen[k] = true
+		if p := sockProc(s.PID, at); p != nil {
+			out = append(out, platform.Listening{Proc: p, Local: s.Local, Protocol: s.Protocol})
+		}
+	}
+	return out
+}
+
+// OpenPorts lists what other devices can reach on this Mac: TCP sockets
+// listening and bound UDP sockets, the system's own (AirPlay, file
+// sharing, launchd's for Remote Login) included; loopback-only ones left
+// out (platform.PortLister).
+func (b *bridgeInterceptor) OpenPorts() []platform.Listening {
+	return listening(func(s darwinports.Socket) bool { return !s.Loopback() })
+}
+
+// Listening lists the programs waiting for TCP connections from other
+// devices (platform.ListenerLister). launchd, which holds the sockets of
+// the services it starts on demand, is left out, as Windows leaves out
+// its kernel.
+func (b *bridgeInterceptor) Listening() []platform.Listening {
+	return listening(func(s darwinports.Socket) bool { return s.Protocol == "tcp" && !s.Loopback() && s.PID > 1 })
+}
+
+// ListenerOn is the process waiting for TCP connections on port, on any
+// address (loopback included), or nil (platform.PortOwner).
+func (b *bridgeInterceptor) ListenerOn(port uint16) *platform.Process {
+	socks, at := ports.Sockets()
+	for _, s := range socks {
+		if s.Protocol == "tcp" && s.Local.Port() == port {
+			if p := sockProc(s.PID, at); p != nil {
+				return p
+			}
+			return &platform.Process{PID: s.PID} // someone listens, unnamed
+		}
+	}
+	return nil
+}
 
 // TrafendSetCallbacks registers Swift's callbacks: verdict resumes a paused
 // flow; verify checks an API client's code signature by audit token.
