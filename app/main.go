@@ -326,6 +326,13 @@ func main() {
 		}
 		st.setupTray()
 		mygo.App.OnWindowAllClosed(func() {}) // keep running in the menu bar
+		// A click on the Dock icon brings the closed window back. The
+		// prompt panel may still be up, so look at the main window itself.
+		mygo.App.OnActivate(func(bool) {
+			if st.win != nil && !st.win.IsVisible() {
+				st.showWindow()
+			}
+		})
 		mygo.App.OnNotificationClick(func(id string) {
 			if app, ok := strings.CutPrefix(id, "app:"); ok {
 				st.postUI(func() { st.openApp(app) })
