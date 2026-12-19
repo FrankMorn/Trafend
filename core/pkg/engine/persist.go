@@ -123,5 +123,5 @@ const loginName = "app.otosan.trafend"
 // copy outside Program Files too): its name and its program both say so.
 func ownLogin(e persist.Entry, file string) bool {
 	return (e.Kind == persist.KindRun || e.Kind == persist.KindStartup) &&
-		strings.EqualFold(e.Name, loginName) && strings.EqualFold(filepath.Base(file), "Trafend.exe")
+		strings.EqualFold(e.Name, loginName) && strings.EqualFold(file[strings.LastIndexAny(file, `/\`)+1:], "Trafend.exe")
 }
