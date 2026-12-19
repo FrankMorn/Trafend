@@ -248,3 +248,76 @@ func dayIndex(from, t time.Time) int {
 	a, b := dayStart(from), dayStart(t)
 	return int((b.Sub(a) + 12*time.Hour) / (24 * time.Hour))
 }
+
+// Summary is an app's outgoing connections to one place over a while.
+type Summary struct {
+	App       string
+	Dest      string // domain, the TLS name, or the address
+	IP        string // one of its addresses
+	Port      int
+	Protocol  string
+	Conns     int
+	Blocked   int
+	Out, In   int64
+	StartedBy string // the program that started the app, when known
+	Cmdline   string
+}
+
+// Summaries sums each app's outgoing connections since from by place,
+// address and port.
+func (l *Log) Summaries(from time.Time) ([]Summary, error) {
+	if err := l.sync(); err != nil {
+		return nil, err
+	}
+	rows, err := l.db.Query(`SELECT app_id, CASE WHEN domain != '' THEN domain WHEN sni != '' THEN sni ELSE remote_ip END,
+		remote_ip, remote_port, protocol, COUNT(*), SUM(verdict = 'block'), SUM(bytes_out), SUM(bytes_in),
+		MAX(started_by), MAX(cmdline) FROM connections
+		WHERE start >= ? AND kind = 'flow' AND direction != 'in'
+		GROUP BY 1, 2, 3, 4, 5 LIMIT 200000`, from.UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Summary
+	for rows.Next() {
+		var s Summary
+		if err := rows.Scan(&s.App, &s.Dest, &s.IP, &s.Port, &s.Protocol, &s.Conns, &s.Blocked, &s.Out, &s.In, &s.StartedBy, &s.Cmdline); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// AppIPs lists the addresses each app reached (allowed, outgoing) between
+// from and to.
+func (l *Log) AppIPs(from, to time.Time) (map[string][]string, error) {
+	if err := l.sync(); err != nil {
+		return nil, err
+	}
+	rows, err := l.db.Query(`SELECT DISTINCT app_id, remote_ip FROM connections
+		WHERE start >= ? AND start < ? AND kind = 'flow' AND direction != 'in' AND verdict != 'block' AND remote_ip != ''
+		LIMIT 500000`, from.UnixMilli(), to.UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]string{}
+	for rows.Next() {
+		var app, ip string
+		if err := rows.Scan(&app, &ip); err != nil {
+			return nil, err
+		}
+		out[app] = append(out[app], ip)
+	}
+	return out, rows.Err()
+}
+
+// FlagRemote flags the connections that came in from ip since from.
+func (l *Log) FlagRemote(ip, flag string, from time.Time) (int, error) {
+	if err := l.sync(); err != nil {
+		return 0, err
+	}
+	return l.flag(`remote_ip = ? AND start >= ? AND kind = 'flow' AND direction = 'in' AND instr(flags, ?) = 0`,
+		[]any{ip, from.UnixMilli(), "," + flag + ","}, flag)
+}

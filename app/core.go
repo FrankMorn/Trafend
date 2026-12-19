@@ -42,7 +42,7 @@ func (st *state) connect(embed bool, simulate time.Duration) {
 		}
 	}
 	if !embed {
-		st.postUI(func() { st.r.connErr = l10n.T("找不到正在运行的 Trafend 核心") })
+		st.postUI(func() { st.r.connErr = l10n.T("未找到运行中的 Trafend 核心") })
 		return
 	}
 	if err := st.startEmbedded(simulate); err != nil {
@@ -96,7 +96,7 @@ func (st *state) enableService() {
 		st.postUI(func() {
 			st.r.serviceBusy = false
 			if err != nil {
-				st.toast(l10n.T("没能开启后台服务"), err.Error())
+				st.toast(l10n.T("后台服务开启失败"), err.Error())
 				return
 			}
 			if err := restart.Self(); err != nil {
@@ -116,7 +116,7 @@ func (st *state) disableService() {
 		st.postUI(func() {
 			st.r.serviceBusy = false
 			if err != nil {
-				st.toast(l10n.T("没能卸载后台服务"), err.Error())
+				st.toast(l10n.T("后台服务卸载失败"), err.Error())
 				return
 			}
 			if restart.Self() == nil {
@@ -129,14 +129,14 @@ func (st *state) disableService() {
 var embedded *engine.Engine
 
 // startEmbedded runs the core inside the app. On Windows it intercepts
-// for real with WinDivert (needs administrator rights and the driver files
-// next to the program); otherwise, or when that fails, the simulator stands
+// for real with Windows' filtering engine (needs administrator rights);
+// otherwise, or when that fails, the simulator stands
 // in and the app says so (st.r.intercept).
 func (st *state) startEmbedded(simulate time.Duration) error {
 	mode, why := "simulator", ""
 	var e *engine.Engine
 	if goruntime.GOOS == "windows" && !st.forceSim && simulate == 0 {
-		icpt, err := engine.WinDivert(service.WinDivertDir())
+		icpt, err := engine.WFP()
 		if err == nil {
 			// real records apart from the simulated ones, unless -data says
 			dir := st.dataDir
@@ -154,11 +154,9 @@ func (st *state) startEmbedded(simulate time.Duration) error {
 		}
 		switch {
 		case err == nil:
-			mode = "windivert"
+			mode = "wfp"
 		case errors.Is(err, engine.ErrNeedAdmin):
 			why = "admin"
-		case errors.Is(err, engine.ErrFilesMissing), errors.Is(err, engine.ErrDriverBlocked):
-			why = "av:" + err.Error()
 		default:
 			why = err.Error()
 		}

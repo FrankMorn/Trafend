@@ -399,7 +399,7 @@ func (l *Lists) Problem(now time.Time) string {
 	var oldest time.Time
 	for _, i := range l.Info() {
 		if errors.Is(errorOf(i.Error), errShrank) {
-			return l10n.Tf("「%s」这次下载到的内容少了一大半，可能是坏的，先继续用上一版", i.Source)
+			return l10n.Tf("「%s」本次下载的内容大幅减少，可能已损坏，继续使用上一版", i.Source)
 		}
 		if i.Domains > 0 && !i.Updated.IsZero() && (oldest.IsZero() || i.Updated.Before(oldest)) {
 			oldest = i.Updated
@@ -407,7 +407,7 @@ func (l *Lists) Problem(now time.Time) string {
 	}
 	if l.updated.Load() && !oldest.IsZero() && now.Sub(oldest) > StaleAfter {
 		days := int(now.Sub(oldest).Hours() / 24)
-		return l10n.Tn(days, "拦截列表已经 %d 天没更新成功，新出现的恶意网站可能拦不住", days)
+		return l10n.Tn(days, "拦截列表已 %d 天未能更新，可能无法拦截新出现的恶意网站", days)
 	}
 	return ""
 }

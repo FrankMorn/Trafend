@@ -34,7 +34,7 @@ type prefs struct {
 	Onboarded  bool `json:"onboarded"`  // 看过欢迎页
 	// LearnReviewed: 看过学习期自动允许的应用清单
 	LearnReviewed bool `json:"learnReviewed"`
-	// PrivacyKnown: 已经通知过的隐私体检发现，有新的才再通知
+	// PrivacyKnown: 已经通知过的安全体检发现，有新的才再通知
 	PrivacyKnown []string `json:"privacyKnown,omitempty"`
 	// RiskKnown: 已经通知过的连接风险发现
 	RiskKnown []string `json:"riskKnown,omitempty"`
@@ -66,9 +66,18 @@ type route struct {
 
 // appQuery 是应用页的筛选和排序。
 type appQuery struct {
-	tab  int    // 0 全部 1 已允许 2 已阻止 3 待决定
+	tab  int    // 0 全部 1 已允许 2 已拒绝 3 待决定
 	sort string // traffic / blocked / conns / name
 	text string
+	// kept: rows whose state changed here stay where they are until the
+	// tab, the search or the order changes (keptFor), so a switch flipped
+	// by mistake is still under the pointer
+	kept    map[string]bool
+	keptFor string
+	// 待决定: the apps asked about now come first; the rest (no lasting
+	// decision, nothing asked now) fold under them unless restAll
+	asking, rest int
+	restAll      bool
 }
 
 // logQuery 是记录页的筛选。从别的页面点进来时会带上 app、domain、hour、reason。
@@ -103,7 +112,10 @@ type state struct {
 	prefsAt string // prefs.json
 
 	fl       flowUI          // home's flow picture
+	dg       diagUI          // 网络诊断
 	privOpen map[string]bool // privacy findings showing their evidence
+	privHot  map[string]bool // security check groups with something to handle, by title
+	px       extrasUI        // camera and microphone, telemetry (capaccess.go)
 	// riskConns: the recent connections of an open finding, by its ID
 	// (nil entry: loading)
 	riskConns map[string]*apitypes.LogPage
@@ -114,6 +126,7 @@ type state struct {
 	weeklyBusy          bool      // a weekly summary is being put together
 	privScanAt          time.Time // when a privacy check was started from here
 	privDoneAt          time.Time // when its result shows (after the scan has shown long enough)
+	tm                  timedUI   // 计费网络 and 定时规则
 
 	aq         appQuery
 	lq         logQuery
@@ -125,17 +138,23 @@ type state struct {
 
 	// dialogs
 	pauseOpen   bool
+	decideMenu  string // the pending app whose 更多选择 menu is open
 	forgetOpen  bool
+	trustAsk    string // the developer 信任这个开发者 asks about
 	clearOpen   bool
 	record      *apitypes.Connection // record detail dialog
 	moreInfo    bool
 	forceSim    bool              // -simulator
 	dataDirSet  bool              // -data given
 	quitting    atomic.Bool       // a quit is under way: windows may close
-	onceFor     string            // the prompt whose 记住我的选择 is unticked
+	winBlurred  atomic.Bool       // the main window is not in front
+	pendingAll  bool              // home: every waiting app shown, not the first few
+	rememberFor string            // the prompt whose 以后都这样 is ticked
+	promptMore  string            // the prompt showing its details
 	quietTest   string            // tests: stands in for quietReason
 	riskToldAt  time.Time         // the last risk notification
 	agRange     int               // 智能体网控: 0 today, 1 last 7 days
+	agWhereAll  bool              // 在哪里用过: every row, not the first few
 	edits       map[string]string // advanced text settings being edited
 	promptLater map[string]bool   // prompts put off in the panel ("稍后决定")
 	panel       *mygo.Window      // the floating prompt window
@@ -150,6 +169,8 @@ type state struct {
 	trayKey string // the menu last set (trayChanged)
 	ctx     *ui.Context
 	toastFn func(title, desc string)
+	undoFn  func(title string, undo func())
+	alertFn func(title, desc string, look func())
 	quit    func()
 	dataDir string
 	lastLQ  string    // the log query last asked for
@@ -211,6 +232,13 @@ func (st *state) openLog(q logQuery) {
 func (st *state) openApps(q appQuery) {
 	st.aq = q
 	st.goTo(route{page: "apps"})
+}
+
+// toastUndo says what was just done, with 撤销.
+func (st *state) toastUndo(title string, undo func()) {
+	if st.undoFn != nil {
+		st.undoFn(title, undo)
+	}
 }
 
 func (st *state) toast(title, desc string) {
@@ -303,7 +331,7 @@ func main() {
 				st.postUI(func() { st.openApp(app) })
 			}
 			switch id {
-			case "privacy":
+			case "privacy", "probe":
 				st.postUI(func() { st.goTo(route{page: "privacy"}) })
 			case "weekly":
 				st.postUI(func() { q := allLogs(); q.kind, q.rng = 1, "7d"; st.openLog(q) })
@@ -313,8 +341,8 @@ func main() {
 		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 			st.quitting.Store(true)
 			if embedded != nil {
-				// stop the core (and with it the WinDivert handles), but
-				// never let a stuck driver call keep Trafend from quitting
+				// stop the core (and with it its filters), but never let
+				// a stuck call keep Trafend from quitting
 				done := make(chan struct{})
 				go func() { embedded.Stop(); close(done) }()
 				select {
@@ -352,6 +380,10 @@ func (st *state) openWindow() *mygo.Window {
 		Content:              ui.View(st.view),
 	})
 	st.win = win
+	// the flow picture moves only while someone looks at it
+	st.winBlurred.Store(!win.IsFocused())
+	win.OnFocus(func() { st.winBlurred.Store(false); win.Update(func() {}) })
+	win.OnBlur(func() { st.winBlurred.Store(true) })
 	// Every state change may start or end a prompt: keep the panel in step.
 	st.post = func(fn func()) { win.Update(func() { fn(); st.syncPanel() }) }
 	// Closing the window keeps Trafend in the menu bar.

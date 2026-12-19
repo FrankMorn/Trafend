@@ -105,6 +105,54 @@ type Handler interface {
 	DNSQuery(raw []byte, proc *Process) []byte
 }
 
+// Prejudger is a Handler that can say, as a program starts, that all its
+// connections would be stopped: the app is denied, or undecided and would
+// be asked about. A platform that cannot hold connections then stops them
+// before the first leaves, and reports the first one stopped (NewFlow).
+type Prejudger interface {
+	Prejudge(p *Process) bool
+}
+
+// InboundGuard is a Handler that says whether connections coming in to a
+// program that listens are stopped (the user blocks inbound). A platform
+// that cannot hold connections stops them before they are made.
+type InboundGuard interface {
+	BlockInbound(p *Process) bool
+}
+
+// InboundObserver is a Handler that is told of every connection coming
+// in that a firewall stopped, the system's own firewall's too: scans and
+// password guessing show there. A platform that does so says so
+// (DropReporter); others leave the core to count what it stops itself.
+type InboundObserver interface {
+	InboundDropped(remote, local netip.AddrPort, protocol string)
+}
+
+// DropReporter is an Interceptor that tells InboundObservers of the
+// connections coming in that it, or another firewall, stopped.
+type DropReporter interface {
+	ReportsInboundDrops() bool
+}
+
+// Listening is a program waiting for connections from other devices.
+type Listening struct {
+	Proc     *Process
+	Local    netip.AddrPort
+	Protocol string
+}
+
+// ListenerLister is an Interceptor that lists the programs waiting for
+// connections from other devices (not on loopback only).
+type ListenerLister interface {
+	Listening() []Listening
+}
+
+// AppReleaser is an Interceptor that stops apps ahead (see Prejudger):
+// the core says when the app at path may connect again.
+type AppReleaser interface {
+	ReleaseApp(path string)
+}
+
 // TLSObserver is a Handler that also wants what a flow's TLS handshake
 // says in the clear (platforms that see the packets call it once per flow).
 type TLSObserver interface {

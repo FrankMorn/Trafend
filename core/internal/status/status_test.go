@@ -9,7 +9,7 @@ import (
 
 func healthy() Inputs {
 	return Inputs{ListsReady: true, UpstreamOK: true, UpstreamName: "x", SelfCheck: "ok",
-		Platform: "windivert", Intercepting: true, AskNewApps: true}
+		Platform: "wfp", Intercepting: true, AskNewApps: true}
 }
 
 func module(s apitypes.Status, name string) apitypes.ModuleStatus {
@@ -40,7 +40,7 @@ func TestCompute(t *testing.T) {
 	in = healthy()
 	in.FailOpens = 2
 	s = Compute(in)
-	if s.Level != apitypes.Yellow || !strings.Contains(s.Text, "卡住过 2 次") {
+	if s.Level != apitypes.Yellow || !strings.Contains(s.Text, "无响应 2 次") {
 		t.Errorf("fail-opens: %v %q", s.Level, s.Text)
 	}
 	if m := module(s, "firewall"); m.Level != apitypes.Yellow {

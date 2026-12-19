@@ -197,9 +197,9 @@ func pileLabel(p string) string {
 	case "adult":
 		return l10n.T("成人内容")
 	case "denied":
-		return l10n.T("你禁止的")
+		return l10n.T("规则拦截")
 	case "ask":
-		return l10n.T("等你决定")
+		return l10n.T("待决定")
 	case "dns":
 		return l10n.T("DNS 拦截")
 	}
@@ -236,7 +236,7 @@ func (st *state) flowSection(c *ui.Context, tk *theme.Tokens) {
 		Padding(14, 20, 16, 20).Gap(10).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, l10n.T("数据流")).FontSize(15).FontWeight(600)
-			ui.Text(c, l10n.T("应用经过 Trafend 连到哪里")).FontSize(13).TextColor(tk.TextTertiary).Grow(1)
+			ui.Text(c, l10n.T("应用的连接去向")).FontSize(13).TextColor(tk.TextTertiary).Grow(1)
 			prev := fl.rng
 			dotTabs(c, tk, &fl.rng, nil, l10n.T("正在联网"), l10n.T("今天"))
 			if fl.rng != prev {
@@ -508,7 +508,7 @@ func (st *state) flowGraph(c *ui.Context, tk *theme.Tokens, m apitypes.FlowMap) 
 		var buf [][2]float32
 		mid.Draw(func(p *ui.Painter, r ui.Rect) {
 			now := p.Now()
-			still := p.Preferences().ReduceMotion
+			still := p.Preferences().ReduceMotion || st.winBlurred.Load()
 			cx, cy := r.X+r.W/2, r.Y+h/2
 			lap := float32(float64(now.UnixMilli()%int64(flowLap/time.Millisecond)) / float64(flowLap/time.Millisecond))
 			fps := float32(0)
@@ -714,7 +714,7 @@ func (st *state) flowPiles(c *ui.Context, tk *theme.Tokens, m apitypes.FlowMap, 
 	}
 	ui.Row(c).Absolute().Top(h/2 + flowHub/2 + 12).Left(0).Right(0).Justify(ui.Center).Gap(4).Wrap().Children(func() {
 		for _, p := range order {
-			b := ui.ButtonBase(c.Key(p)).Label(l10n.Tf("拦下的连接：%s", pileLabel(p))).Row().Gap(3).AlignItems(ui.Center).Padding(2, 6).
+			b := ui.ButtonBase(c.Key(p)).Label(l10n.Tf("已拦截：%s", pileLabel(p))).Row().Gap(3).AlignItems(ui.Center).Padding(2, 6).
 				Radius(tk.BorderRadius).Cursor(ui.CursorPointer).Background(tk.BgContainer)
 			if b.Hovered() {
 				b.Background(tk.FillTertiary)
@@ -776,7 +776,7 @@ func (st *state) flowNode(c *ui.Context, tk *theme.Tokens, n apitypes.FlowNode, 
 					ui.Icon(c, lucide.LockOpen()).FontSize(11).TextColor(tk.TextTertiary).Shrink(0)
 				}
 			})
-			ui.Text(c, st.flowSub(n, dest)).FontSize(11).TextColor(tk.TextTertiary).SingleLine()
+			ui.Text(c, st.flowSub(n, dest)).FontSize(12).TextColor(tk.TextTertiary).SingleLine()
 		})
 	})
 	return b, y
@@ -785,7 +785,7 @@ func (st *state) flowNode(c *ui.Context, tk *theme.Tokens, n apitypes.FlowNode, 
 // flowSub is a row's second line: where it is, how much went which way.
 func (st *state) flowSub(n apitypes.FlowNode, dest bool) string {
 	if n.Conns == 0 && n.Blocked > 0 {
-		return l10n.Tf("全被拦下 · %s", l10n.Tn(n.Blocked, "%s 次", num(n.Blocked)))
+		return l10n.Tf("全部拦截 · %s", l10n.Tn(n.Blocked, "%s 次", num(n.Blocked)))
 	}
 	var parts []string
 	if dest && n.Country != "" && flagOf(n.CountryCode) == nil {
@@ -803,7 +803,7 @@ func (st *state) flowSub(n apitypes.FlowNode, dest bool) string {
 		parts = append(parts, l10n.Tn(n.Conns, "%s 个连接", num(n.Conns)))
 	}
 	if !dest && n.Blocked > 0 {
-		parts = append(parts, l10n.Tf("拦下 %s", num(n.Blocked)))
+		parts = append(parts, l10n.Tf("拦截 %s", num(n.Blocked)))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -834,14 +834,14 @@ func flowLegend(c *ui.Context, tk *theme.Tokens, m apitypes.FlowMap, fl *flowUI)
 		if newOnes {
 			item(func() {
 				ui.Text(c, l10n.T("新")).FontSize(10).FontWeight(600).Padding(0, 4).Radius(4).Border(1, tk.Text)
-			}, l10n.T("今天第一次去"))
+			}, l10n.T("今日首次连接"))
 		}
 		if plain {
-			item(func() { ui.Icon(c, lucide.LockOpen()).FontSize(11).TextColor(tk.TextTertiary) }, l10n.T("没加密，别人能看到内容"))
+			item(func() { ui.Icon(c, lucide.LockOpen()).FontSize(11).TextColor(tk.TextTertiary) }, l10n.T("未加密，内容可能被他人看到"))
 		}
 		if m.Geo != "" {
 			ui.Box(c).Grow(1)
-			ui.Text(c, l10n.Tf("国家/地区：%s", m.Geo)).FontSize(11).TextColor(tk.TextQuaternary)
+			ui.Text(c, l10n.Tf("国家/地区：%s", m.Geo)).FontSize(12).TextColor(tk.TextTertiary)
 		}
 	})
 }
@@ -879,7 +879,7 @@ func (st *state) flowCaption(m apitypes.FlowMap) string {
 	}
 	switch h := fl.hover; {
 	case h == "block":
-		return l10n.T("这些连接到了 Trafend 就被拦下了：广告追踪、恶意网站，或你不许联网的应用。点开看详情。")
+		return l10n.T("被 Trafend 拦截的连接：广告追踪、恶意网站和已拒绝联网的应用。点击查看详情。")
 	case strings.HasPrefix(h, "a:"):
 		k := h[2:]
 		if n, ok := find(m.Apps, k); ok {
@@ -894,7 +894,7 @@ func (st *state) flowCaption(m apitypes.FlowMap) string {
 				s = l10n.Tf("%s：连向 %s · 下载 %s，上传 %s", s, names(to, m.Dests), humanBytes(n.BytesIn), humanBytes(n.BytesOut))
 			}
 			if n.Blocked > 0 {
-				s += " · " + l10n.Tn(n.Blocked, "拦下 %s 次", num(n.Blocked))
+				s += " · " + l10n.Tn(n.Blocked, "拦截 %s 次", num(n.Blocked))
 			}
 			return s
 		}
@@ -906,7 +906,7 @@ func (st *state) flowCaption(m apitypes.FlowMap) string {
 				s = l10n.Tf("%s（%s）", s, strings.Join(n.Domains, l10n.T("、")))
 			}
 			if n.Country != "" {
-				s = l10n.Tf("%s，在%s", s, n.Country)
+				s = l10n.Tf("%s，位于%s", s, n.Country)
 			}
 			var who []string
 			for _, l := range m.Links {
@@ -917,14 +917,14 @@ func (st *state) flowCaption(m apitypes.FlowMap) string {
 				}
 			}
 			if len(who) > 0 {
-				s = l10n.Tf("%s：%s 在连", s, strings.Join(who[:min(len(who), 3)], l10n.T("、")))
+				s = l10n.Tf("%s：来自 %s", s, strings.Join(who[:min(len(who), 3)], l10n.T("、")))
 			}
 			s += " · " + humanBytes(n.Bytes)
 			if n.New {
-				s += " · " + l10n.T("今天第一次去")
+				s += " · " + l10n.T("今日首次连接")
 			}
 			if n.Plain > 0 {
-				s += " · " + l10n.Tn(n.Plain, "%s 个连接没加密，内容别人看得到", num(n.Plain))
+				s += " · " + l10n.Tn(n.Plain, "%s 个连接未加密，内容可能被他人看到", num(n.Plain))
 			}
 			return s
 		}
@@ -948,26 +948,26 @@ func (st *state) flowCaption(m apitypes.FlowMap) string {
 		case len(hourApps) == 0 && nb == 0:
 			return l10n.Tf("%02d:00–%02d:00：没有应用联网。", hr, hr+1)
 		case nb > 0:
-			return l10n.Tf("%02d:00–%02d:00：%s连向 %s，共 %s，拦下 %s。", hr, hr+1, apps(len(hourApps)), places(len(dests)), humanBytes(bytes), times(nb))
+			return l10n.Tf("%02d:00–%02d:00：%s连向 %s，共 %s，拦截 %s。", hr, hr+1, apps(len(hourApps)), places(len(dests)), humanBytes(bytes), times(nb))
 		}
 		return l10n.Tf("%02d:00–%02d:00：%s连向 %s，共 %s。", hr, hr+1, apps(len(hourApps)), places(len(dests)), humanBytes(bytes))
 	}
 	na, nd, nb := count(m.Apps), count(m.Dests), m.Blocked
 	switch {
 	case len(m.Dests) == 0 && m.Live && !st.r.flowIdle:
-		return l10n.Tn(na, "现在有 %d 个应用想联网，全被 Trafend 拦下了。", na)
+		return l10n.Tn(na, "%d 个应用正尝试联网，已全部拦截。", na)
 	case len(m.Dests) == 0:
-		return l10n.Tn(na, "今天 %d 个应用想联网，全被 Trafend 拦下了。", na)
+		return l10n.Tn(na, "今天 %d 个应用尝试联网，已全部拦截。", na)
 	case st.r.flowIdle && nb > 0:
-		return l10n.Tf("现在没有应用在联网，上面是今天的：%s连向 %s，Trafend 拦下了 %s。", apps(na), places(nd), times(nb))
+		return l10n.Tf("当前没有应用联网。今天：%s连向 %s，拦截 %s。", apps(na), places(nd), times(nb))
 	case st.r.flowIdle:
-		return l10n.Tf("现在没有应用在联网，上面是今天的：%s连向 %s。", apps(na), places(nd))
+		return l10n.Tf("当前没有应用联网。今天：%s连向 %s。", apps(na), places(nd))
 	case m.Live && nb > 0:
-		return l10n.Tf("现在有 %s在联网，连向 %s，Trafend 拦下了 %s。鼠标移到上面看细节。", apps(na), places(nd), times(nb))
+		return l10n.Tf("%s正在联网，连向 %s，拦截 %s。悬停查看详情。", apps(na), places(nd), times(nb))
 	case m.Live:
-		return l10n.Tf("现在有 %s在联网，连向 %s。鼠标移到上面看细节。", apps(na), places(nd))
+		return l10n.Tf("%s正在联网，连向 %s。悬停查看详情。", apps(na), places(nd))
 	case nb > 0:
-		return l10n.Tf("今天 %s连向 %s，共 %s，Trafend 拦下了 %s。点 ▶ 回放今天。", apps(na), places(nd), humanBytes(m.Bytes), times(nb))
+		return l10n.Tf("今天 %s连向 %s，共 %s，拦截 %s。点击 ▶ 回放。", apps(na), places(nd), humanBytes(m.Bytes), times(nb))
 	}
-	return l10n.Tf("今天 %s连向 %s，共 %s。点 ▶ 回放今天。", apps(na), places(nd), humanBytes(m.Bytes))
+	return l10n.Tf("今天 %s连向 %s，共 %s。点击 ▶ 回放。", apps(na), places(nd), humanBytes(m.Bytes))
 }

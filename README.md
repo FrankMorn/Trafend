@@ -67,7 +67,7 @@ It can't stop a big company's servers from being breached, and it is not antivir
 - **Plain words.** "Spotify wants to connect to api.spotify.com", not "outbound TCP 443 → 35.186.224.25". Every block says why: which list, which rule.
 - **You decide, without being nagged.** A new program asks before it goes online for the first time; for the first 15 minutes after you install Trafend, it learns and stays quiet; no pop-ups while you are in full screen, presenting, in a Focus mode, or away from the computer: it asks when you're back.
 - **See first, then control.** The data flow, each app's traffic and the sites it visits most, the trend hour by hour: all on the home page. Control starts with understanding.
-- **Honest.** Trafend checks itself to see that protection really works; the privacy checkup gives leads and evidence, never draws conclusions for you and never touches your software; what it can't do, it says it can't.
+- **Honest.** Trafend checks itself to see that protection really works; the security checkup gives leads and evidence, never draws conclusions for you and never touches your software; what it can't do, it says it can't.
 - **Your data stays on your computer.** No account, nothing of yours collected. Trafend itself goes online for three things only: downloading blocklists, updating its recognition rules, and sending your DNS queries, encrypted, to the provider you chose.
 
 ## What it does
@@ -86,11 +86,11 @@ It can't stop a big company's servers from being breached, and it is not antivir
   <img src="docs/media/en/agents-light.png" width="780" alt="Agents">
 </picture>
 
-**Privacy checkup.** Finds what on your computer may be watching you: endpoint management software, certificates that decrypt your HTTPS, remote control tools, and programs behaving suspiciously, like sending data to the same address every 5 minutes on the dot, or quietly uploading hundreds of MB in the middle of the night. Each finding comes with evidence; you judge.
+**Security checkup.** Alerts you right away when someone scans your computer's ports or keeps trying to log in; finds what on your computer may be watching you: endpoint management software, certificates that decrypt your HTTPS, remote control tools, and programs behaving suspiciously, like sending data to the same address every 5 minutes on the dot, or quietly uploading hundreds of MB in the middle of the night. Each finding comes with evidence; you judge.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/en/privacy-dark.png">
-  <img src="docs/media/en/privacy-light.png" width="780" alt="Privacy checkup: findings by behavior">
+  <img src="docs/media/en/privacy-light.png" width="780" alt="Security checkup: how apps go online">
 </picture>
 
 **And also:**
@@ -124,7 +124,7 @@ The first time you turn protection on, macOS asks you twice: first to allow Traf
 - [x] Encrypted DNS, three blocklists, captive portal detection, self-check
 - [x] Data flow, traffic stats, an activity log in plain words
 - [x] Agents: recognizes AI coding tools and the commands they start, project by project
-- [x] Privacy checkup: monitoring software, HTTPS decryption, remote control, suspicious behavior
+- [x] Security checkup: probes from outside (port scans, repeated login attempts), monitoring software, HTTPS decryption, remote control, suspicious network behavior
 - [x] In-app updates: signed update packages, the system extension updated along with the app
 - [x] English and Japanese interface
 

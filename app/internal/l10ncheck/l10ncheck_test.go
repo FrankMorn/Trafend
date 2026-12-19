@@ -239,7 +239,7 @@ func conflicts(t *testing.T) {
 // certificates and addresses by.
 var dataNotes = map[string]bool{"about": true, "evidence": true, "updated": true,
 	"marks": true, "interceptors": true, "avInterceptors": true, "pluginRoots": true,
-	"ordinaryNames": true, "urls": true}
+	"ordinaryNames": true, "urls": true, "keep": true}
 
 // walkData calls fn with every Chinese text of a catalog's data, object keys
 // included, but not the notes.

@@ -65,26 +65,26 @@ func Compute(in Inputs) apitypes.Status {
 	if in.UpstreamOK {
 		mod("dns", apitypes.Green, l10n.Tf("DNS 服务商：%s", in.UpstreamName))
 	} else if in.DNSFallback {
-		mod("dns", apitypes.Yellow, l10n.Tf("连不上 %s，暂时用这个网络自带的 DNS", in.UpstreamName))
+		mod("dns", apitypes.Yellow, l10n.Tf("无法连接 %s，暂用网络默认 DNS", in.UpstreamName))
 	} else {
-		mod("dns", apitypes.Red, l10n.Tf("连不上 DNS 服务商 %s", in.UpstreamName))
+		mod("dns", apitypes.Red, l10n.Tf("无法连接 DNS 服务商 %s", in.UpstreamName))
 	}
 	if in.Problem != "" {
 		mod("firewall", apitypes.Red, l10n.T(in.Problem))
 	} else if in.Stopped {
-		mod("firewall", apitypes.Yellow, l10n.T("拦截已完全停止（游戏模式）"))
+		mod("firewall", apitypes.Yellow, l10n.T("网络保护已关闭（游戏模式）"))
 	} else if in.Intercepting && in.FailOpens > 0 {
 		mod("firewall", apitypes.Yellow, failOpenText(in.FailOpens))
 	} else if in.Intercepting {
 		mod("firewall", apitypes.Green, l10n.T("应用防火墙运行中"))
 	} else {
-		mod("firewall", apitypes.Yellow, l10n.T("应用防火墙没有运行（只过滤 DNS）"))
+		mod("firewall", apitypes.Yellow, l10n.T("应用防火墙未运行（仅过滤 DNS）"))
 	}
 	switch in.SelfCheck {
 	case "ok":
 		mod("selfcheck", apitypes.Green, l10n.T("自检通过"))
 	case "failed":
-		mod("selfcheck", apitypes.Yellow, l10n.T("自检没通过：系统的 DNS 没有经过 Trafend"))
+		mod("selfcheck", apitypes.Yellow, l10n.T("自检未通过：系统 DNS 未经过 Trafend"))
 	default:
 		mod("selfcheck", apitypes.Yellow, l10n.T("正在自检"))
 	}
@@ -93,52 +93,52 @@ func Compute(in Inputs) apitypes.Status {
 	switch {
 	case in.Problem != "":
 		s.Level, s.Protecting = apitypes.Red, false
-		s.Text = l10n.Tf("%s。重新打开 Trafend 可以恢复。", l10n.T(in.Problem))
+		s.Text = l10n.Tf("%s。重新打开 Trafend 即可恢复。", l10n.T(in.Problem))
 	case in.Stopped:
 		s.Level, s.Protecting = apitypes.Yellow, false
 		if in.StoppedUntil.IsZero() {
-			s.Text = l10n.T("拦截已完全停止（游戏模式），直到你手动恢复。")
+			s.Text = l10n.T("网络保护已关闭（游戏模式），需手动恢复。")
 		} else {
-			s.Text = l10n.Tf("拦截已完全停止（游戏模式），%s 自动恢复。", in.StoppedUntil.Local().Format("15:04"))
+			s.Text = l10n.Tf("网络保护已关闭（游戏模式），%s 自动恢复。", in.StoppedUntil.Local().Format("15:04"))
 		}
 	case in.Paused:
 		s.Level, s.Protecting = apitypes.Yellow, false
 		if in.PausedUntil.IsZero() {
-			s.Text = l10n.T("保护已暂停，直到你手动恢复。")
+			s.Text = l10n.T("保护已暂停，需手动恢复。")
 		} else {
 			s.Text = l10n.Tf("保护已暂停，%s 自动恢复。", in.PausedUntil.Local().Format("15:04"))
 		}
 	case !in.UpstreamOK && in.DNSFallback:
 		s.Level = apitypes.Yellow
-		s.Text = l10n.T("加密 DNS 连不上（常见于酒店、机场 Wi‑Fi 还没登录），暂时改用这个网络自带的 DNS，拦截照常。")
+		s.Text = l10n.T("加密 DNS 不可用（可能是 Wi‑Fi 尚未登录），暂用网络默认 DNS，拦截不受影响。")
 	case !in.UpstreamOK:
 		s.Level = apitypes.Red
-		s.Text = l10n.T("连不上 DNS 服务商，网页可能打不开。可以在设置里换一个服务商。")
+		s.Text = l10n.T("无法连接 DNS 服务商，网页可能无法打开。可在设置中更换服务商。")
 	case in.Captive:
 		s.Level = apitypes.Yellow
-		s.Text = l10n.T("请先在弹出的网页上登录这个 Wi‑Fi。登录页已暂时放行。")
+		s.Text = l10n.T("请在弹出的页面中登录 Wi‑Fi，登录页已临时放行。")
 	case !in.ListsReady:
 		s.Level = apitypes.Yellow
 		s.Text = l10n.T("保护尚未就绪：正在下载拦截列表。")
 	case in.ListsProblem != "":
 		s.Level = apitypes.Yellow
-		s.Text = l10n.Tf("%s。其他保护照常。", l10n.T(in.ListsProblem))
+		s.Text = l10n.Tf("%s。其他保护不受影响。", l10n.T(in.ListsProblem))
 	case in.Intercepting && in.FailOpens > 0:
 		s.Level = apitypes.Yellow
-		s.Text = l10n.Tf("%s。现在已恢复正常。", failOpenText(in.FailOpens))
+		s.Text = l10n.Tf("%s，现已恢复。", failOpenText(in.FailOpens))
 	case in.SelfCheck == "failed":
 		s.Level = apitypes.Yellow
-		s.Text = l10n.T("有其他程序在接管网络（比如 VPN），保护可能不完整。")
+		s.Text = l10n.T("其他程序（如 VPN）正在接管网络，保护可能不完整。")
 	case !in.Intercepting:
 		s.Level = apitypes.Yellow
-		s.Text = l10n.T("正在过滤广告和恶意网站，但应用防火墙没有运行。")
+		s.Text = l10n.T("正在过滤广告和恶意网站，但应用防火墙未运行。")
 	case !in.LearningUntil.IsZero():
-		s.Text = l10n.Tf("正在熟悉你的电脑：%s 之前，新应用会直接允许联网，之后再问你。", in.LearningUntil.Local().Format("15:04"))
+		s.Text = l10n.Tf("熟悉期：%s 前新应用直接允许联网，之后询问。", in.LearningUntil.Local().Format("15:04"))
 	default:
 		if in.AskNewApps {
-			s.Text = l10n.T("一切正常。新应用第一次联网时，会先问你。")
+			s.Text = l10n.T("一切正常。新应用首次联网时询问。")
 		} else {
-			s.Text = l10n.T("一切正常。新应用会直接允许联网。")
+			s.Text = l10n.T("一切正常。新应用直接允许联网。")
 		}
 	}
 	return s
@@ -214,5 +214,5 @@ func (c *SelfChecker) Run(ctx context.Context, zone string) bool {
 }
 
 func failOpenText(n int) string {
-	return l10n.Tn(n, "过去 24 小时里 Trafend 卡住过 %d 次，自动重启前的那一小会儿，所有连接都直接放行了", n)
+	return l10n.Tn(n, "过去 24 小时 Trafend 无响应 %d 次，自动重启前的短暂期间内所有连接均被放行", n)
 }

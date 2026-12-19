@@ -67,7 +67,7 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 	case apitypes.MResume:
 		e.Resume()
 		if err := e.StartInterception(); err != nil {
-			return nil, apiError("restart_failed", "%s", l10n.Tf("没能重新开始拦截：%v", err))
+			return nil, apiError("restart_failed", "%s", l10n.Tf("无法恢复拦截：%v", err))
 		}
 		return e.Status(), nil
 	case apitypes.MLearnStop:
@@ -233,7 +233,7 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 		}
 		site := lists.Normalize(p.Domain)
 		if site == "" {
-			return nil, apiError("bad_params", "%s", l10n.Tf("网址不对：%q", p.Domain))
+			return nil, apiError("bad_params", "%s", l10n.Tf("域名无效：%q", p.Domain))
 		}
 		a, ok := e.apps.Update(p.ID, func(a *apitypes.App) {
 			a.BlockedSites = slices.DeleteFunc(a.BlockedSites, func(s string) bool { return s == site })
@@ -263,6 +263,20 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 		}
 		return true, nil
 
+	case apitypes.MTrustList:
+		return e.trustList(), nil
+	case apitypes.MTrustSet:
+		p, err := decode[struct {
+			Signer string `json:"signer"`
+			Trust  bool   `json:"trust"`
+		}](params)
+		if err != nil || p.Signer == "" {
+			return nil, apiError("bad_value", "signer required")
+		}
+		return e.setTrust(p.Signer, p.Trust), nil
+
+	case apitypes.MNetEnv, apitypes.MNetEnvSetType:
+		return e.handleNetEnv(method, params)
 	case apitypes.MRiskGet:
 		return e.riskReport(), nil
 	case apitypes.MRiskAck:
@@ -312,6 +326,10 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 			return nil, err
 		}
 		return e.ackPrivacy(p.ID, p.OK), nil
+	case apitypes.MExposureGet, apitypes.MExposureScan, apitypes.MExposureAck:
+		return e.exposureCall(method, params)
+	case apitypes.MCapAccess, apitypes.MTelemetryGet, apitypes.MTelemetrySet:
+		return e.handleExtras(method, params)
 	case apitypes.MSummary:
 		all := e.apps.List()
 		s, err := e.netlog.Summary(all)
@@ -392,6 +410,15 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 		return e.RunSelfCheck(ctx), nil
 	case apitypes.MDiagnostics:
 		return e.Diagnostics(), nil
+	case apitypes.MDiagnose:
+		p, err := decode[struct {
+			ID    string `json:"id"`
+			AppID string `json:"appId"` // "" every app
+		}](params)
+		if err != nil {
+			return nil, err
+		}
+		return e.Diagnose(ctx, p.ID, p.AppID), nil
 	case apitypes.MSimScenarios:
 		if _, err := e.simulator(); err != nil {
 			return []apitypes.SimScenario{}, nil
@@ -405,6 +432,9 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 			return nil, err
 		}
 		return e.simulate(p.Key)
+	}
+	if res, ok, err := e.handleTimed(method, params); ok {
+		return res, err
 	}
 	return nil, apiError("unknown_method", "unknown method %q", method)
 }
@@ -425,6 +455,11 @@ func (e *Engine) appStats() ([]apitypes.AppStats, error) {
 			continue
 		}
 		s.Pending = e.prompts.Pending(s.ID)
+		if s.State == apitypes.Undecided {
+			if allow, ok := e.runs.get(s.ID, nil); ok {
+				s.RunChoice = map[bool]string{true: "allow", false: "deny"}[allow]
+			}
+		}
 		out = append(out, s)
 	}
 	return out, nil

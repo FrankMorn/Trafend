@@ -3,6 +3,8 @@ package main
 import (
 	"embed"
 	"fmt"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -98,6 +100,7 @@ type agentView struct {
 
 type agentProject struct {
 	dir, via    string
+	runs        int // > 0: that many throwaway folders of one name (claude-run-123…), as one row
 	kinds       []string
 	names       []string
 	first, last time.Time
@@ -207,6 +210,7 @@ func buildAgentView(ss []apitypes.AgentSession) agentView {
 	for _, p := range projects {
 		v.projects = append(v.projects, *p)
 	}
+	v.projects = groupRuns(v.projects)
 	slices.SortFunc(v.projects, func(a, b agentProject) int { return b.last.Compare(a.last) })
 	for _, cl := range callers {
 		v.callers = append(v.callers, *cl)
@@ -258,15 +262,15 @@ func (st *state) agentsPage(c *ui.Context, tk *theme.Tokens) {
 	v := buildAgentView(ss)
 	alerts := st.agentAlerts(v)
 	page(c, 760, 32, func() {
-		ui.Text(c, l10n.T("智能体都连了哪里")).FontSize(22).LineHeight(1.4).LetterSpacing(-0.22).FontWeight(600)
+		ui.Text(c, l10n.T("智能体网控")).FontSize(22).LineHeight(1.4).LetterSpacing(-0.22).FontWeight(600)
 		if len(ss) == 0 {
-			ui.Text(c, l10n.T("Claude Code、Codex 这类编程智能体，和它们启动的程序，把东西发去了哪里。")).
+			ui.Text(c, l10n.T("Claude Code、Codex 等编程智能体及其启动的程序连接了哪些地址。")).
 				FontSize(14).TextColor(tk.TextTertiary).Margin(4, 0, 24, 0)
-			none := l10n.T("今天没有用过编程智能体")
+			none := l10n.T("今天未使用编程智能体")
 			if st.agRange == 1 {
-				none = l10n.T("最近 7 天没有用过编程智能体")
+				none = l10n.T("最近 7 天未使用编程智能体")
 			}
-			emptyState(c, none, l10n.T("Trafend 认得 Claude Code、Codex、Gemini CLI、Cursor、Qwen Code、OpenCode 等。用过之后，它们把代码发给了谁、自己往哪上报，会在这里列出来"))
+			emptyState(c, none, l10n.T("可识别 Claude Code、Codex、Gemini CLI、Cursor、Qwen Code、OpenCode 等。使用后，这里会列出代码的去向和智能体自身的上报"))
 			return
 		}
 		ui.Text(c, st.agentsVerdict(v, alerts)).FontSize(14).TextColor(tk.TextTertiary).Margin(4, 0, 24, 0)
@@ -287,7 +291,7 @@ func (st *state) agentsPage(c *ui.Context, tk *theme.Tokens) {
 
 func (st *state) agentsVerdict(v agentView, alerts []agentAlertItem) string {
 	if len(alerts) > 0 {
-		return l10n.Tn(len(alerts), "有 %d 件事值得看一眼", len(alerts))
+		return l10n.Tn(len(alerts), "有 %d 项活动需要确认", len(alerts))
 	}
 	third := false
 	for _, d := range v.models {
@@ -295,11 +299,11 @@ func (st *state) agentsVerdict(v agentView, alerts []agentAlertItem) string {
 	}
 	switch {
 	case len(v.models) == 0:
-		return l10n.T("都正常：没有去不认识的地方")
+		return l10n.T("一切正常：未连接陌生地址")
 	case third:
-		return l10n.T("都正常：代码只发给了你认可的模型接口，没去别的地方")
+		return l10n.T("一切正常：代码仅发往你认可的模型接口")
 	}
-	return l10n.T("都正常：代码只发给了官方模型接口，没去别的地方")
+	return l10n.T("一切正常：代码仅发往官方模型接口")
 }
 
 // agentAlertCard is one thing worth a word, with the two answers.
@@ -307,9 +311,9 @@ func (st *state) agentAlertCard(c *ui.Context, tk *theme.Tokens, a agentAlertIte
 	d := a.dests[0]
 	var title, desc, ok string
 	if a.place == "model" {
-		title = l10n.Tf("%s 在用第三方模型接口：%s", d.name, d.Dest)
-		desc = l10n.T("你的代码和对话正发给它，不是官方接口。是你或 cc-switch 设的中转就不用管；不认识的话，查一下智能体的配置。")
-		ok = l10n.T("认识，是我设的")
+		title = l10n.Tf("%s 正在使用第三方模型接口：%s", d.name, d.Dest)
+		desc = l10n.T("代码和对话正发往这个非官方接口。若是你或 cc-switch 设置的中转，可忽略；否则请检查智能体配置。")
+		ok = l10n.T("是我设置的")
 	} else {
 		prog := joinShort(d.Programs, 1)
 		var up int64
@@ -319,14 +323,14 @@ func (st *state) agentAlertCard(c *ui.Context, tk *theme.Tokens, a agentAlertIte
 			hosts = append(hosts, x.Dest)
 		}
 		if len(a.dests) == 1 {
-			title = l10n.Tf("%s 连了 %s", prog, d.Dest)
+			title = l10n.Tf("%s 连接了 %s", prog, d.Dest)
 			if up >= 64<<10 {
-				title = l10n.Tf("%s 往 %s 上传了 %s", prog, d.Dest, humanBytes(up))
+				title = l10n.Tf("%s 向 %s 上传了 %s", prog, d.Dest, humanBytes(up))
 			}
 		} else {
-			title = l10n.Tn(len(a.dests), "%s 连了 %d 个不常见的地方", prog, len(a.dests))
+			title = l10n.Tn(len(a.dests), "%s 连接了 %d 个不常见的地址", prog, len(a.dests))
 			if up >= 64<<10 {
-				title = l10n.Tn(len(a.dests), "%s 连了 %d 个不常见的地方，上传了 %s", prog, len(a.dests), humanBytes(up))
+				title = l10n.Tn(len(a.dests), "%s 连接了 %d 个不常见的地址，上传了 %s", prog, len(a.dests), humanBytes(up))
 			}
 		}
 		when := agentWhen(d.First)
@@ -341,11 +345,11 @@ func (st *state) agentAlertCard(c *ui.Context, tk *theme.Tokens, a agentAlertIte
 		}
 		parts := []string{started}
 		if len(a.dests) > 1 {
-			parts = append(parts, l10n.Tf("去了 %s。", joinShort(hosts, 3)))
+			parts = append(parts, l10n.Tf("连接了 %s。", joinShort(hosts, 3)))
 		}
-		parts = append(parts, l10n.T("不是模型接口、依赖源或代码托管，确认一下是不是你让它连的。"))
+		parts = append(parts, l10n.T("不属于模型接口、依赖源或代码托管，请确认是否由你发起。"))
 		desc = sentences(parts...)
-		ok = l10n.T("这是正常的")
+		ok = l10n.T("标记为正常")
 	}
 	layout.Block(c, layout.BlockProps{Variant: layout.BlockOutlined}).Row().Padding(14, 16).Gap(12).AlignItems(ui.Start).Children(func() {
 		ui.Box(c).Margin(7, 0, 0, 0).Children(func() { riskDot(c, tk, "notice") })
@@ -413,8 +417,8 @@ func (st *state) agentModels(c *ui.Context, tk *theme.Tokens, v agentView) {
 		return
 	}
 	ui.Column(c).Gap(4).Children(func() {
-		section(c, tk, l10n.T("代码和对话发去了哪"), "", nil)
-		ui.Text(c, l10n.T("你的代码、提示词都随请求发给这些地址。")).FontSize(12).TextColor(tk.TextTertiary).Margin(0, 0, 6, 0)
+		section(c, tk, l10n.T("代码和对话的去向"), "", nil)
+		ui.Text(c, l10n.T("代码和提示词会随请求发往这些地址。")).FontSize(12).TextColor(tk.TextTertiary).Margin(0, 0, 6, 0)
 		for _, d := range v.models {
 			var where []string
 			if len(d.projects) > 0 {
@@ -445,8 +449,8 @@ func (st *state) agentReports(c *ui.Context, tk *theme.Tokens, v agentView) {
 		return
 	}
 	ui.Column(c).Gap(4).Children(func() {
-		section(c, tk, l10n.T("智能体自己的上报"), "", nil)
-		ui.Text(c, l10n.T("使用统计和错误日志，不含你的代码。不想发可以直接拦掉，不影响使用。")).
+		section(c, tk, l10n.T("智能体自身的上报"), "", nil)
+		ui.Text(c, l10n.T("使用统计和错误日志，不含代码。拦截不影响使用。")).
 			FontSize(12).TextColor(tk.TextTertiary).Margin(0, 0, 6, 0)
 		for _, d := range v.reports {
 			stopped := st.siteBlocked(d.AppID, d.Dest)
@@ -465,7 +469,7 @@ func (st *state) agentReports(c *ui.Context, tk *theme.Tokens, v agentView) {
 				if d.AppID == "" {
 					return
 				}
-				label := l10n.T("不让它发")
+				label := l10n.T("阻止发送")
 				if stopped {
 					label = l10n.T("恢复")
 				}
@@ -477,6 +481,60 @@ func (st *state) agentReports(c *ui.Context, tk *theme.Tokens, v agentView) {
 	})
 }
 
+// runName matches a folder made for one run: claude-run-1236213726.
+var runName = regexp.MustCompile(`^(.+?)[-_]\d{6,}$`)
+
+// groupRuns folds throwaway folders of one name, made by one program for
+// each run, into one row: three or more of them say nothing apiece.
+func groupRuns(ps []agentProject) []agentProject {
+	groups := map[string][]int{}
+	for i, p := range ps {
+		if m := runName.FindStringSubmatch(projectName(p.dir)); m != nil {
+			k := p.via + "|" + filepath.Dir(p.dir) + "|" + m[1]
+			groups[k] = append(groups[k], i)
+		}
+	}
+	drop := map[int]bool{}
+	var out []agentProject
+	for _, idx := range groups {
+		if len(idx) < 3 {
+			continue
+		}
+		g := ps[idx[0]]
+		g.dir = filepath.Join(filepath.Dir(g.dir), runName.FindStringSubmatch(projectName(g.dir))[1]+"-*")
+		g.kinds, g.names = slices.Clone(g.kinds), slices.Clone(g.names)
+		g.runs = len(idx)
+		for _, i := range idx[1:] {
+			p := ps[i]
+			for j, k := range p.kinds {
+				if !slices.Contains(g.kinds, k) {
+					g.kinds, g.names = append(g.kinds, k), append(g.names, p.names[j])
+				}
+			}
+			g.conns += p.conns
+			if p.first.Before(g.first) {
+				g.first = p.first
+			}
+			if p.last.After(g.last) {
+				g.last = p.last
+			}
+		}
+		for _, i := range idx {
+			drop[i] = true
+		}
+		out = append(out, g)
+	}
+	for i, p := range ps {
+		if !drop[i] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// agentWhereFew is how many rows 在哪里用过 shows before 展开.
+const agentWhereFew = 8
+
 // agentWhere: the projects the agents worked in, and the programs that
 // ran them in the background. A project opens the log on it.
 func (st *state) agentWhere(c *ui.Context, tk *theme.Tokens, v agentView) {
@@ -484,36 +542,65 @@ func (st *state) agentWhere(c *ui.Context, tk *theme.Tokens, v agentView) {
 		return
 	}
 	ui.Column(c).Gap(4).Children(func() {
-		section(c, tk, l10n.T("在哪里用过"), fmt.Sprint(len(v.projects)+len(v.callers)), nil)
-		for _, p := range v.projects {
+		section(c, tk, l10n.T("使用位置"), fmt.Sprint(len(v.projects)+len(v.callers)), nil)
+		total := len(v.projects) + len(v.callers)
+		shown := total
+		if total > agentWhereFew+1 && !st.agWhereAll {
+			shown = agentWhereFew
+		}
+		for i, p := range v.projects {
+			if i >= shown {
+				break
+			}
 			desc := strings.Join(p.names, l10n.T("、"))
 			if via := viaLabel(p.via); via != "" {
 				desc += " · " + fromVia(via)
 			}
 			desc += " · " + workedWhen(p.first, p.last)
+			title := strong(projectName(p.dir))
+			var open func()
+			if p.runs > 0 {
+				title = []span{{projectName(p.dir), spanStrong}, {"  " + l10n.Tn(p.runs, "%d 次运行", p.runs), spanMuted}}
+			} else {
+				open = func() {
+					q := allLogs()
+					q.agentDir = p.dir
+					if st.agRange == 1 {
+						q.rng = "7d"
+					}
+					st.openLog(q)
+				}
+			}
 			item(c.Key("p"+p.dir), tk, func() {
 				ui.Icon(c, lucide.Folder()).FontSize(18).TextColor(tk.TextSecondary)
-			}, strong(projectName(p.dir)), desc, func() {
+			}, title, desc, func() {
 				small(c, tk, l10n.Tn(p.conns, "%s 次连接", num(p.conns)))
-			}, func() {
-				q := allLogs()
-				q.agentDir = p.dir
-				if st.agRange == 1 {
-					q.rng = "7d"
-				}
-				st.openLog(q)
-			})
+			}, open)
 		}
-		for _, cl := range v.callers {
+		for i, cl := range v.callers {
+			if len(v.projects)+i >= shown {
+				break
+			}
 			title := []span{{viaName(cl.via), spanStrong}, {l10n.T(" 在后台调用 "), spanMuted}, {cl.name, spanPlain}}
 			item(c.Key("c"+cl.via+cl.kind), tk, func() {
 				ui.Icon(c, lucide.AppWindow()).FontSize(18).TextColor(tk.TextSecondary)
-			}, title, l10n.Tf("不在你的项目里，多是别的软件叫它回答问题 · 最近一次 %s", clock(cl.last)), func() {
+			}, title, l10n.Tf("项目外运行，通常是其他软件调用它 · 最近一次 %s", clock(cl.last)), func() {
 				small(c, tk, l10n.Tn(cl.runs, "%s 次", num(cl.runs)))
 			}, nil)
 		}
+		if total > agentWhereFew+1 {
+			label := l10n.Tn(total-agentWhereFew, "展开其余 %d 个", total-agentWhereFew)
+			if st.agWhereAll {
+				label = l10n.T("收起")
+			}
+			ui.Row(c).Children(func() {
+				if action.Button(c.Key("where-more"), label, action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
+					st.agWhereAll = !st.agWhereAll
+				}
+			})
+		}
 		if v.loose > 0 {
-			ui.Text(c, l10n.Tn(v.loose, "另有 %d 次没记下在哪个目录运行", v.loose)).FontSize(12).TextColor(tk.TextQuaternary).Margin(6, 0, 0, 0)
+			ui.Text(c, l10n.Tn(v.loose, "另有 %d 次运行未记录目录", v.loose)).FontSize(12).TextColor(tk.TextQuaternary).Margin(6, 0, 0, 0)
 		}
 	})
 }
@@ -546,14 +633,14 @@ func agentTag(c *ui.Context, tk *theme.Tokens, text string, dark bool) {
 	})
 }
 
-// workedWhen is when a project was worked on: 12:58 起 · 还在用, or 12:58–13:54.
+// workedWhen is when a project was worked on: 12:58 起 · 使用中, or 12:58–13:54.
 func workedWhen(first, last time.Time) string {
 	f := first.Format("15:04")
 	if first.YearDay() != time.Now().YearDay() {
 		f = first.Format(l10n.T("1 月 2 日 15:04"))
 	}
 	if time.Since(last) < 2*time.Minute {
-		return l10n.Tf("%s 起 · 还在用", f)
+		return l10n.Tf("%s 起 · 使用中", f)
 	}
 	return f + "–" + last.Format("15:04")
 }
@@ -603,7 +690,7 @@ func viaName(via string) string {
 	case "code", "code - insiders", "visual studio code":
 		return "VS Code"
 	case "launchd":
-		return l10n.T("系统的定时或后台任务（launchd）")
+		return l10n.T("系统后台任务（launchd）")
 	case "cron":
 		return l10n.T("定时任务（cron）")
 	case "powershell", "pwsh":

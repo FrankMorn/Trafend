@@ -26,7 +26,7 @@ func main() {
 	simulate := flag.Duration("simulate", 0, "simulate app connections at this interval, e.g. 300ms (0: off)")
 	offline := flag.Bool("offline", false, "do not download block lists")
 	unsignedCatalog := flag.Bool("catalog-unsigned", false, "use DATA/catalog even unsigned (editing the catalog)")
-	wdDir := flag.String("windivert", "", "Windows: intercept for real with WinDivert.dll/WinDivert64.sys from this directory (needs administrator)")
+	wfp := flag.Bool("wfp", false, "Windows: intercept for real with Windows' filtering engine (needs administrator)")
 	verbose := flag.Bool("v", false, "debug logging")
 	flag.Parse()
 
@@ -39,8 +39,8 @@ func main() {
 
 	opts := engine.Options{DataDir: *dataDir, DNSAddr: *dnsAddr, NoDownload: *offline, Logger: log,
 		CatalogUnsigned: *unsignedCatalog}
-	if *wdDir != "" {
-		icpt, err := engine.WinDivert(*wdDir)
+	if *wfp {
+		icpt, err := engine.WFP()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "trafend-core:", err)
 			os.Exit(1)

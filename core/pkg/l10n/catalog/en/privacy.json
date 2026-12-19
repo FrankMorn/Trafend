@@ -11,149 +11,35 @@
     "%d second",
     "%d seconds"
   ],
-  "%s · 过去 24 小时 %d 次": [
-    "%s · %d time in the last 24 hours",
-    "%s · %d times in the last 24 hours"
-  ],
   "%s（%s）": "%s (%s)",
   "%s（到 %s）": "%s (until %s)",
   "%s：%s": "%s: %s",
-  "1 小时内查了 %d 个又长又乱的名字": [
-    "Looked up %d long, jumbled name within an hour",
-    "Looked up %d long, jumbled names within an hour"
-  ],
   "HTTPS 解密": "HTTPS decryption",
-  "Trafend 的网站拦截靠 DNS，绕过 DNS 的连接只能按应用管。认识它就没关系。": "Trafend blocks sites through DNS, so connections that skip DNS can only be controlled per app. If you know this app, it's fine.",
   "、": ", ",
-  "一个设备管理（MDM）服务器": "a device management (MDM) server",
-  "不认识的可以搜一下名字。上面「HTTPS 正在被解密」没有出现，说明目前没有被用来解密你的连接。": "Search for any names you don't recognize. Since “HTTPS is being decrypted” doesn't appear above, none of them is being used to decrypt your connections right now.",
   "今天上传 %s，平时一天约 %s": "Uploaded %s today, usually about %s a day",
-  "今天上传了 %s": "Uploaded %s today",
-  "今天有 %d 次绕过系统 DNS 直接联网": [
-    "Went online %d time today without using the system DNS",
-    "Went online %d times today without using the system DNS"
-  ],
-  "今天连了 %d 个以前没去过的地方": [
-    "Connected to %d new place today",
-    "Connected to %d new places today"
-  ],
-  "你的 HTTPS 连接正在被「%s」解密": "Your HTTPS connections are being decrypted by “%s”",
-  "你的 HTTPS 连接正在被解密": "Your HTTPS connections are being decrypted",
-  "你自己装的 VPN 或代理就没问题。不认识的，到「系统设置 → 通用 → 登录项与扩展 → 网络扩展」里看是哪个软件装的。": "A VPN or proxy you installed yourself is fine. For ones you don't recognize, check System Settings → General → Login Items & Extensions → Network Extensions to see which software installed them.",
-  "你自己装的就没问题。": "If you installed them yourself, they're fine.",
-  "你访问的网站和其中的内容：搜索、聊天、表单里填的东西，加密的网页也看得到": "The sites you visit and what's on them: searches, chats, what you type into forms. Even encrypted pages can be read",
-  "公司电脑常有这种证书。如果这是你自己的 Mac，可以在「钥匙串访问 → 系统」里删掉它。": "Work computers often have certificates like this. If this is your own Mac, you can delete it in Keychain Access → System.",
-  "公司电脑常有这种证书。如果这是你自己的电脑，可以在「管理计算机证书 → 受信任的根证书颁发机构」里删掉它。": "Work computers often have certificates like this. If this is your own computer, you can delete it in Manage computer certificates → Trusted Root Certification Authorities.",
-  "公司电脑通常如此；个人电脑一般不会加入域。": "This is normal on a work computer. Personal computers usually don't join a domain.",
-  "公司配发的 Mac 通常如此。如果这是你自己的 Mac，而你不记得登记过，去「系统设置 → 通用 → 设备管理」里看看。": "This is normal on a Mac from work. If this is your own Mac and you don't remember enrolling it, take a look in System Settings → General → Device Management.",
-  "公司配发的电脑通常如此。如果这是你自己的电脑，而你不记得登记过，去「设置 → 账户 → 访问工作或学校」里看看。": "This is normal on a computer from work. If this is your own computer and you don't remember enrolling it, take a look in Settings → Accounts → Access work or school.",
-  "其中深夜 0–6 点上传了 %s": "%s of it between midnight and 6 a.m.",
-  "内核里的组件比所有应用都早一步，能看到文件读写或网络流量，Trafend 也拦不住它在本机看": "Components in the kernel run a step ahead of every app. They can see files being read and written, or network traffic, and Trafend can't stop them from looking on this computer",
   "内核驱动": "Kernel driver",
   "内核驱动「%s」：%s": "Kernel driver “%s”: %s",
   "去向：%s": "Destination: %s",
-  "只下载了 %s，还不知道它平时怎样": "Downloaded only %s. Its usual habits aren't known yet",
-  "在内核里运行（内核扩展）": "runs inside the kernel (kernel extension)",
-  "域管理员可以下发策略、安装软件和证书，也能登录这台电脑": "Domain administrators can push policies, install software and certificates, and sign in to this computer",
   "域：%s": "Domain: %s",
-  "备份、同步、上传视频也会这样。认识它就点「没问题」。": "Backups, syncing and video uploads look like this too. If you know this app, click “It's fine”.",
   "复制文件": "copies files",
-  "大量古怪的 DNS 查询发往 %s": "Lots of odd DNS lookups sent to %s",
-  "如果你今天用它备份、同步或者传了大文件，这很正常。没有的话，看看它最近连了哪里。": "If you used it today to back up, sync or send large files, this is normal. If not, check where it has connected recently.",
-  "它用自己的办法找到了地址（自带的加密 DNS，或写死的地址）": "It found addresses its own way (its own encrypted DNS, or built-in addresses)",
   "审查文件内容": "screens file contents",
   "已登记到 %s": "Enrolled with %s",
-  "平时一天约 %s": "Usually about %s a day",
-  "平时一天连 %d 个地方": [
-    "Usually connects to %d place a day",
-    "Usually connects to %d places a day"
-  ],
-  "很多是正常软件装的：VPN、备份、虚拟机。挨个搜一下名字；不认识的，到「系统设置 → 通用 → 登录项与扩展」里看是哪个软件装的。": "Many come from ordinary software: VPNs, backup, virtual machines. Search for each name. For ones you don't recognize, check System Settings → General → Login Items & Extensions to see which software installed them.",
-  "很多是正常软件装的：备份、加密盘、虚拟机、VPN、游戏反作弊。挨个搜一下名字；不认识的，到「设置 → 应用」里找对应的软件。": "Many come from ordinary software: backup, encrypted drives, virtual machines, VPNs, game anti-cheat. Search for each name. For ones you don't recognize, find the matching software in Settings → Apps.",
-  "很多软件会定时检查更新、同步状态，这本身正常。认识它就点「没问题」；不认识，可以关掉它的联网，看看有没有东西坏掉。": "Lots of software checks for updates or syncs on a schedule, and that's normal. If you know this app, click “It's fine”. If not, you can turn off its internet access and see whether anything breaks.",
-  "抓包驱动 Npcap：装了 Wireshark 这类抓包工具就会有，有了它程序能看到所有网络流量": "Npcap packet capture driver: comes with packet capture tools like Wireshark, and lets programs see all network traffic",
-  "持续留意各个应用的联网行为：定时上报、上传突增、陌生去处、可疑的 DNS 查询（每 15 分钟看一次）": "Keeps an eye on how each app uses the network: regular reporting in, sudden uploads, unfamiliar destinations, suspicious DNS lookups (checked every 15 minutes)",
-  "握手指纹：%s": "Handshake fingerprints: %s",
   "数字签名：%s": "Signed by: %s",
-  "更新之后、换了新功能时常会这样。地址看着陌生又奇怪，可以关掉它的联网再观察。": "This often happens after an update or with a new feature. If the addresses look unfamiliar and odd, you can turn off its internet access and keep an eye on it.",
-  "有 %d 个不认识的第三方组件在内核里监视": [
-    "%d unfamiliar third-party component is watching from inside the kernel",
-    "%d unfamiliar third-party components are watching from inside the kernel"
-  ],
-  "有 %d 个不认识的第三方组件在系统底层监视": [
-    "%d unfamiliar third-party component is watching from deep inside the system",
-    "%d unfamiliar third-party components are watching from deep inside the system"
-  ],
-  "有了它，配套的设备或软件可以解密你的 HTTPS 连接而不报警": "With it, the matching device or software can decrypt your HTTPS connections without any warning",
-  "有的安全软件和网络服务也会这样查询；但这也是把数据藏在 DNS 里悄悄传出去的常见手法。认识这个网站就点「没问题」。": "Some security software and network services make lookups like this. But it's also a common way to sneak data out hidden in DNS. If you know this site, click “It's fine”.",
   "杀毒和抓包软件的内核组件": "Kernel components of antivirus and packet capture software",
-  "杀毒软件在检查你的 HTTPS 连接": "Antivirus software is checking your HTTPS connections",
-  "杀毒软件用它检查加密网页里的病毒，通常无害": "Antivirus software uses it to check encrypted pages for viruses. This is usually harmless",
-  "杀毒软件能看到加密网页的内容，用来查病毒，通常无害": "Antivirus software can see the content of encrypted pages to check them for viruses. This is usually harmless",
-  "杀毒软件要在内核里检查文件和网络才能拦病毒；抓包驱动能看到全部流量": "Antivirus software has to check files and network traffic from inside the kernel to stop viruses. Packet capture drivers can see all traffic",
-  "查毒时检查文件": "checks files for viruses",
-  "核对了 %d 个程序和系统服务、%d 个内核组件，对照 %d 款监控、管控、远程控制和杀毒软件": "Checked %d programs and system services and %d kernel components against %d monitoring, management, remote control and antivirus products",
   "根证书": "Root certificate",
   "根证书「%s」，有效期到 %s": "Root certificate “%s”, valid until %s",
-  "检查了远程控制软件、公司域和设备管理（MDM）": "Checked for remote control software, company domains and device management (MDM)",
   "检查网络流量（%d 个钩子）": [
     "inspects network traffic (%d hook)",
     "inspects network traffic (%d hooks)"
   ],
   "正在运行：%s": "Running: %s",
-  "每 %s往同一个地址发一次数据": "Sends data to the same address every %s",
   "没有数字签名": "No signature",
-  "没有签名，联网时却装成浏览器": "Unsigned, but goes online disguised as a browser",
-  "没连上测试网站，这次没能检查 HTTPS 有没有被解密；检查了 %d 个受信任的根证书": [
-    "Couldn't reach the test sites, so HTTPS decryption couldn't be checked this time. Checked %d trusted root certificate",
-    "Couldn't reach the test sites, so HTTPS decryption couldn't be checked this time. Checked %d trusted root certificates"
-  ],
-  "深夜 0–6 点还上传了 %s": "Also uploaded %s between midnight and 6 a.m.",
-  "用浏览器内核做的小工具也会这样，一般没事。不认识它的话要小心：这是混进正常网页流量的常见手法。": "Small tools built on a browser engine do this too, and are usually fine. If you don't know this program, be careful: it's a common way to blend in with ordinary web traffic.",
-  "电脑信任了「%s」的根证书": "This computer trusts the root certificate of “%s”",
-  "电脑额外信任了 %d 个非公共根证书": [
-    "This computer also trusts %d non-public root certificate",
-    "This computer also trusts %d non-public root certificates"
-  ],
   "监视文件操作": "watches file activity",
-  "看到或过滤网络连接（网络扩展）": "sees or filters network connections (network extension)",
-  "看到每一个网络数据包": "sees every network packet",
-  "看到每个程序的启动和文件读写（端点安全扩展）": "sees every program start and every file read and write (Endpoint Security extension)",
-  "管理员可以远程安装软件、改设置、下发证书和策略，有的还能查看位置或抹掉数据": "Administrators can install software, change settings and push certificates and policies remotely. Some can also see its location or erase it",
-  "系统底层的组件比所有应用都早一步，能看到程序启动、文件读写或网络流量，Trafend 也拦不住它在本机看": "Components deep in the system run a step ahead of every app. They can see programs starting, files being read and written, or network traffic, and Trafend can't stop them from looking on this computer",
   "系统扩展": "System extension",
   "系统扩展「%s」：%s": "System extension “%s”: %s",
   "系统服务 %s 已安装，开机启动": "System service %s is installed and starts at startup",
   "系统服务 %s 正在运行": "System service %s is running",
   "系统服务「%s」已安装，开机启动": "System service “%s” is installed and starts at startup",
   "系统服务「%s」正在运行": "System service “%s” is running",
-  "给文件加解密": "encrypts and decrypts files",
-  "网站安全插件装的根证书「%s」": "Root certificate “%s” installed by a website security plug-in",
-  "网络扩展能看到或改走这台电脑的网络连接，VPN、代理和防火墙都靠它工作": "Network extensions can see or reroute this computer's connections. VPNs, proxies and firewalls all work through them",
-  "网银等网站要求装的插件用它和网页在本机通信，不用来解密你的连接。但它留在系统的信任列表里，有研究发现这类证书的私钥可以从插件里取出来，被拿到的话别人能伪造网站": "Plug-ins required by sites such as online banking use it to talk to web pages on this computer, not to decrypt your connections. But it stays in the system's trusted list, and researchers have found that the private keys of such certificates can be pulled out of the plug-ins. Whoever gets one could fake websites",
-  "装了 %d 个网络扩展": [
-    "%d network extension installed",
-    "%d network extensions installed"
-  ],
-  "设备管理": "Device management",
-  "过去 24 小时 %d 次连接的加密握手和本机浏览器完全相同": [
-    "In the last 24 hours, the encryption handshake of %d connection was identical to this computer's browsers",
-    "In the last 24 hours, the encryption handshake of %d connections was identical to this computer's browsers"
-  ],
-  "过去 24 小时上传了 %s": "Uploaded %s in the last 24 hours",
-  "过去 24 小时联网 %d 次，上传 %s，下载 %s": [
-    "Connected %d time in the last 24 hours, uploaded %s, downloaded %s",
-    "Connected %d times in the last 24 hours, uploaded %s, downloaded %s"
-  ],
-  "还在用这家网银就留着；不用了，卸载插件后在「管理计算机证书 → 受信任的根证书颁发机构」里删掉它（卸载程序常常不删）。": "Keep it if you still use this bank online. If not, uninstall the plug-in, then delete the certificate in Manage computer certificates → Trusted Root Certification Authorities (uninstallers often leave it behind).",
-  "还在用这家网银就留着；不用了，卸载插件后在「钥匙串访问 → 系统」里删掉它（卸载程序常常不删）。": "Keep it if you still use this bank online. If not, uninstall the plug-in, then delete the certificate in Keychain Access → System (uninstallers often leave it behind).",
-  "这些证书签发的网站证书，浏览器都会当真。大多来自电脑厂商、开发工具或公司": "Browsers accept any site certificate these issue as genuine. Most come from computer makers, developer tools or employers",
-  "这些连接过去 24 小时上传 %s，下载 %s": "These connections uploaded %s and downloaded %s in the last 24 hours",
-  "这台电脑加入了公司的域": "This computer has joined a company domain",
-  "这台电脑由组织远程管理": "This computer is managed remotely by an organization",
-  "这是「%s」的网页防护功能。不想让它检查，可以在它的设置里关掉 HTTPS 扫描。": "This is the web protection of “%s”. If you don't want it checking, turn off HTTPS scanning in its settings.",
-  "这通常是公司网络的上网行为管理设备、电脑上的监控软件，或者你自己装的抓包工具。在公司网络里很常见；在家里或公共 Wi‑Fi 出现，就要当心。": "This is usually a web filtering appliance on a company network, monitoring software on this computer, or a traffic inspection tool you installed yourself. It's common on company networks. At home or on public Wi‑Fi, be careful.",
-  "连 %s 时，证书由「%s」签发，不是公共证书机构": "Connecting to %s, the certificate was issued by “%s”, not a public certificate authority",
-  "连了 %d 个知名网站核对证书，检查了 %d 个受信任的根证书": "Checked certificates by connecting to %d well-known sites, and checked %d trusted root certificates",
-  "（Apple 自动设备注册：开机时就登记了）": " (Apple Automated Device Enrollment: enrolled when the Mac was first set up)"
+  "设备管理": "Device management"
 }

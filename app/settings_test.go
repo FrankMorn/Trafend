@@ -37,7 +37,7 @@ func TestAdvancedSettings(t *testing.T) {
 	st := h.st
 	h.tt = ui.NewTester(st.view, 1120, 4000) // the whole settings page fits
 	h.click("设置")
-	for _, s := range []string{"阻止外部设备主动连进来", "阻止不查网址直接连 IP", "阻止访问局域网", "阻止访问互联网", "5–120 秒"} {
+	for _, s := range []string{"阻止入站连接", "阻止直连 IP", "阻止访问局域网", "阻止访问互联网", "5–120 秒"} {
 		h.must(s)
 	}
 	if h.has("自定义 DNS 地址") {
@@ -85,7 +85,7 @@ func TestAdvancedSettings(t *testing.T) {
 	}
 	st.openApp(st.r.apps[0].ID)
 	h.settle()
-	h.must("只对这个应用")
+	h.must("仅此应用")
 	h.must("阻止访问局域网")
 }
 

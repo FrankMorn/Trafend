@@ -21,7 +21,7 @@ func TestSignedGroups(t *testing.T) {
 		{ID: "5", AppID: "path:c:/tools/y.exe"},
 	}
 	gs := st.signedGroups()
-	if len(gs) != 1 || gs[0].vendor != "Adobe" || len(gs[0].prompts) != 2 || gs[0].allowLabel() != "允许 Adobe 的 2 个程序" {
+	if len(gs) != 1 || gs[0].vendor != "Adobe" || len(gs[0].prompts) != 2 || gs[0].allowLabel() != "始终允许 Adobe 的 2 个应用" {
 		t.Fatalf("%+v", gs)
 	}
 	if _, ok := st.groupOf(st.r.prompts[1]); ok {
@@ -45,9 +45,22 @@ func TestDenyAll(t *testing.T) {
 		t.Fatalf("%d apps waiting, want 2 or more", n)
 	}
 	h.settle()
+	asked := map[string]bool{}
+	for _, p := range st.r.prompts {
+		asked[p.AppID] = true
+	}
 	h.click(fmt.Sprintf("全部拒绝（%d 个）", n))
 	h.until(5*time.Second, func() bool { st.loadPrompts(); h.settle(); return len(st.r.prompts) == 0 })
 	if len(st.r.prompts) != 0 {
 		t.Fatalf("%d still waiting after 全部拒绝", len(st.r.prompts))
+	}
+	// for this run only: nobody is denied for good by one click
+	st.r.apps = nil
+	st.loadApps()
+	h.until(5*time.Second, func() bool { h.settle(); return st.r.apps != nil })
+	for _, a := range st.r.apps {
+		if asked[a.ID] && a.State == apitypes.Denied {
+			t.Fatalf("%s denied for good by 全部拒绝", a.Name)
+		}
 	}
 }

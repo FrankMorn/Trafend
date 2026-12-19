@@ -38,8 +38,10 @@ import (
 
 const serviceName = "TrafendCore"
 
-// serviceFiles are copied next to the service's Trafend.exe.
-var serviceFiles = []string{"WinDivert.dll", "WinDivert64.sys", "WinDivert-LICENSE.txt"}
+// oldFiles are what earlier versions put there (the WinDivert driver): the
+// service removes them when installed. A loaded driver keeps its file
+// until Windows restarts.
+var oldFiles = []string{"WinDivert.dll", "WinDivert64.sys", "WinDivert-LICENSE.txt", "WinDivert64.sys.new"}
 
 // serviceDir is where the service's program lives.
 func serviceDir() string {
@@ -168,16 +170,24 @@ func (coreService) Execute(_ []string, req <-chan svc.ChangeRequest, status chan
 	if secureErr != nil {
 		log.Warn("could not limit access to the data folder", "err", secureErr)
 	}
+	// a rule left by a service that crashed: names resolve as usual until
+	// the DNS server is up again
+	clearDNSRule()
+	dnsAddr := DNSAddr
+	if !dnsAddrFree() {
+		log.Warn("DNS server address taken: no domain blocking", "addr", DNSAddr)
+		dnsAddr = ""
+	}
 	exe, _ := os.Executable()
-	icpt, err := engine.WinDivert(filepath.Dir(exe))
+	icpt, err := engine.WFP()
 	if err != nil {
 		report("Trafend: %v", err)
 		return true, 1
 	}
-	e, err := engine.New(engine.Options{DataDir: dir, Interceptor: icpt, Logger: log,
+	e, err := engine.New(engine.Options{DataDir: dir, Interceptor: icpt, Logger: log, DNSAddr: dnsAddr,
 		LearnFirstRun: learnFirstRun, Self: sameProgram(exe),
 		// the watchdog switched interception off: exit, Windows restarts us
-		OnFailOpen: func() { log.Error("watchdog: exiting for a restart"); os.Exit(3) }})
+		OnFailOpen: func() { clearDNSRule(); log.Error("watchdog: exiting for a restart"); os.Exit(3) }})
 	if err == nil {
 		err = e.Start(context.Background())
 	}
@@ -193,6 +203,13 @@ func (coreService) Execute(_ []string, req <-chan svc.ChangeRequest, status chan
 		e.Stop()
 		return true, 3
 	}
+	if dnsAddr != "" {
+		if err := setDNSRule(dnsIP); err != nil {
+			log.Warn("DNS rule", "err", err)
+		} else {
+			log.Info("DNS rule: every name goes to Trafend", "server", dnsAddr)
+		}
+	}
 	status <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
 	log.Info("Trafend service running", "version", engine.Version)
 	for c := range req {
@@ -201,6 +218,7 @@ func (coreService) Execute(_ []string, req <-chan svc.ChangeRequest, status chan
 			status <- c.CurrentStatus
 		case svc.Stop, svc.Shutdown:
 			status <- svc.Status{State: svc.StopPending}
+			clearDNSRule() // before the DNS server goes
 			closeAPI()
 			e.Stop()
 			os.Remove(filepath.Join(dir, "api.json"))
@@ -236,18 +254,16 @@ func installService() error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	src := filepath.Dir(exe)
-	wd := WinDivertDir()
 	if err := copyFile(exe, filepath.Join(dir, "Trafend.exe")); err != nil {
 		return fmt.Errorf(l10n.T("复制程序：%w"), err)
 	}
-	for _, f := range serviceFiles {
-		from := filepath.Join(wd, f)
-		if _, err := os.Stat(from); err != nil {
-			from = filepath.Join(src, f)
-		}
-		if err := copyFile(from, filepath.Join(dir, f)); err != nil {
-			return fmt.Errorf(l10n.T("复制 %s：%w（可能被杀毒软件隔离了）"), f, err)
+	for _, f := range oldFiles {
+		p := filepath.Join(dir, f)
+		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			// the driver still loaded: gone at the next restart
+			if p16, err := windows.UTF16PtrFromString(p); err == nil {
+				windows.MoveFileEx(p16, nil, windows.MOVEFILE_DELAY_UNTIL_REBOOT)
+			}
 		}
 	}
 	bin := filepath.Join(dir, "Trafend.exe")
@@ -285,6 +301,7 @@ func uninstallService() error {
 		return err
 	}
 	defer m.Disconnect()
+	defer clearDNSRule()
 	s, err := m.OpenService(serviceName)
 	if err != nil {
 		return nil // not installed
@@ -326,8 +343,7 @@ func waitRunning(s *mgr.Service) error {
 }
 
 // copyFile replaces to with a copy of from. A file already the same is
-// left alone: WinDivert64.sys stays locked while the driver is loaded,
-// even after the service that loaded it is gone.
+// left alone (a file in use cannot be replaced).
 func copyFile(from, to string) error {
 	if sameContent(from, to) {
 		return nil

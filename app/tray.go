@@ -34,9 +34,9 @@ func (st *state) trayChanged() {
 	head := l10n.T("正在连接核心…")
 	switch {
 	case !st.r.connected:
-		head = l10n.T("没有连上 Trafend 核心")
+		head = l10n.T("未连接 Trafend 核心")
 	case s.Stopped:
-		head = l10n.T("拦截已完全停止（游戏模式）")
+		head = l10n.T("网络保护已关闭（游戏模式）")
 	case s.Paused:
 		head = l10n.T("保护已暂停")
 	case s.Level == "green":
@@ -46,11 +46,11 @@ func (st *state) trayChanged() {
 	}
 	items := []*mygo.MenuItem{
 		{Label: head, Disabled: true},
-		{Label: l10n.Tn(st.r.summary.BlockedSitesToday, "今天拦下 %s 个地址", num(st.r.summary.BlockedSitesToday)), Disabled: true},
+		{Label: l10n.Tn(st.r.summary.BlockedSitesToday, "今日已拦截 %s 个地址", num(st.r.summary.BlockedSitesToday)), Disabled: true},
 		mygo.Separator(),
 	}
 	if n := len(st.r.prompts); n > 0 {
-		items = append(items, &mygo.MenuItem{Label: l10n.Tn(n, "%d 个应用等你决定", n), Disabled: true})
+		items = append(items, &mygo.MenuItem{Label: l10n.Tn(n, "%d 个应用待决定", n), Disabled: true})
 		items = append(items, st.trayPrompts()...)
 		if n >= 2 {
 			for _, g := range st.signedGroups() {
@@ -58,14 +58,14 @@ func (st *state) trayChanged() {
 					st.postUI(func() { st.answerAll(g.prompts, apitypes.DecideAllow) })
 				}})
 			}
-			items = append(items, &mygo.MenuItem{Label: l10n.Tn(n, "全部拒绝（%d 个）", n), Click: func(*mygo.MenuItem, *mygo.Window) {
-				st.postUI(func() { st.answerAll(st.r.prompts, apitypes.DecideDeny) })
+			items = append(items, &mygo.MenuItem{Label: l10n.Tn(n, "这次全部拒绝（%d 个）", n), Click: func(*mygo.MenuItem, *mygo.Window) {
+				st.postUI(func() { st.answerAll(st.r.prompts, apitypes.DecideDenyOnce) })
 			}})
 		}
 		items = append(items, mygo.Separator())
 	}
 	if denied := st.trayDenied(); len(denied) > 0 {
-		items = append(items, &mygo.MenuItem{Label: l10n.T("最近被你拒绝的应用"), Submenu: denied}, mygo.Separator())
+		items = append(items, &mygo.MenuItem{Label: l10n.T("最近拒绝的应用"), Submenu: denied}, mygo.Separator())
 	}
 	if len(st.r.scenarios) > 0 {
 		var sub []*mygo.MenuItem
@@ -82,12 +82,12 @@ func (st *state) trayChanged() {
 		items = append(items, &mygo.MenuItem{Label: l10n.T("暂停保护"), Submenu: []*mygo.MenuItem{
 			{Label: l10n.T("15 分钟"), Click: func(*mygo.MenuItem, *mygo.Window) { st.postUI(func() { st.pause(15) }) }},
 			{Label: l10n.T("1 小时"), Click: func(*mygo.MenuItem, *mygo.Window) { st.postUI(func() { st.pause(60) }) }},
-			{Label: l10n.T("直到我手动恢复"), Click: func(*mygo.MenuItem, *mygo.Window) { st.postUI(func() { st.pause(0) }) }},
+			{Label: l10n.T("直到手动恢复"), Click: func(*mygo.MenuItem, *mygo.Window) { st.postUI(func() { st.pause(0) }) }},
 		}})
 		if st.canStopAll() {
 			items = append(items, &mygo.MenuItem{Label: l10n.T("游戏模式（完全停止拦截）"), Submenu: []*mygo.MenuItem{
 				{Label: l10n.T("3 小时"), Click: func(*mygo.MenuItem, *mygo.Window) { st.postUI(func() { st.stopAll(180) }) }},
-				{Label: l10n.T("直到我手动恢复"), Click: func(*mygo.MenuItem, *mygo.Window) { st.postUI(func() { st.stopAll(0) }) }},
+				{Label: l10n.T("直到手动恢复"), Click: func(*mygo.MenuItem, *mygo.Window) { st.postUI(func() { st.stopAll(0) }) }},
 			}})
 		}
 	}
@@ -97,6 +97,10 @@ func (st *state) trayChanged() {
 		}}, mygo.Separator())
 	}
 	items = append(items,
+		&mygo.MenuItem{Label: l10n.T("网络诊断…"), Click: func(*mygo.MenuItem, *mygo.Window) {
+			st.postUI(st.openDiagnose)
+			st.showWindow()
+		}},
 		&mygo.MenuItem{Label: l10n.T("打开 Trafend"), Click: func(*mygo.MenuItem, *mygo.Window) { st.showWindow() }},
 		mygo.Separator(),
 		&mygo.MenuItem{Label: l10n.T("退出 Trafend"), Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }},
@@ -135,7 +139,7 @@ func (st *state) trayPrompts() []*mygo.MenuItem {
 	ps := st.r.prompts
 	for i, p := range ps {
 		if i == trayMaxPrompts {
-			items = append(items, &mygo.MenuItem{Label: l10n.Tn(len(ps)-i, "还有 %d 个，打开 Trafend 查看…", len(ps)-i), Click: func(*mygo.MenuItem, *mygo.Window) {
+			items = append(items, &mygo.MenuItem{Label: l10n.Tn(len(ps)-i, "另有 %d 个，打开 Trafend 查看…", len(ps)-i), Click: func(*mygo.MenuItem, *mygo.Window) {
 				st.postUI(func() { st.goTo(route{page: "home"}) })
 				st.showWindow()
 			}})
@@ -151,11 +155,11 @@ func (st *state) trayPrompts() []*mygo.MenuItem {
 			}
 		}
 		items = append(items, &mygo.MenuItem{Label: label, Submenu: []*mygo.MenuItem{
-			{Label: l10n.T("允许，以后都允许"), Click: do(apitypes.DecideAllow)},
-			{Label: l10n.T("拒绝，以后都拒绝"), Click: do(apitypes.DecideDeny)},
+			{Label: l10n.T("始终允许"), Click: do(apitypes.DecideAllow)},
+			{Label: l10n.T("始终拒绝"), Click: do(apitypes.DecideDeny)},
 			mygo.Separator(),
-			{Label: l10n.T("只允许这一次"), Click: do(apitypes.DecideOnce)},
-			{Label: l10n.T("只拒绝这一次"), Click: do(apitypes.DecideDenyOnce)},
+			{Label: l10n.T("这次允许"), Click: do(apitypes.DecideOnce)},
+			{Label: l10n.T("这次拒绝"), Click: do(apitypes.DecideDenyOnce)},
 		}})
 	}
 	return items
@@ -177,7 +181,7 @@ func (st *state) trayDenied() []*mygo.MenuItem {
 		if i == 6 {
 			break
 		}
-		items = append(items, &mygo.MenuItem{Label: l10n.Tn(a.Blocked, "允许 %s 联网（今天拦了 %s 次）", a.Name, num(a.Blocked)),
+		items = append(items, &mygo.MenuItem{Label: l10n.Tn(a.Blocked, "允许 %s 联网（今日拦截 %s 次）", a.Name, num(a.Blocked)),
 			Click: func(*mygo.MenuItem, *mygo.Window) {
 				st.postUI(func() {
 					call(st, apitypes.MAppSetState, map[string]string{"id": a.ID, "state": string(apitypes.Allowed)}, func(apitypes.App) {

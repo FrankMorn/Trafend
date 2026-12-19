@@ -40,7 +40,7 @@ func (st *state) notifyBlocked(cs []apitypes.Connection) {
 	// the app in the title and the address on a line of its own: a long
 	// address in a sentence wraps at its hyphens
 	title := l10n.Tf("已拦截 %s", c.AppName)
-	body := toastHost(c.Domain) + " · " + c.Reason.Text
+	body := toastHost(c.Domain) + " · " + shortReason(c.Reason)
 	if len(blocked) > 1 {
 		body += l10n.Tn(len(blocked)-1, "\n另有 %d 次", len(blocked)-1)
 	}
@@ -101,8 +101,8 @@ func (st *state) watchDenied(cs []apitypes.Connection) {
 		deniedTries[c.AppID] = ts
 		if len(ts) >= 5 && now.Sub(deniedTold[c.AppID]) > 6*time.Hour {
 			deniedTold[c.AppID] = now
-			st.notifyApp(c.AppID, l10n.Tf("%s 一直想联网，但被你拒绝了", c.AppName),
-				l10n.T("如果它有功能不正常，可能就是这个原因。点这里可以重新允许它联网。"))
+			st.notifyApp(c.AppID, l10n.Tf("%s 多次尝试联网", c.AppName),
+				l10n.T("已被拒绝。如功能异常，点此重新允许"))
 		}
 	}
 }
@@ -113,5 +113,26 @@ func (st *state) toastHost(c *ui.Context) {
 	st.toastFn = func(title, desc string) {
 		feedback.ShowToast(c, feedback.ToastProps{Title: title, Description: desc})
 	}
+	st.undoFn = func(title string, undo func()) {
+		feedback.ShowToast(c, feedback.ToastProps{ID: "undo", Title: title, Action: l10n.T("撤销"), OnAction: undo})
+	}
+	st.alertFn = func(title, desc string, look func()) {
+		feedback.ShowToast(c, feedback.ToastProps{ID: "probe", Type: feedback.ToastError, Title: title, Description: desc,
+			Timeout: 15 * time.Second, Action: l10n.T("查看"), OnAction: look})
+	}
 	feedback.ToastHost(c, feedback.ToastHostProps{})
+}
+
+// shortReason is why, in a word or two, where the address is shown
+// already: which list and which entry are for the record's details.
+func shortReason(r apitypes.Reason) string {
+	switch r.List {
+	case apitypes.ListAds:
+		return l10n.T("广告与追踪")
+	case apitypes.ListMalware:
+		return l10n.T("恶意网站")
+	case apitypes.ListAdult:
+		return l10n.T("成人内容")
+	}
+	return r.Text
 }

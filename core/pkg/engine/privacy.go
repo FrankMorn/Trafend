@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"trafend.local/core/internal/platform/windivert"
+	"trafend.local/core/internal/platform/winfw"
 	"trafend.local/core/internal/privacy"
 	"trafend.local/core/pkg/apitypes"
 	"trafend.local/core/pkg/l10n"
@@ -248,6 +248,7 @@ func (e *Engine) ScanPrivacy() apitypes.PrivacyReport {
 	r = e.marked(p.report)
 	p.mu.Unlock()
 	e.bus.Publish(apitypes.TPrivacy, "running", r)
+	e.ScanExposure() // the router too
 	e.tasks.Go("privacy.scan", func(ctx context.Context) error {
 		out := e.runPrivacy(ctx)
 		p.mu.Lock()
@@ -266,7 +267,7 @@ func (e *Engine) ScanPrivacy() apitypes.PrivacyReport {
 func (e *Engine) runPrivacy(ctx context.Context) apitypes.PrivacyReport {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	fileInfo := windivert.FileInfo
+	fileInfo := winfw.FileInfo
 	if runtime.GOOS == "darwin" {
 		fileInfo = privacy.CodeSign
 	}

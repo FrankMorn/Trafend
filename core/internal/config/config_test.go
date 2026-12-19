@@ -11,7 +11,7 @@ func TestPresetsAndPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.Bool(ListAds, nil) || c.String(NewApps, nil) != "ask" {
+	if !c.Bool(ListAds, nil) || c.String(NewApps, nil) != "verified" {
 		t.Fatal("standard defaults wrong")
 	}
 	if err := c.Set(Preset, Relaxed); err != nil {

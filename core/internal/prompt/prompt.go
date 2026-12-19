@@ -7,9 +7,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
+	"trafend.local/core/internal/apps"
+	"trafend.local/core/internal/installed"
 	"trafend.local/core/internal/known"
 	"trafend.local/core/internal/runtime"
 	"trafend.local/core/pkg/apitypes"
@@ -56,7 +59,55 @@ func caution(app apitypes.App) string {
 	if app.Path == "" || app.TeamID != "" || app.System || app.Kind == "vpn" || app.Kind == "dev" || known.Trusted(app.Path) {
 		return ""
 	}
-	return l10n.T("没有数字签名，又是从下载或临时文件夹里运行的，不像正常安装的软件。不认识它就拒绝。")
+	return l10n.T("开发者未经验证，且从下载或临时文件夹运行，不像正常安装的应用。如不认识，请拒绝。")
+}
+
+// advise says what the facts about app suggest, with the facts in a few
+// words; nothing when they say nothing either way. It never decides.
+// The words are Chinese, kept as they are in an app's profile (Auto), and
+// said with apps.SayAuto where they are shown.
+// Advise is advise for others: the core allows on its own what it
+// advises allowing, when the user chose so.
+func Advise(app apitypes.App) (advice, why string) { return advise(app) }
+
+func advise(app apitypes.App) (advice, why string) {
+	switch {
+	case caution(app) != "":
+		if strings.Contains(strings.ToLower(strings.ReplaceAll(app.Path, "\\", "/")), "/downloads/") {
+			return "deny", l10n.N("未验证，从下载文件夹运行")
+		}
+		return "deny", l10n.N("未验证，从临时位置运行")
+	case installed.Store(app.Path):
+		return "allow", l10n.N("从微软商店安装")
+	case app.System || strings.HasPrefix(app.ID, "platform:"):
+		return "allow", l10n.N("系统组件")
+	case app.TeamID == "" || app.Path == "" || !known.Trusted(app.Path):
+		return "", ""
+	case known.Publisher(app.TeamID):
+		if n := signerName(app.TeamID); len([]rune(n)) <= 14 {
+			return "allow", n + " 签名的正规应用" // l10n:keep: said by apps.SayAuto
+		} else {
+			return "allow", n + " 签名" // l10n:keep: said by apps.SayAuto
+		}
+	case known.Ordinary(app.Name, app.Path):
+		return "allow", l10n.N("常见应用，已数字签名")
+	case installed.Signed(app.TeamID, app.Path):
+		return "allow", l10n.N("已正规安装，签名一致")
+	}
+	return "", ""
+}
+
+// signerName shortens a signature's name for a glance:
+// "Tencent Technology (Shenzhen) Company Limited" → Tencent Technology.
+func signerName(s string) string {
+	if i := strings.IndexAny(s, "(（,"); i > 0 {
+		s = s[:i]
+	}
+	s = strings.TrimSpace(s)
+	for _, w := range []string{" Company Limited", " Co., Ltd.", " Co.,Ltd.", " Limited", " Ltd.", " Ltd", " Inc.", " Inc", " LLC", " Corporation", " Corp."} {
+		s = strings.TrimSuffix(s, w)
+	}
+	return s
 }
 
 // Ask holds a connection of app until the user answers or timeout passes.
@@ -84,7 +135,9 @@ func (m *Manager) Ask(app apitypes.App, domain string, timeout time.Duration, w 
 	}
 	now := m.now()
 	e = &entry{p: apitypes.Prompt{ID: newID(), AppID: appID, AppName: appName, AppPath: app.Path, Domain: domain,
-		Caution: caution(app), Created: now, Expires: now.Add(timeout), Waiting: 1}, waiters: []Waiter{w}}
+		Caution: caution(app), Signer: app.TeamID, Vendor: app.Vendor, Created: now, Expires: now.Add(timeout), Waiting: 1}, waiters: []Waiter{w}}
+	e.p.Advice, e.p.AdviceWhy = advise(app)
+	e.p.AdviceWhy = apps.SayAuto(e.p.AdviceWhy)
 	for _, f := range with {
 		f(&e.p)
 	}

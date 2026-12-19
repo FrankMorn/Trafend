@@ -256,9 +256,13 @@ func (st *state) appIcon(c *ui.Context, a apitypes.App, size float32) {
 		})
 		return
 	}
-	if a.ID == "system" {
+	if a.ID == "system" || a.ID == "system:delivery" {
+		icon := lucide.Cpu()
+		if a.ID == "system:delivery" {
+			icon = lucide.Share2()
+		}
 		ui.Row(c).Size(size, size).Shrink(0).Center().Radius(tk.BorderRadius).Background(tk.FillTertiary).Children(func() {
-			ui.Icon(c, lucide.Cpu()).FontSize(size * 0.55).TextColor(tk.TextSecondary)
+			ui.Icon(c, icon).FontSize(size * 0.55).TextColor(tk.TextSecondary)
 		})
 		return
 	}

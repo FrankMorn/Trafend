@@ -3,6 +3,8 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,7 +12,11 @@ import (
 	"sync"
 	"time"
 
+	"trafend.local/core/internal/apps"
 	"trafend.local/core/internal/config"
+	"trafend.local/core/internal/netenv"
+	"trafend.local/core/internal/netlog"
+	"trafend.local/core/internal/platform"
 	"trafend.local/core/internal/risk"
 	"trafend.local/core/pkg/apitypes"
 )
@@ -26,6 +32,154 @@ type riskState struct {
 	loaded   bool
 	embedded map[string]bool // app path → carries a browser engine
 	watch    *risk.DNSWatch
+	inbound  *risk.InboundWatch
+	kick     chan struct{} // analyse now: an attack was seen
+	// listen: app|port → when first seen listening (0: before Trafend
+	// looked, not new)
+	listen map[string]int64
+	// countries each app reached before today, read once a day
+	regionDay  string
+	regionHist map[string]map[string]bool
+	regionDays map[string]int
+}
+
+// riskScale is the setting as a factor on thresholds (2: fewer alerts).
+func (e *Engine) riskScale() float64 {
+	switch e.cfg.String(config.RiskAlerts, nil) {
+	case "few":
+		return 2
+	case "many":
+		return 0.5
+	}
+	return 1
+}
+
+// inboundSeen counts a connection coming in for the scan and password
+// guessing watch.
+func (e *Engine) inboundSeen(remote, local netip.AddrPort, proto string, blocked bool) {
+	if w := e.risk.inbound; w != nil && e.riskOn() {
+		w.Observe(remote, local, proto, blocked)
+	}
+}
+
+// reportsDrops: the platform tells of the connections coming in that a
+// firewall stopped, so the core counts only those it let in.
+func (e *Engine) reportsDrops() bool {
+	d, ok := e.interceptor().(platform.DropReporter)
+	return ok && d.ReportsInboundDrops()
+}
+
+// listeners notes which programs wait for connections from other
+// devices, and since when.
+func (e *Engine) listeners(now time.Time) []risk.Listener {
+	l, ok := e.interceptor().(platform.ListenerLister)
+	if !ok {
+		return nil
+	}
+	r := &e.risk
+	first := r.listen == nil
+	if first {
+		r.listen = map[string]int64{}
+		if s := e.apps.KV("riskListen"); s != "" {
+			json.Unmarshal([]byte(s), &r.listen)
+			first = false
+		}
+	}
+	var out []risk.Listener
+	changed := false
+	done := map[string]bool{} // IPv4 and IPv6 sockets on one port are one
+	for _, s := range l.Listening() {
+		a, _ := e.apps.Resolve(s.Proc)
+		if a.ID == "" || a.ID == apps.SelfID {
+			continue
+		}
+		k := fmt.Sprintf("%s|%d", a.ID, s.Local.Port())
+		if done[k] {
+			continue
+		}
+		done[k] = true
+		t, ok := r.listen[k]
+		if !ok {
+			t = now.Unix()
+			if first {
+				t = 0 // listening before Trafend first looked: not new
+			}
+			r.listen[k] = t
+			changed = true
+		}
+		if t > 0 {
+			out = append(out, risk.Listener{App: a.ID, Port: int(s.Local.Port()), First: time.Unix(t, 0)})
+		}
+	}
+	if changed {
+		if b, err := json.Marshal(r.listen); err == nil {
+			e.apps.SetKV("riskListen", string(b))
+		}
+	}
+	return out
+}
+
+// regions are the countries each app reached before today (read once a
+// day) and today.
+func (e *Engine) regions(now time.Time, conns []netlog.Summary) map[string]risk.Regions {
+	if e.geo == nil || !e.geo.Ready() {
+		return nil
+	}
+	r := &e.risk
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	if day := today.Format("2006-01-02"); r.regionDay != day {
+		hist, err := e.netlog.AppIPs(today.AddDate(0, 0, -risk.HistoryDays), today)
+		if err != nil {
+			e.log.Warn("risk: regions", "err", err)
+			return nil
+		}
+		days, err := e.netlog.Places(today.AddDate(0, 0, -risk.HistoryDays))
+		if err != nil {
+			return nil
+		}
+		r.regionHist, r.regionDays = map[string]map[string]bool{}, map[string]int{}
+		for app, ips := range hist {
+			set := map[string]bool{}
+			for _, ip := range ips {
+				if c := e.geo.Lookup(ip); c.Name != "" {
+					set[c.Name] = true
+				}
+			}
+			r.regionHist[app] = set
+		}
+		seen := map[string]map[int]bool{}
+		for _, p := range days {
+			if p.Day < risk.HistoryDays {
+				if seen[p.App] == nil {
+					seen[p.App] = map[int]bool{}
+				}
+				seen[p.App][p.Day] = true
+			}
+		}
+		for app, d := range seen {
+			r.regionDays[app] = len(d)
+		}
+		r.regionDay = day
+	}
+	out := map[string]risk.Regions{}
+	for _, s := range conns {
+		if s.Conns <= s.Blocked || s.IP == "" {
+			continue
+		}
+		c := e.geo.Lookup(s.IP)
+		if c.Name == "" {
+			continue
+		}
+		g, ok := out[s.App]
+		if !ok {
+			g = risk.Regions{Days: r.regionDays[s.App], Known: r.regionHist[s.App], Today: map[string][]string{}}
+		}
+		if ds := g.Today[c.Name]; len(ds) < 8 && !slices.Contains(ds, s.Dest) {
+			g.Today[c.Name] = append(ds, s.Dest)
+		}
+		out[s.App] = g
+	}
+	return out
 }
 
 func (e *Engine) riskOn() bool { return e.cfg.Bool(config.RiskEnabled, nil) }
@@ -139,14 +293,33 @@ func (e *Engine) runRisk(ctx context.Context) {
 	}
 	if e.risk.watch != nil {
 		in.DNS = e.risk.watch.Bursts()
+		in.Fails = e.risk.watch.Fails()
+	}
+	if e.risk.inbound != nil {
+		in.Attacks = e.risk.inbound.Attacks()
+	}
+	if in.Conns, err = e.netlog.Summaries(now.Add(-24 * time.Hour)); fail("summaries", err) {
+		return
+	}
+	in.Listeners = e.listeners(now)
+	in.Regions = e.regions(now, in.Conns)
+	if e.geo != nil {
+		in.Country = func(ip string) string { return e.geo.Lookup(ip).Name }
 	}
 	if ctx.Err() != nil {
 		return
 	}
 	out := risk.Analyze(in)
+	out.Findings = withPersist(out.Findings, e.persistFindings(now, in))
+	out.Findings = append(out.Findings, e.netFindings(in.Alerts)...)
+	out.Findings = append(out.Findings, e.trafficFindings(ctx, in.Alerts)...)
+	https := e.httpsSignals()
+	e.extraFindings(ctx, in, &out)
 	for _, f := range out.Flags {
 		var err error
 		switch {
+		case f.Remote != "":
+			_, err = e.netlog.FlagRemote(f.Remote, f.Flag, f.From)
 		case f.Flag == apitypes.FlagUpload:
 			_, err = e.netlog.FlagUploads(f.From, 5<<20)
 		case f.Flag == apitypes.FlagNoDNS:
@@ -164,6 +337,10 @@ func (e *Engine) runRisk(ctx context.Context) {
 	e.riskLoad()
 	if r.since == nil {
 		r.since = map[string]time.Time{}
+	}
+	sigs := append(netenv.Signals(out.Findings, func(id string) bool { return r.acks[id] }), https...)
+	if f, ok := netenv.Correlate(sigs); ok {
+		out.Findings = append(out.Findings, f)
 	}
 	live := map[string]bool{}
 	for i, f := range out.Findings {
@@ -208,16 +385,36 @@ func stripUpdated(r apitypes.RiskReport) apitypes.RiskReport {
 	return r
 }
 
-// startRisk analyses a minute after start, then every 15 minutes.
+// startRisk analyses a minute after start, then every 15 minutes, and
+// at once (at most every half minute) when someone probes from outside.
 func (e *Engine) startRisk() {
+	e.risk.kick = make(chan struct{}, 1)
+	e.risk.inbound = risk.NewInboundWatch(e.riskScale)
+	e.risk.inbound.OnAttack = func(a risk.Attack) {
+		e.log.Info("risk: inbound probe", "kind", a.Kind, "remote", a.Remote, "tries", a.Tries, "ports", a.NPorts)
+		select {
+		case e.risk.kick <- struct{}{}:
+		default:
+		}
+	}
 	e.tasks.Go("risk", func(ctx context.Context) error {
 		wait := time.Minute
+		last := time.Time{}
 		for {
 			select {
 			case <-ctx.Done():
 				return nil
 			case <-time.After(wait):
+			case <-e.risk.kick:
+				if d := 30*time.Second - time.Since(last); d > 0 {
+					select {
+					case <-ctx.Done():
+						return nil
+					case <-time.After(d):
+					}
+				}
 			}
+			last = time.Now()
 			e.runRisk(ctx)
 			wait = 15 * time.Minute
 		}

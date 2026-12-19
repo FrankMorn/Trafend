@@ -15,7 +15,7 @@ import (
 func TestPagesAgainstCore(t *testing.T) {
 	h := newHarness(t, true)
 	st := h.st
-	h.must("今天拦下的地址")
+	h.must("今日拦截地址")
 	// a slow machine (CI) may not have the simulator's traffic yet
 	h.until(15*time.Second, func() bool { return st.r.summary.ConnsToday > 0 && len(st.r.prompts) > 0 })
 	if st.r.summary.ConnsToday == 0 {
@@ -27,7 +27,7 @@ func TestPagesAgainstCore(t *testing.T) {
 	}
 	first := st.r.prompts[0]
 	h.must(first.AppName)
-	h.click("允许")
+	h.click("这次允许")
 	if st.r.prompts != nil && len(st.r.prompts) > 0 && st.r.prompts[0].ID == first.ID {
 		t.Fatal("prompt not answered")
 	}
@@ -38,7 +38,7 @@ func TestPagesAgainstCore(t *testing.T) {
 	for _, a := range apps {
 		if a.ID == first.AppID {
 			found = true
-			if a.State != apitypes.Allowed {
+			if a.State != apitypes.Undecided { // 这次允许: no lasting rule
 				t.Fatalf("answered app state %s", a.State)
 			}
 		}
@@ -60,12 +60,12 @@ func TestPagesAgainstCore(t *testing.T) {
 		t.Fatalf("prompts left: %d", len(st.r.prompts))
 	}
 
-	// 今天拦下的地址 → log filtered to blocked; the same counts as the summary
+	// 今日拦截地址 → log filtered to blocked; the same counts as the summary
 	st.loadSummary()
 	st.loadFlow()
 	h.settle()
 	blocked := st.r.summary.BlockedToday
-	h.click("今天拦下的地址")
+	h.click("今日拦截地址")
 	if st.route.page != "log" || st.lq.kind != 1 {
 		t.Fatalf("drill-down to log: %+v %+v", st.route, st.lq)
 	}
@@ -87,7 +87,7 @@ func TestPagesAgainstCore(t *testing.T) {
 	h.must("更多信息")
 	h.click("更多信息")
 	h.must("判定")
-	h.click("查看这个应用")
+	h.click("查看应用")
 	if st.route.page != "app" || st.route.appID != rec.AppID {
 		t.Fatalf("record → app: %+v", st.route)
 	}
@@ -110,7 +110,7 @@ func TestPagesAgainstCore(t *testing.T) {
 	// apps page, search, switch an app off
 	h.click("应用")
 	h.settle()
-	h.must("今天联过网的应用")
+	h.must("全部应用")
 	if len(st.appRows) == 0 {
 		t.Fatal("no apps listed")
 	}
@@ -134,7 +134,7 @@ func TestPagesAgainstCore(t *testing.T) {
 	h.click("设置")
 	h.settle()
 	h.must("保护强度")
-	h.must("替你查网址的服务商")
+	h.must("DNS 服务商")
 	h.must("高级")
 	h.click("宽松")
 	h.settle()
@@ -158,13 +158,13 @@ func TestPagesAgainstCore(t *testing.T) {
 
 	// pause and resume from home
 	h.click("概览")
-	h.click("暂停…")
+	h.click("保护开关") // off: asks for how long
 	h.click("15 分钟")
 	if !st.r.status.Paused {
 		t.Fatal("not paused")
 	}
 	h.must("保护已暂停")
-	h.click("恢复保护")
+	h.click("保护开关") // on again
 	if st.r.status.Paused {
 		t.Fatal("not resumed")
 	}
@@ -183,7 +183,7 @@ func TestWelcome(t *testing.T) {
 		t.Fatal("welcome did not finish")
 	}
 	h.settle()
-	h.must("今天拦下的地址")
+	h.must("今日拦截地址")
 }
 
 func TestBlockSiteFromAppPage(t *testing.T) {
@@ -256,7 +256,7 @@ func TestWeeklyText(t *testing.T) {
 	s := weeklyText(&apitypes.LogStats{Blocked: 1234, Reasons: []apitypes.LogCount{{Key: apitypes.ListAds, Count: 900}, {Key: apitypes.ListMalware, Count: 2}},
 		TopApps: []apitypes.LogCount{{Key: "c", Name: "Chrome", Count: 700}}},
 		&apitypes.LogStats{TopApps: []apitypes.LogCount{{Key: "w", Name: "微信", Count: 3210}}})
-	want := "过去 7 天拦下 1,234 次，其中广告和追踪 900 次、恶意网站 2 次。被拦最多的是 Chrome（700 次）。最爱联网的是 微信，连了 3,210 次。"
+	want := "过去 7 天拦截 1,234 次，其中广告和追踪 900 次、恶意网站 2 次。被拦截最多：Chrome（700 次）。联网最多：微信（3,210 次）。"
 	if s != want {
 		t.Errorf("got  %s\nwant %s", s, want)
 	}
@@ -281,17 +281,17 @@ func TestAgentsPage(t *testing.T) {
 	h.until(10*time.Second, func() bool { return len(st.r.agents) > 0 && len(st.r.agents[0].Places) >= 5 })
 	h.tt.SetSize(1120, 1400)
 	h.settle()
-	for _, s := range []string{"有 1 件事值得看一眼", "paste.example.net", "代码和对话发去了哪", "api.anthropic.com", "官方",
-		"智能体自己的上报", "http-intake.logs.us5.datadoghq.com", "在哪里用过", "shop"} {
+	for _, s := range []string{"有 1 项活动需要确认", "paste.example.net", "代码和对话的去向", "api.anthropic.com", "官方",
+		"智能体自身的上报", "http-intake.logs.us5.datadoghq.com", "使用位置", "shop"} {
 		h.must(s)
 	}
-	h.click("这是正常的")
+	h.click("标记为正常")
 	h.settle()
 	if !slices.Contains(st.prefs.AgentOK, "other|claude|paste.example.net") {
 		t.Fatalf("not remembered: %v", st.prefs.AgentOK)
 	}
-	h.must("都正常")
-	h.click("不让它发")
+	h.must("一切正常")
+	h.click("阻止发送")
 	h.until(5*time.Second, func() bool { h.settle(); return h.has("恢复") })
 	h.must("恢复")
 	h.click("shop")

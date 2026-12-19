@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-	"trafend.local/core/internal/platform/windivert"
+	"trafend.local/core/internal/platform/winfw"
 
 	"trafend.local/core/internal/api"
 	"trafend.local/core/internal/config"
@@ -72,24 +72,19 @@ func (e *Engine) ServeListener(ctx context.Context, ln net.Listener, verify func
 	return srv.Close
 }
 
-// WinDivert is the Windows interception layer, loading WinDivert.dll and
-// WinDivert64.sys from dir. Starting it needs administrator rights.
-func WinDivert(dir string) (platform.Interceptor, error) {
-	icpt, err := windivert.New(dir, nil)
+// WFP is the Windows interception layer, with no driver of Trafend's:
+// Windows' filtering engine blocks, kernel events (ETW) report connections
+// and bytes. It cannot hold a connection while the user decides; DNS goes
+// through the core's DNS server by a name resolution rule (the service's
+// part). Starting it needs administrator rights.
+func WFP() (platform.Interceptor, error) {
+	icpt, err := winfw.NewWFP(nil)
 	if err != nil {
 		return nil, err
 	}
 	return icpt, nil
 }
 
-// ErrNeedAdmin is returned (wrapped) by Start when the WinDivert driver
-// cannot be loaded without administrator rights.
-var ErrNeedAdmin = windivert.ErrNeedAdmin
-
-// ErrFilesMissing: WinDivert.dll or WinDivert64.sys is gone (usually an
-// antivirus quarantined it). ErrDriverBlocked: Windows or an antivirus
-// refused to load the driver.
-var (
-	ErrFilesMissing  = windivert.ErrFilesMissing
-	ErrDriverBlocked = windivert.ErrDriverBlocked
-)
+// ErrNeedAdmin is returned (wrapped) by Start without administrator
+// rights.
+var ErrNeedAdmin = winfw.ErrNeedAdmin

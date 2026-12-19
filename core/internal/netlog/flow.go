@@ -49,7 +49,10 @@ func (l *Log) Flow(live, replay bool) (apitypes.FlowMap, error) {
 	day := dayStart(now)
 	where, arg := `start >= ?`, day.UnixMilli()
 	if live {
-		where, arg = `(end = 0 OR end >= ?)`, now.Add(-time.Minute).UnixMilli()
+		// by the end index (an OR here reads the whole log)
+		where = `id IN (SELECT id FROM connections WHERE end = 0
+			UNION ALL SELECT id FROM connections WHERE end >= ?)`
+		arg = now.Add(-time.Minute).UnixMilli()
 		replay = false
 	}
 	rows, err := l.db.Query(`SELECT app_id, app_name, domain, remote_ip, verdict = 'block',
@@ -323,9 +326,9 @@ func top(nodes map[string]*apitypes.FlowNode, n int, others func(int) string, ou
 func destOf(domain, ip string) (key, name string) {
 	if domain == "" {
 		if a, err := netip.ParseAddr(ip); err == nil && (a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsMulticast()) {
-			return "@lan", l10n.T("家里或公司的局域网")
+			return "@lan", l10n.T("局域网")
 		}
-		return "@ip", l10n.T("没有网址的连接")
+		return "@ip", l10n.T("直连 IP")
 	}
 	domain = strings.TrimSuffix(strings.ToLower(domain), ".")
 	site, err := publicsuffix.EffectiveTLDPlusOne(domain)

@@ -5,6 +5,9 @@
 //	catalogtool keygen -key F              make a signing key pair: F (private, keep it
 //	                                       offline) and F.pub (goes into the program)
 //	catalogtool sign -key F [-dir D]       write manifest.sig for a release
+//	catalogtool telemetry -db F [-days N] [-min N]
+//	                                       list hosts in a copy of history.db that look like
+//	                                       telemetry and are not listed yet: leads to check
 package main
 
 import (
@@ -23,11 +26,14 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fail("usage: catalogtool manifest|keygen|sign [flags]")
+		fail("usage: catalogtool manifest|keygen|sign|telemetry [flags]")
 	}
 	fl := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
 	dir := fl.String("dir", "internal/catalog/data", "bundle folder")
 	keyFile := fl.String("key", "", "private key file")
+	db := fl.String("db", "", "a copy of history.db")
+	days := fl.Int("days", 7, "days of history to look at")
+	min := fl.Int("min", 3, "connections a host needs to be listed")
 	fl.Parse(os.Args[2:])
 	switch os.Args[1] {
 	case "manifest":
@@ -71,6 +77,8 @@ func main() {
 		sig := ed25519.Sign(ed25519.NewKeyFromSeed(raw), m)
 		check(os.WriteFile(filepath.Join(*dir, "manifest.sig"), sig, 0o644))
 		fmt.Println("signed")
+	case "telemetry":
+		telemetryLeads(*dir, *db, *days, *min)
 	default:
 		fail("unknown command " + os.Args[1])
 	}

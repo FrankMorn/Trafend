@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -37,6 +38,7 @@ import (
 	"trafend.local/core/internal/runtime"
 	"trafend.local/core/internal/status"
 	"trafend.local/core/internal/store"
+	"trafend.local/core/internal/telemetry"
 	"trafend.local/core/internal/verdict"
 	"trafend.local/core/pkg/apitypes"
 	"trafend.local/core/pkg/l10n"
@@ -95,6 +97,11 @@ type Engine struct {
 	geo      *geo.DB
 	priv     privacyState
 	risk     riskState
+	persist  persistState
+	expo     exposureState
+	extras   extrasState // camera and microphone, telemetry, leftovers (extras.go)
+	metered  meteredState
+	sched    scheduleState
 	pipe     *verdict.Pipeline
 	prompts  *prompt.Manager
 	netlog   *netlog.Log
@@ -104,6 +111,8 @@ type Engine struct {
 	icpt     platform.Interceptor
 	caps     platform.Capabilities
 	portal   netenv.Detector
+	net      netState     // the network watch (网络环境)
+	traffic  trafficState // system proxy and hosts file (流量劫持)
 	checker  status.SelfChecker
 	features features.Gate
 
@@ -120,6 +129,7 @@ type Engine struct {
 	autoAt      time.Time
 	autoBusy    bool
 	flows       map[uint64]*flowInfo
+	runs        *runChoices // once-answers, while the program runs
 	lastStatus  string
 	learnUntil  time.Time
 	stopped     bool // game mode: interception switched off
@@ -152,7 +162,7 @@ func New(opts Options) (*Engine, error) {
 		opts.Interceptor = platform.None{}
 	}
 	e := &Engine{opts: opts, log: opts.Logger, bus: runtime.NewBus(), icpt: opts.Interceptor,
-		flows: map[uint64]*flowInfo{}, selfCheck: "pending", features: features.All{}}
+		flows: map[uint64]*flowInfo{}, runs: newRunChoices(), selfCheck: "pending", features: features.All{}}
 	e.caps = e.icpt.Capabilities()
 	e.mgr.Log = e.log
 	e.mgr.Add(
@@ -216,7 +226,8 @@ func (e *Engine) loadCatalog() {
 	load := func(b catalog.Bundle) error {
 		return errors.Join(known.Load(b.Files["agents.json"]), lists.LoadCatalog(b.Files["lists.json"]),
 			privacy.LoadCatalog(b.Files["privacy.json"]), dns.LoadCatalog(b.Files["dns.json"]),
-			verdict.LoadCatalog(b.Files["dns.json"]), known.LoadApps(b.Files["apps.json"]))
+			verdict.LoadCatalog(b.Files["dns.json"]), known.LoadApps(b.Files["apps.json"]),
+			risk.LoadCatalog(b.Files["risk.json"]), telemetry.LoadCatalog(b.Files["telemetry.json"]))
 	}
 	if err := load(b); err != nil {
 		e.log.Warn("catalog: using the built-in one", "from", b.Source, "err", err)
@@ -351,6 +362,8 @@ func (e *Engine) startNetlog(context.Context) error {
 	e.netlog.Keep = func() int { return e.cfg.Int(config.HistoryKeepDays) }
 	e.startPrivacy()
 	e.startRisk()
+	e.startMetered()
+	e.startSchedules()
 	// countries of destinations, for the flow picture (downloaded monthly)
 	e.geo = geo.New(e.path("geo"), nil, e.log)
 	if e.opts.DataDir != "" {
@@ -427,6 +440,11 @@ func (e *Engine) startDNS(context.Context) error {
 	r.OnQuery = func(a apitypes.App, domain string) {
 		if e.riskOn() {
 			e.risk.watch.Observe(a, domain)
+		}
+	}
+	r.OnNoName = func(a apitypes.App, domain string) {
+		if e.riskOn() {
+			e.risk.watch.ObserveFail(a, domain)
 		}
 	}
 	if e.opts.SelfCheckByClients {
@@ -581,7 +599,7 @@ func (e *Engine) autoName(name string) string {
 	l := e.autoLatency
 	e.mu.Unlock()
 	if l > 0 {
-		return l10n.Tf("%s（自动选的，%d 毫秒）", name, l.Milliseconds())
+		return l10n.Tf("%s（自动选择，%d 毫秒）", name, l.Milliseconds())
 	}
 	return l10n.Tf("%s（自动）", name)
 }
@@ -693,6 +711,7 @@ func (e *Engine) startNetenv(context.Context) error {
 		e.selfCheck = "pending"
 		return nil
 	}
+	e.startNetEnv()
 	w := &netenv.Watcher{OnChange: e.networkChanged}
 	e.tasks.Go("netenv.watch", w.Run)
 	e.tasks.Go("netenv.first", func(ctx context.Context) error {
@@ -716,6 +735,7 @@ func (e *Engine) networkChanged() {
 		e.log.Warn("system DNS", "err", err)
 	}
 	e.pickDNS(ctx, true)
+	e.readNetwork(ctx)
 	e.checkPortal(ctx)
 	e.RunSelfCheck(ctx)
 }
@@ -772,14 +792,16 @@ func (e *Engine) Status() apitypes.Status {
 	if e.opts.NoNetwork {
 		ok = true
 	}
-	return status.Compute(status.Inputs{
+	st := status.Compute(status.Inputs{
 		Paused: paused, PausedUntil: until, Captive: e.portal.Last().Captive,
 		ListsReady: e.lists.Ready(), UpstreamOK: ok, UpstreamName: name, SelfCheck: sc,
 		Platform: e.caps.Name, Intercepting: e.caps.Name != "none",
-		AskNewApps: e.cfg.String(config.NewApps, nil) == "ask", Pending: len(e.prompts.List()),
+		AskNewApps: e.cfg.String(config.NewApps, nil) != "allow", Pending: len(e.prompts.List()),
 		DNSFallback: e.resolver.FallingBack(), LearningUntil: learnUntil, Stopped: stopped, StoppedUntil: stopUntil,
 		Problem: problem, ListsProblem: e.lists.Problem(time.Now()), FailOpens: e.failOpens(time.Now()),
 	})
+	st.Metered = e.meteredNow()
+	return st
 }
 
 func (e *Engine) publishStatus() {
@@ -922,18 +944,81 @@ func (e *Engine) learn(app apitypes.App) verdict.Result {
 			a.State, a.Learned = apitypes.Allowed, true
 		}
 	})
-	return verdict.Result{Verdict: apitypes.Allow, Reason: apitypes.Reason{Decider: apitypes.DeciderLearned, Text: l10n.T("刚安装 Trafend 时自动允许")}}
+	return verdict.Result{Verdict: apitypes.Allow, Reason: apitypes.Reason{Decider: apitypes.DeciderLearned, Text: l10n.T("熟悉期自动允许")}}
+}
+
+// autoAllow: why an undecided app is allowed without asking, or "": its
+// developer is one the user trusts, or the setting allows what the
+// advice says to allow (signed by a known publisher, installed by its
+// signer, from the Store, a system component).
+func (e *Engine) autoAllow(a apitypes.App) string {
+	if a.State != apitypes.Undecided || a.System || strings.HasPrefix(a.ID, apps.DevPrefix) {
+		return ""
+	}
+	if a.TeamID != "" && e.trusted(a.TeamID) {
+		return l10n.N("受信任的开发者")
+	}
+	if e.cfg.String(config.NewApps, nil) == "verified" {
+		if adv, why := prompt.Advise(a); adv == "allow" {
+			return why
+		}
+	}
+	return ""
+}
+
+// allowAuto allows an app on its own and marks it, with why, so the user
+// can see it and change it.
+func (e *Engine) allowAuto(app apitypes.App, why string) verdict.Result {
+	e.apps.Update(app.ID, func(a *apitypes.App) {
+		if a.State == apitypes.Undecided {
+			a.State, a.Auto = apitypes.Allowed, why
+		}
+	})
+	return verdict.Result{Verdict: apitypes.Allow, Reason: apitypes.Reason{Decider: apitypes.DeciderAuto, Text: l10n.Tf("自动允许：%s", apps.SayAuto(why))}}
+}
+
+// trustKey keeps the developers the user trusts (signers, one per line).
+const trustKey = "trust.signers"
+
+func (e *Engine) trustList() []string {
+	var out []string
+	for _, s := range strings.Split(e.apps.KV(trustKey), "\n") {
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func (e *Engine) trusted(signer string) bool { return slices.Contains(e.trustList(), signer) }
+
+// setTrust adds or removes a developer; trusting one allows the questions
+// open about its programs at once.
+func (e *Engine) setTrust(signer string, trust bool) []string {
+	list := slices.DeleteFunc(e.trustList(), func(s string) bool { return s == signer })
+	if trust {
+		list = append(list, signer)
+	}
+	e.apps.SetKV(trustKey, strings.Join(list, "\n"))
+	if trust {
+		for _, p := range e.prompts.List() {
+			if a, ok := e.apps.Get(p.AppID); ok && a.TeamID == signer {
+				e.apps.Update(a.ID, func(a *apitypes.App) { a.Auto = l10n.N("受信任的开发者") })
+				e.prompts.Answer(p.ID, apitypes.DecideAllow)
+			}
+		}
+	}
+	return list
 }
 
 // ---- game mode ----
 
 // StopInterception switches interception off entirely for d (0: until
-// resumed): no packet passes through Trafend, and the WinDivert driver is
-// no longer in use, for games whose anti-cheat refuses it. Only
-// restartable interceptors can.
+// resumed): Trafend's filters are gone and it watches no connection, for
+// games whose anti-cheat dislikes it. Only restartable interceptors can.
 func (e *Engine) StopInterception(d time.Duration) error {
 	if _, ok := e.icpt.(platform.Restartable); !ok {
-		return apiError("unsupported", "%s", l10n.T("这个平台不能完全停止拦截，请用暂停"))
+		return apiError("unsupported", "%s", l10n.T("此平台不支持完全停止拦截，请使用暂停"))
 	}
 	e.mu.Lock()
 	if e.stopTimer != nil {
@@ -1024,7 +1109,68 @@ func (e *Engine) Resume() {
 type handler struct{ e *Engine }
 
 func (h handler) NewFlow(f platform.Flow) platform.Decision { return h.e.newFlow(f) }
-func (h handler) FlowStats(id uint64, in, out int64)        { h.e.netlog.Bytes(id, in, out) }
+func (h handler) Prejudge(p *platform.Process) bool         { return h.e.prejudge(p) }
+func (h handler) BlockInbound(p *platform.Process) bool     { return h.e.blockInbound(p) }
+func (h handler) InboundDropped(remote, local netip.AddrPort, proto string) {
+	h.e.inboundSeen(remote, local, proto, true)
+}
+
+// blockInbound: are connections coming in to this program stopped? As
+// the pipeline says for an inbound flow: system components never, denied
+// apps always, others by the setting (the app's own, else the global one).
+func (e *Engine) blockInbound(p *platform.Process) bool {
+	if p == nil || p.Path == "" || e.isPaused() {
+		return false
+	}
+	a := e.apps.Peek(p)
+	if a.System || a.ID == apps.SelfID {
+		return false
+	}
+	// a denied app is stopped both ways
+	// on a public network, when the user keeps that setting on
+	return a.State == apitypes.Denied || e.cfg.Bool(config.BlockInbound, a.Overrides) || e.netTight()
+}
+
+// prejudge: would every connection of this program, just started, be
+// stopped — it is denied, or undecided and would be asked about? Then a
+// platform that cannot hold connections stops them before the first
+// leaves (platform.Prejudger).
+func (e *Engine) prejudge(p *platform.Process) bool {
+	if p == nil || p.Path == "" || e.pipe == nil || e.isPaused() {
+		return false
+	}
+	a := e.apps.Peek(p)
+	if a.State == apitypes.Denied && !a.System && a.ID != apps.SelfID {
+		return true
+	}
+	if e.timedStops(a) {
+		return true // a schedule's period or metered pausing
+	}
+	if m := e.cfg.String(config.NewApps, nil); m != "ask" && m != "verified" {
+		return false
+	}
+	if e.autoAllow(a) != "" {
+		return false
+	}
+	if a.State != apitypes.Undecided || a.System || a.ID == apps.SelfID || strings.HasPrefix(a.ID, apps.DevPrefix) {
+		return false // dev tools: developer mode lets some of their connections through
+	}
+	if (e.learning() && e.learnable(p)) || e.allowedLauncher(p) != "" {
+		return false
+	}
+	if allow, ok := e.runs.get(a.ID, nil); ok {
+		return !allow
+	}
+	return true
+}
+
+// release tells a platform that stops apps ahead that the app may connect.
+func (e *Engine) release(path string) {
+	if r, ok := e.interceptor().(platform.AppReleaser); ok && path != "" {
+		r.ReleaseApp(path)
+	}
+}
+func (h handler) FlowStats(id uint64, in, out int64) { h.e.netlog.Bytes(id, in, out) }
 func (h handler) FlowClosed(id uint64) {
 	h.e.netlog.End(id)
 	h.e.mu.Lock()
@@ -1052,6 +1198,12 @@ func (e *Engine) newFlow(f platform.Flow) platform.Decision {
 	} else {
 		app, _ = e.apps.Resolve(f.Proc)
 	}
+	if app.ID == apps.SystemID && (f.Remote.Port() == apps.DeliveryPort || f.Inbound && f.Local.Port() == apps.DeliveryPort) {
+		// Delivery Optimization sharing updates: shown as its own
+		if d, ok := e.apps.Get(apps.DeliveryID); ok {
+			app = d
+		}
+	}
 	s := verdict.Subject{App: app, Kind: "flow", Inbound: f.Inbound, Protocol: f.Protocol,
 		Domain: f.RemoteHost, IP: f.Remote.Addr(), Port: int(f.Remote.Port()), Self: f.Self}
 	if s.Domain == "" {
@@ -1076,6 +1228,11 @@ func (e *Engine) newFlow(f platform.Flow) platform.Decision {
 	if f.Proc != nil {
 		conn.Cmdline, conn.Dir, conn.StartedBy = f.Proc.Cmdline, f.Proc.Dir, f.Proc.StartedBy
 	}
+	if f.Inbound && !f.Self && (res.Verdict == apitypes.Allow || !e.reportsDrops()) {
+		// scans and password guessing: what a firewall stopped the
+		// platform reports itself (InboundDropped)
+		e.inboundSeen(f.Remote, f.Local, f.Protocol, res.Verdict == apitypes.Block)
+	}
 	if f.Self || res.Reason.Decider == apitypes.DeciderInternal && s.IP.IsLoopback() {
 		// not worth a log line
 		if res.Verdict == apitypes.Block {
@@ -1083,9 +1240,21 @@ func (e *Engine) newFlow(f platform.Flow) platform.Decision {
 		}
 		return platform.Allow
 	}
+	if res.Verdict == apitypes.Ask {
+		if allow, ok := e.runs.get(app.ID, f.Proc); ok {
+			res.Verdict, res.Reason = runReason(allow)
+			conn.Verdict, conn.Reason = res.Verdict, res.Reason
+		}
+	}
 	if res.Verdict == apitypes.Ask && e.learning() && e.learnable(f.Proc) {
 		res = e.learn(app)
 		conn.Verdict, conn.Reason = res.Verdict, res.Reason
+	}
+	if res.Verdict == apitypes.Ask {
+		if why := e.autoAllow(app); why != "" {
+			res = e.allowAuto(app, why)
+			conn.Verdict, conn.Reason = res.Verdict, res.Reason
+		}
 	}
 	switch res.Verdict {
 	case apitypes.Block:
@@ -1113,6 +1282,12 @@ func (e *Engine) ask(f platform.Flow, s verdict.Subject, conn apitypes.Connectio
 	by := e.allowedLauncher(f.Proc)
 	apply := func(o prompt.Outcome) platform.Decision {
 		v, r := outcomeVerdict(o)
+		if o.Decision == apitypes.DecideOnce || o.Decision == apitypes.DecideDenyOnce {
+			e.runs.set(s.App.ID, o.Decision == apitypes.DecideOnce, f.Proc)
+		}
+		if (o.Decision == apitypes.DecideOnce || o.Decision == apitypes.DecideAllow) && f.Proc != nil {
+			e.release(f.Proc.Path)
+		}
 		if o.Decision == "" && by != "" {
 			v, r = apitypes.Allow, launcherReason(by)
 		}
@@ -1160,32 +1335,36 @@ func (e *Engine) ask(f platform.Flow, s verdict.Subject, conn apitypes.Connectio
 		e.netlog.SetVerdict(f.ID, apitypes.Allow, launcherReason(by))
 		return platform.Allow
 	}
-	e.netlog.SetVerdict(f.ID, apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPromptMiss, Text: l10n.T("等你决定，这次先拦下")})
+	e.netlog.SetVerdict(f.ID, apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPromptMiss, Text: l10n.T("待决定，本次已拦截")})
 	return platform.Drop
 }
 
 func outcomeVerdict(o prompt.Outcome) (apitypes.Verdict, apitypes.Reason) {
 	switch o.Decision {
 	case apitypes.DecideAllow:
-		return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: l10n.T("你允许了它")}
+		return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: l10n.T("已始终允许")}
 	case apitypes.DecideOnce:
-		return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: l10n.T("你允许了这一次")}
+		return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: l10n.T("已允许这一次")}
 	case apitypes.DecideDeny:
-		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderAppOff, Text: l10n.T("你拒绝了它")}
+		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderAppOff, Text: l10n.T("已始终拒绝")}
 	case apitypes.DecideDenyOnce:
-		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: l10n.T("你拒绝了这一次")}
+		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPrompt, Text: l10n.T("已拒绝这一次")}
 	case "switch":
 		if o.Allow {
 			return apitypes.Allow, apitypes.Reason{Decider: apitypes.DeciderDefault, Text: l10n.T("已放行")}
 		}
-		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderAppOff, Text: l10n.T("你关闭了它的联网")}
+		return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderAppOff, Text: l10n.T("已拒绝联网")}
 	}
-	return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPromptMiss, Text: l10n.T("没等到你的回答，这次先拦下")}
+	return apitypes.Block, apitypes.Reason{Decider: apitypes.DeciderPromptMiss, Text: l10n.T("询问超时，本次已拦截")}
 }
 
 // appChanged closes the app's prompt and re-judges its live connections.
 func (e *Engine) appChanged(a apitypes.App) {
+	if a.State == apitypes.Allowed {
+		e.release(a.Path)
+	}
 	if a.State != apitypes.Undecided {
+		e.runs.clear(a.ID)
 		e.prompts.Drop(a.ID, a.State == apitypes.Allowed)
 	}
 	e.rejudge(func(fi *flowInfo) bool { return fi.subject.App.ID == a.ID }, func(fi *flowInfo) { fi.subject.App = a })
@@ -1274,7 +1453,7 @@ func init() {
 	config.Validators[config.DNSCustom] = func(s string) error {
 		for _, raw := range strings.Fields(s) {
 			if _, err := dns.ParseUpstream(raw); err != nil {
-				return errors.New(l10n.Tf("DNS 地址 %q 不对：%v", raw, err))
+				return errors.New(l10n.Tf("DNS 地址 %q 无效：%v", raw, err))
 			}
 		}
 		return nil

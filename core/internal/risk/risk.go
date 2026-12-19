@@ -49,16 +49,32 @@ type Inputs struct {
 	Embedded func(path string) bool
 	// Alerts is the setting: "few", "normal" or "many".
 	Alerts string
+
+	// Conns sums each app's outgoing connections of the last 24 hours by
+	// place and port.
+	Conns []netlog.Summary
+	// Listeners are programs accepting connections from other devices,
+	// with when each was first seen doing so.
+	Listeners []Listener
+	// Regions are the countries each app reached, before and today.
+	Regions map[string]Regions
+	// Fails are apps looking up many names that do not exist.
+	Fails []FailBurst
+	// Attacks are scans and login guessing from outside.
+	Attacks []Attack
+	// Country names an address's country or region.
+	Country func(ip string) string
 }
 
 // Flag asks for an app's connections to be flagged: to these places
 // (all when Dests is nil), or made with these TLS fingerprints.
 type Flag struct {
-	App   string
-	Dests []string
-	JA4s  []string
-	Flag  string
-	From  time.Time
+	App    string
+	Remote string // connections that came in from this address
+	Dests  []string
+	JA4s   []string
+	Flag   string
+	From   time.Time
 }
 
 // Output is what an analysis found.
@@ -207,19 +223,19 @@ func Analyze(in Inputs) Output {
 		}
 		level := "info"
 		ev := []string{l10n.Tf("去向：%s", h.Beacon),
-			l10n.Tf("这些连接过去 24 小时上传 %s，下载 %s", Size(h.BeaconOut), Size(h.BeaconIn))}
+			l10n.Tf("这些连接 24 小时内上传 %s，下载 %s", Size(h.BeaconOut), Size(h.BeaconIn))}
 		if h.NightOut >= 20*mb {
-			ev = append(ev, l10n.Tf("深夜 0–6 点还上传了 %s", Size(h.NightOut)))
+			ev = append(ev, l10n.Tf("深夜 0–6 点上传 %s", Size(h.NightOut)))
 			level = "notice"
 		}
 		if unsigned(a) {
-			ev = append(ev, l10n.T("没有数字签名"))
+			ev = append(ev, l10n.T("无数字签名"))
 			level = "notice"
 		}
 		add(apitypes.RiskFinding{ID: "beacon:" + a.ID, Kind: "beacon", Level: level, AppID: a.ID, AppName: a.Name, Path: a.Path, Domain: h.Beacon,
-			Title:  l10n.Tf("每 %s往同一个地址发一次数据", Every(h.BeaconGap)),
-			Detail: l10n.Tn(h.BeaconN, "%s · 过去 24 小时 %d 次", h.Beacon, h.BeaconN), Evidence: ev, Chart: "hours", Series: hourly(h.BeaconHours),
-			Advice: l10n.T("很多软件会定时检查更新、同步状态，这本身正常。认识它就点「没问题」；不认识，可以关掉它的联网，看看有没有东西坏掉。")})
+			Title:  l10n.Tf("每 %s向同一地址发送数据", Every(h.BeaconGap)),
+			Detail: l10n.Tn(h.BeaconN, "%s · 24 小时内 %d 次", h.Beacon, h.BeaconN), Evidence: ev, Chart: "hours", Series: hourly(h.BeaconHours),
+			Advice: l10n.T("常见于检查更新或同步数据。如不熟悉此应用，请先核实来源，再决定是否限制联网。")})
 		out.Flags = append(out.Flags, Flag{App: a.ID, Dests: []string{h.Beacon}, Flag: apitypes.FlagBeat, From: in.Now.Add(-24 * time.Hour)})
 	}
 
@@ -238,10 +254,10 @@ func Analyze(in Inputs) Output {
 			// no usual yet: only a plain lopsided upload by an unknown program
 			if h := habitOf(in.Habits, id); unsigned(a) && !known.Ordinary(a.Name, a.Path) && float64(h.Out) >= 50*mb*m && h.Out >= 3*h.In {
 				add(apitypes.RiskFinding{ID: "upload:" + id, Kind: "upload", Level: "info", AppID: id, AppName: a.Name, Path: a.Path,
-					Title:    l10n.Tf("过去 24 小时上传了 %s", Size(h.Out)),
-					Detail:   l10n.Tf("只下载了 %s，还不知道它平时怎样", Size(h.In)),
-					Evidence: []string{l10n.T("没有数字签名")}, Chart: "series", Series: series(b.DailyOut),
-					Advice: l10n.T("备份、同步、上传视频也会这样。认识它就点「没问题」。")})
+					Title:    l10n.Tf("24 小时内上传 %s", Size(h.Out)),
+					Detail:   l10n.Tf("仅下载 %s，尚无历史数据可比", Size(h.In)),
+					Evidence: []string{l10n.T("无数字签名")}, Chart: "series", Series: series(b.DailyOut),
+					Advice: l10n.T("常见于备份、同步或上传视频。如不熟悉此应用，请先核实来源，再决定是否限制联网。")})
 				flagUploads = true
 			}
 			continue
@@ -257,12 +273,12 @@ func Analyze(in Inputs) Output {
 		}
 		ev := []string{l10n.Tf("今天上传 %s，平时一天约 %s", Size(up), Size(b.TypicalOut))}
 		if n := night[id]; n >= 20*mb {
-			ev = append(ev, l10n.Tf("其中深夜 0–6 点上传了 %s", Size(n)))
+			ev = append(ev, l10n.Tf("其中深夜 0–6 点上传 %s", Size(n)))
 		}
 		add(apitypes.RiskFinding{ID: "upload:" + id, Kind: "upload", Level: level, AppID: id, AppName: a.Name, Path: a.Path,
-			Title:  l10n.Tf("今天上传了 %s", Size(up)),
-			Detail: l10n.Tf("平时一天约 %s", Size(b.TypicalOut)), Evidence: ev, Chart: "series", Series: series(b.DailyOut),
-			Advice: l10n.T("如果你今天用它备份、同步或者传了大文件，这很正常。没有的话，看看它最近连了哪里。")})
+			Title:  l10n.Tf("今日上传 %s", Size(up)),
+			Detail: l10n.Tf("平时每天约 %s", Size(b.TypicalOut)), Evidence: ev, Chart: "series", Series: series(b.DailyOut),
+			Advice: l10n.T("如今天用它备份、同步或传输大文件，属正常情况；否则请查看它最近连接的地址。")})
 		flagUploads = true
 	}
 	if flagUploads {
@@ -284,10 +300,10 @@ func Analyze(in Inputs) Output {
 			level = "notice"
 		}
 		add(apitypes.RiskFinding{ID: "newplaces:" + id, Kind: "newplaces", Level: level, AppID: id, AppName: a.Name, Path: a.Path,
-			Title:    l10n.Tn(n, "今天连了 %d 个以前没去过的地方", n),
-			Detail:   l10n.Tn(b.Places, "平时一天连 %d 个地方", b.Places),
+			Title:    l10n.Tn(n, "今日连接了 %d 个新去向", n),
+			Detail:   l10n.Tn(b.Places, "平时每天 %d 个", b.Places),
 			Evidence: b.NewPlaces[:min(n, 8)],
-			Advice:   l10n.T("更新之后、换了新功能时常会这样。地址看着陌生又奇怪，可以关掉它的联网再观察。")})
+			Advice:   l10n.T("可能是更新后启用了新服务。地址陌生时，可先限制联网再观察。")})
 		var dests []string
 		for _, s := range b.NewPlaces {
 			dests = append(dests, places[id][HistoryDays][s]...)
@@ -303,10 +319,10 @@ func Analyze(in Inputs) Output {
 		}
 		add(apitypes.RiskFinding{ID: "dnsdata:" + d.AppID + ":" + d.Domain, Kind: "dnsdata", Level: "notice",
 			AppID: d.AppID, AppName: a.Name, Path: a.Path,
-			Title:    l10n.Tf("大量古怪的 DNS 查询发往 %s", d.Domain),
-			Detail:   l10n.Tn(d.Count, "1 小时内查了 %d 个又长又乱的名字", d.Count),
+			Title:    l10n.Tf("大量异常 DNS 查询发往 %s", d.Domain),
+			Detail:   l10n.Tn(d.Count, "1 小时内查询了 %d 个冗长、随机的域名", d.Count),
 			Evidence: d.Examples,
-			Advice:   l10n.T("有的安全软件和网络服务也会这样查询；但这也是把数据藏在 DNS 里悄悄传出去的常见手法。认识这个网站就点「没问题」。")})
+			Advice:   l10n.T("部分安全软件会这样查询，但此方式也可用于经 DNS 外传数据。认识该网站可确认正常。")})
 	}
 
 	// ⑤ connections that skip the system DNS: browsers and well-known
@@ -317,10 +333,10 @@ func Analyze(in Inputs) Output {
 			continue
 		}
 		add(apitypes.RiskFinding{ID: "nodns:" + id, Kind: "nodns", Level: "info", AppID: id, AppName: a.Name, Path: a.Path,
-			Title:    l10n.Tn(n, "今天有 %d 次绕过系统 DNS 直接联网", n),
-			Detail:   l10n.T("它用自己的办法找到了地址（自带的加密 DNS，或写死的地址）"),
+			Title:    l10n.Tn(n, "今日 %d 次绕过系统 DNS 联网", n),
+			Detail:   l10n.T("使用自带的加密 DNS 或内置地址"),
 			Evidence: in.NoDNSNames[id],
-			Advice:   l10n.T("Trafend 的网站拦截靠 DNS，绕过 DNS 的连接只能按应用管。认识它就没关系。")})
+			Advice:   l10n.T("域名规则对这类连接无效，只能按应用管理。认识此应用一般无需处理。")})
 		out.Flags = append(out.Flags, Flag{App: id, Flag: apitypes.FlagNoDNS, From: dayStart(in.Now)})
 	}
 
@@ -356,12 +372,14 @@ func Analyze(in Inputs) Output {
 		b.BrowserLike = true
 		out.Behavior[id] = b
 		add(apitypes.RiskFinding{ID: "browserlike:" + id, Kind: "browserlike", Level: "info", AppID: id, AppName: a.Name, Path: a.Path,
-			Title:    l10n.T("没有签名，联网时却装成浏览器"),
-			Detail:   l10n.Tn(n, "过去 24 小时 %d 次连接的加密握手和本机浏览器完全相同", n),
-			Evidence: []string{l10n.Tf("握手指纹：%s", strings.Join(same, l10n.T("、")))},
-			Advice:   l10n.T("用浏览器内核做的小工具也会这样，一般没事。不认识它的话要小心：这是混进正常网页流量的常见手法。")})
+			Title:    l10n.T("无签名程序模仿浏览器联网"),
+			Detail:   l10n.Tn(n, "24 小时内 %d 次连接的 TLS 握手与本机浏览器相同", n),
+			Evidence: []string{l10n.Tf("TLS 指纹（JA4）：%s", strings.Join(same, l10n.T("、")))},
+			Advice:   l10n.T("基于浏览器内核的工具也会如此。如不熟悉此应用需留意：此方式也可用于混入正常网页流量。")})
 		out.Flags = append(out.Flags, Flag{App: id, JA4s: same, Flag: apitypes.FlagBrowserLike, From: in.Now.Add(-24 * time.Hour)})
 	}
+
+	more(in, &out, add, app, m)
 
 	// the app's own findings, for its page
 	for _, f := range out.Findings {

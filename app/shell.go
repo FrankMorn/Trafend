@@ -23,9 +23,9 @@ type navEntry struct {
 var navItems = []navEntry{
 	{"home", l10n.N("概览"), lucide.House},
 	{"apps", l10n.N("应用"), lucide.LayoutGrid},
-	{"log", l10n.N("记录"), lucide.ScrollText},
+	{"log", l10n.N("网络活动"), lucide.ScrollText},
 	{"agents", l10n.N("智能体网控"), lucide.SquareTerminal},
-	{"privacy", l10n.N("隐私体检"), lucide.ScanEye},
+	{"privacy", l10n.N("安全体检"), lucide.ScanEye},
 	{"settings", l10n.N("设置"), lucide.Settings},
 }
 
@@ -88,7 +88,7 @@ func (st *state) statusDot(tk *theme.Tokens) (ui.Color, string) {
 	case s.Paused:
 		return tk.Warning, l10n.T("已暂停")
 	case s.Level == "red":
-		return tk.Error, l10n.T("有问题")
+		return tk.Error, l10n.T("异常")
 	case s.Level == "yellow":
 		return tk.Warning, l10n.T("需要注意")
 	}
@@ -131,6 +131,9 @@ func (st *state) sidebar(c *ui.Context, tk *theme.Tokens) {
 	active := st.route.page
 	if active == "app" {
 		active = "apps"
+	}
+	if active == "diagnose" {
+		active = "log"
 	}
 	layout.DraggableSideNav(c, &st.navW, &st.navOpen, layout.DraggableSideNavProps{
 		MinWidth: 56,
@@ -208,6 +211,8 @@ func (st *state) content(c *ui.Context, tk *theme.Tokens) {
 						st.privacyPage(c, tk)
 					case "agents":
 						st.agentsPage(c, tk)
+					case "diagnose":
+						st.diagnosePage(c, tk)
 					default:
 						st.homePage(c, tk)
 					}
@@ -223,8 +228,8 @@ func (st *state) disconnected(c *ui.Context, tk *theme.Tokens) {
 		if desc == "" {
 			desc = l10n.T("正在连接…")
 		}
-		display.Empty(c, display.EmptyProps{Icon: lucide.Unplug(), Title: l10n.T("没有连上 Trafend 核心"), Description: desc})
-		ui.Text(c, l10n.T("核心负责过滤网络。它没有运行时，网络照常可用，只是不受保护。")).FontSize(13).TextColor(tk.TextTertiary)
+		display.Empty(c, display.EmptyProps{Icon: lucide.Unplug(), Title: l10n.T("未连接 Trafend 核心"), Description: desc})
+		ui.Text(c, l10n.T("核心未运行时网络照常可用，但不受保护。")).FontSize(13).TextColor(tk.TextTertiary)
 		if action.Button(c, l10n.T("重新连接"), action.ButtonProps{Variant: action.Filled, Size: theme.Small}).Clicked() {
 			st.r.connErr = l10n.T("正在连接…")
 			go st.connect(false, 0)
@@ -236,7 +241,7 @@ func (st *state) disconnected(c *ui.Context, tk *theme.Tokens) {
 func (st *state) header(c *ui.Context, tk *theme.Tokens) {
 	switch st.route.page {
 	case "apps":
-		dotTabs(c, tk, &st.aq.tab, map[int]int{3: len(st.r.prompts)}, l10n.T("全部"), l10n.T("已允许"), l10n.T("已阻止"), l10n.T("待决定"))
+		dotTabs(c, tk, &st.aq.tab, map[int]int{3: len(st.r.prompts)}, l10n.T("全部"), l10n.T("已允许"), l10n.T("已拒绝"), l10n.T("待决定"))
 	case "log":
 		dotTabs(c, tk, &st.lq.kind, nil, l10n.T("全部"), l10n.T("仅拦截"), l10n.T("已放行"), l10n.T("值得留意"))
 	case "agents":
@@ -245,6 +250,11 @@ func (st *state) header(c *ui.Context, tk *theme.Tokens) {
 		if st.agRange != before {
 			st.loadAgents()
 		}
+	case "diagnose":
+		nav.Breadcrumb(c, nav.BreadcrumbProps{Items: []nav.BreadcrumbItem{
+			{Title: navLabel("log"), OnClick: func() { st.goTo(route{page: "log"}) }},
+			{Title: l10n.T("网络诊断")},
+		}}).PaddingX(4)
 	case "app":
 		name := st.r.detail.Name
 		if name == "" {
@@ -311,6 +321,7 @@ func page(c *ui.Context, width, top float32, body func()) {
 func section(c *ui.Context, tk *theme.Tokens, title, count string, extra func()) {
 	ui.Row(c).Gap(6).Height(24).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, title).FontSize(12).LineHeight(18.0 / 12).FontWeight(600).LetterSpacing(0.48).TextColor(tk.TextSecondary)
+		helpMark(c, tk, title)
 		if count != "" {
 			ui.Row(c).MinWidth(20).Height(18).PaddingX(5).Radius(5).Background(tk.FillTertiary).Center().Children(func() {
 				ui.Text(c, count).FontSize(12).LineHeight(1).FontWeight(500).FontFeatures("tnum").TextColor(tk.TextTertiary)
@@ -504,7 +515,7 @@ func statCard(c *ui.Context, tk *theme.Tokens, stats ...stat) {
 						ui.Icon(c, lucide.ChevronRight()).FontSize(12).TextColor(tk.TextQuaternary)
 					}
 				})
-				ui.Text(c, s.value).FontSize(24).FontWeight(600).FontFeatures("tnum")
+				ui.Text(c, s.value).FontSize(28).FontWeight(600).FontFeatures("tnum")
 				ui.Text(c, s.sub).FontSize(12).TextColor(tk.TextTertiary).SingleLine()
 			})
 			if s.onClick != nil && col.Clicked() {

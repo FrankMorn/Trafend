@@ -38,13 +38,15 @@ type DNSWatch struct {
 	mu    sync.Mutex
 	start time.Time
 	cur   map[burstKey]*burst
-	last  []DNSBurst // the previous hour's bursts
+	last  []DNSBurst        // the previous hour's bursts
+	fails map[string]*burst // app → sites whose names did not exist
+	lastF []FailBurst
 	now   func() time.Time
 }
 
 // NewDNSWatch makes an empty watch.
 func NewDNSWatch() *DNSWatch {
-	return &DNSWatch{cur: map[burstKey]*burst{}, now: time.Now}
+	return &DNSWatch{cur: map[burstKey]*burst{}, fails: map[string]*burst{}, now: time.Now}
 }
 
 // Observe notes a name an app looked up.
@@ -86,8 +88,8 @@ func (w *DNSWatch) roll() {
 	if now.Sub(w.start) < time.Hour {
 		return
 	}
-	w.last = w.bursts()
-	w.start, w.cur = now, map[burstKey]*burst{}
+	w.last, w.lastF = w.bursts(), w.failBursts()
+	w.start, w.cur, w.fails = now, map[burstKey]*burst{}, map[string]*burst{}
 }
 
 func (w *DNSWatch) bursts() []DNSBurst {
@@ -148,4 +150,74 @@ func entropy(s string) float64 {
 		}
 	}
 	return h
+}
+
+// FailBurst is one app looking up many names, under many different
+// sites, that do not exist, within an hour: how malware that makes up
+// its server's name (a domain generation algorithm) looks for it.
+type FailBurst struct {
+	AppID, AppName string
+	Sites          int
+	Examples       []string
+}
+
+// FailMin is how many different sites with names that do not exist in an
+// hour make a burst.
+const FailMin = 25
+
+// ObserveFail notes a name an app looked up that does not exist.
+func (w *DNSWatch) ObserveFail(app apitypes.App, domain string) {
+	s, err := publicsuffix.EffectiveTLDPlusOne(domain)
+	if err != nil || lists.Popular(s) {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.roll()
+	b := w.fails[app.ID]
+	if b == nil {
+		if len(w.fails) > 2000 {
+			return
+		}
+		b = &burst{name: app.Name, names: map[string]struct{}{}}
+		w.fails[app.ID] = b
+	}
+	if len(b.names) >= 500 {
+		return
+	}
+	if _, ok := b.names[s]; !ok {
+		b.names[s] = struct{}{}
+		if len(b.examples) < 4 {
+			b.examples = append(b.examples, domain)
+		}
+	}
+}
+
+func (w *DNSWatch) failBursts() []FailBurst {
+	var out []FailBurst
+	for id, b := range w.fails {
+		if len(b.names) >= FailMin {
+			out = append(out, FailBurst{AppID: id, AppName: b.name, Sites: len(b.names), Examples: b.examples})
+		}
+	}
+	slices.SortFunc(out, func(a, b FailBurst) int { return strings.Compare(a.AppID, b.AppID) })
+	return out
+}
+
+// Fails lists the failure bursts of this hour and the last.
+func (w *DNSWatch) Fails() []FailBurst {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.roll()
+	out := slices.Clone(w.lastF)
+	for _, b := range w.failBursts() {
+		if i := slices.IndexFunc(out, func(x FailBurst) bool { return x.AppID == b.AppID }); i >= 0 {
+			if b.Sites > out[i].Sites {
+				out[i] = b
+			}
+			continue
+		}
+		out = append(out, b)
+	}
+	return out
 }

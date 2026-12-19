@@ -81,20 +81,20 @@ func (st *state) checkUpdate(byHand bool) {
 			u.checking, u.checkAt = false, time.Now()
 			if err != nil {
 				log.Printf("update check: %v", err)
-				u.err = l10n.T("没能检查更新，请检查网络后再试")
+				u.err = l10n.T("检查更新失败，请检查网络连接")
 				if byHand {
-					st.toast(l10n.T("没能检查更新"), l10n.T("请检查网络后再试"))
+					st.toast(l10n.T("检查更新失败"), l10n.T("请检查网络连接"))
 				}
 				return
 			}
 			u.found = found
 			switch {
 			case found == nil && byHand:
-				st.toast(l10n.T("已经是最新版本"), "Trafend "+mygo.App.Version())
+				st.toast(l10n.T("已是最新版本"), "Trafend "+mygo.App.Version())
 			case found != nil && u.notified != found.Version:
 				u.notified = found.Version
-				mygo.NewNotification(mygo.NotificationOptions{ID: "update", Title: l10n.Tf("Trafend %s 可以更新了", found.Version),
-					Body: l10n.T("打开 Trafend，点「更新并重启」，只需几秒。"), Silent: true}).Show()
+				mygo.NewNotification(mygo.NotificationOptions{ID: "update", Title: l10n.Tf("Trafend %s 可用", found.Version),
+					Body: l10n.T("在 Trafend 中点「更新并重启」即可安装。"), Silent: true}).Show()
 			}
 			st.trayChanged()
 		})
@@ -120,8 +120,8 @@ func (st *state) installUpdate() {
 			u.busy = false
 			if err != nil {
 				log.Printf("update install: %v", err)
-				u.err = l10n.Tf("更新没装上：%s", err.Error())
-				st.toast(l10n.T("更新没装上"), l10n.T("可以稍后再试，或从 GitHub 下载新版安装"))
+				u.err = l10n.Tf("更新失败：%s", err.Error())
+				st.toast(l10n.T("更新失败"), l10n.T("请稍后重试，或从 GitHub 下载安装"))
 				return
 			}
 			mygo.App.Relaunch()
@@ -148,11 +148,11 @@ func (st *state) updateBanner(c *ui.Context) {
 		return
 	}
 	ui.Column(c).Gap(8).Margin(0, 0, 24, 0).Children(func() {
-		how := l10n.T("更新只需几秒：装好后 Trafend 自动重启，保护不会中断。")
+		how := l10n.T("安装后自动重启，保护不中断。")
 		if goruntime.GOOS == "windows" {
-			how = l10n.T("更新只需几秒：装好后 Trafend 自动重启，再请你同意一次，更新后台服务。")
+			how = l10n.T("安装后自动重启，并需管理员授权一次以更新后台服务。")
 		}
-		feedback.Alert(c, l10n.Tf("Trafend %s 可以更新了", u.found.Version), feedback.AlertProps{Type: feedback.Info,
+		feedback.Alert(c, l10n.Tf("Trafend %s 可用", u.found.Version), feedback.AlertProps{Type: feedback.Info,
 			Description: how + notesLine(u.found.Notes)})
 		ui.Row(c).Children(func() {
 			if action.Button(c, st.updateLabel(), action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Clicked() {
@@ -169,15 +169,15 @@ func (st *state) updateField(c *ui.Context, fld func(name, label, desc string, v
 	var desc string
 	switch {
 	case !st.updatesEnabled():
-		desc = l10n.Tf("Trafend %s。这个版本不能自己更新（开发版，或装在了没有写权限的位置）", ver)
+		desc = l10n.Tf("Trafend %s。此版本不支持自动更新（开发版或安装位置不可写）", ver)
 	case u.found != nil:
-		desc = l10n.Tf("Trafend %s，可以更新到 %s", ver, u.found.Version) + notesLine(u.found.Notes)
+		desc = l10n.Tf("Trafend %s，可更新至 %s", ver, u.found.Version) + notesLine(u.found.Notes)
 	case u.err != "":
 		desc = l10n.Tf("Trafend %s。%s", ver, u.err)
 	case !u.checkAt.IsZero():
-		desc = l10n.Tf("Trafend %s，已是最新（%s 检查过）", ver, u.checkAt.Format("15:04"))
+		desc = l10n.Tf("Trafend %s，已是最新（%s 检查）", ver, u.checkAt.Format("15:04"))
 	default:
-		desc = l10n.Tf("Trafend %s。每 6 小时自动检查一次新版本", ver)
+		desc = l10n.Tf("Trafend %s。每 6 小时自动检查更新", ver)
 	}
 	fld("update", l10n.T("版本"), desc, "", func() {
 		if !st.updatesEnabled() {

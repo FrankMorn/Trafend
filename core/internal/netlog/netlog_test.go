@@ -75,3 +75,30 @@ func TestBlockedSites(t *testing.T) {
 		t.Fatalf("log stats: %+v", page.Stats)
 	}
 }
+
+// TestOpenLeftOver: connections still open when Trafend stopped end at
+// the next start, so "正在联网" does not show them forever.
+func TestOpenLeftOver(t *testing.T) {
+	db, err := store.Open(t.TempDir()+"/h.db", Migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	l, _ := New(db, nil, nil, nil)
+	l.Start(1, apitypes.Connection{Kind: "flow", AppID: "a", AppName: "A", Domain: "ok.x", Verdict: apitypes.Allow,
+		Start: time.Now().Add(-time.Hour)})
+	if err := l.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := l.Flow(true, false); len(m.Apps) != 1 {
+		t.Fatalf("open connection not live: %+v", m.Apps)
+	}
+	// a crash: a new log over the same history
+	l, err = New(db, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := l.Flow(true, false); len(m.Apps) != 0 {
+		t.Fatalf("left-over connection still live: %+v", m.Apps)
+	}
+}

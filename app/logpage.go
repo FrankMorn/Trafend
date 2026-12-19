@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/display"
 	"github.com/lobehub/lobe-mygo/pkg/layout"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -17,13 +18,13 @@ var reasonOptions = []string{
 	apitypes.ListAds, l10n.N("广告与追踪列表"),
 	apitypes.ListMalware, l10n.N("恶意网站列表"),
 	apitypes.ListAdult, l10n.N("成人内容列表"),
-	apitypes.DeciderAppOff, l10n.N("你关闭了它的联网"),
+	apitypes.DeciderAppOff, l10n.N("应用已拒绝联网"),
 	apitypes.DeciderBypass, l10n.N("绕过 DNS"),
 	apitypes.DeciderScope, l10n.N("超出允许的范围"),
-	apitypes.DeciderPromptMiss, l10n.N("等你决定时拦下"),
+	apitypes.DeciderPromptMiss, l10n.N("待决定期间拦截"),
 	apitypes.DeciderUpstream, l10n.N("DNS 服务商拦截"),
 	apitypes.DeciderRebind, l10n.N("指向局域网"),
-	apitypes.DeciderUnknown, l10n.N("认不出的程序"),
+	apitypes.DeciderUnknown, l10n.N("无法识别的程序"),
 }
 
 // reasonOpts is reasonOptions with the labels in the language in use.
@@ -48,6 +49,9 @@ func (st *state) logPage(c *ui.Context, tk *theme.Tokens) {
 			selectBox(c, &st.lq.reason, 160, reasonOpts()...)
 			selectBox(c, &st.lq.rng, 100, "today", l10n.T("今天"), "7d", l10n.T("最近 7 天"))
 			selectBox(c, &st.lq.order, 120, "new", l10n.T("最新在前"), "old", l10n.T("最早在前"))
+			if action.Button(c, l10n.T("网络诊断"), action.ButtonProps{}).Tooltip(l10n.T("为什么连不上、为什么网慢：逐项检查网络、DNS 和 Trafend")).Clicked() {
+				st.openDiagnose()
+			}
 		})
 		// 从别的页面带进来的筛选条件，以可关闭的标签显示
 		var chips []func()
@@ -107,7 +111,7 @@ func (st *state) logPage(c *ui.Context, tk *theme.Tokens) {
 			if st.r.logLoading {
 				return emptyState(c, l10n.T("正在读取…"), "")
 			}
-			return emptyState(c, l10n.T("没有符合条件的记录"), l10n.T("换个关键词或去掉一些筛选试试"))
+			return emptyState(c, l10n.T("没有符合条件的记录"), l10n.T("尝试其他关键词或减少筛选"))
 		}
 		l := ui.List(c, &st.logList, len(p.Items), func(i int) {
 			if i >= len(p.Items)-30 && p.Next != "" {
@@ -148,7 +152,7 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 		ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
 			// distinct addresses: one address retried all day is one
 			ui.Text(c, num(s.BlockedSites)).FontSize(20).FontWeight(600).FontFeatures("tnum").LineHeight(1)
-			ui.Text(c, l10n.Tn(s.BlockedSites, "个地址被拦下 · 共 %s 次", num(s.Blocked))).FontSize(12).TextColor(tk.TextTertiary)
+			ui.Text(c, l10n.Tn(s.BlockedSites, "个地址被拦截 · 共 %s 次", num(s.Blocked))).FontSize(12).TextColor(tk.TextTertiary)
 			ui.Box(c).Grow(1)
 			ui.Text(c, l10n.Tn(s.Apps, "共 %s 条 · %d 个应用", num(total), s.Apps)).FontSize(12).TextColor(tk.TextQuaternary)
 			if s.Notable > 0 && st.lq.kind != 3 {
@@ -215,9 +219,9 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 			}
 		})
 		// 2. who and where: bars as long as their share
-		appsTitle, sitesTitle := l10n.T("拦得最多的应用"), l10n.T("拦得最多的网站")
+		appsTitle, sitesTitle := l10n.T("拦截最多的应用"), l10n.T("拦截最多的网站")
 		if s.Blocked == 0 {
-			appsTitle, sitesTitle = l10n.T("连得最多的应用"), l10n.T("连得最多的网站")
+			appsTitle, sitesTitle = l10n.T("连接最多的应用"), l10n.T("连接最多的网站")
 		}
 		bars := func(title string, items []apitypes.LogCount, name func(apitypes.LogCount) string, pick func(apitypes.LogCount)) {
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4).Children(func() {
@@ -237,7 +241,7 @@ func (st *state) logStats(c *ui.Context, tk *theme.Tokens, s *apitypes.LogStats)
 								ui.Box(c).Grow(float32(top - it.Count)).Basis(0)
 							}
 						})
-						ui.Text(c, num(it.Count)).FontSize(11).FontFeatures("tnum").TextColor(tk.TextTertiary).Width(36).TextAlign(ui.End)
+						ui.Text(c, num(it.Count)).FontSize(12).FontFeatures("tnum").TextColor(tk.TextTertiary).Width(36).TextAlign(ui.End)
 					})
 					if row.Hovered() {
 						row.Opacity(0.7)

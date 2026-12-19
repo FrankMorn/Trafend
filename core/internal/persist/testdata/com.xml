@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Triggers><IdleTrigger/></Triggers>
+  <Settings><Enabled>false</Enabled></Settings>
+  <Actions><ComHandler><ClassId>{12345678-1234-1234-1234-123456789012}</ClassId></ComHandler></Actions>
+</Task>

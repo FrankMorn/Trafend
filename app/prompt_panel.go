@@ -11,10 +11,10 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/choice"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
-	"trafend.local/core/pkg/l10n"
 
 	"trafend.local/app/internal/quiet"
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // 询问小窗：新应用要联网时，在屏幕右下角弹出一个浮在所有应用之上的小窗，
@@ -22,7 +22,7 @@ import (
 // 应用留在「待决定」里，之后还能在主窗口回答。
 
 const (
-	panelW, panelH = 340, 164
+	panelW, panelH = 340, 158
 	panelMargin    = 16
 )
 
@@ -33,6 +33,12 @@ func (st *state) currentPrompt() (apitypes.Prompt, bool) {
 		return apitypes.Prompt{}, false
 	}
 	now := time.Now()
+	// one being read (详情 open) stays, run out or not
+	for _, p := range st.r.prompts {
+		if p.ID == st.promptMore && !st.promptLater[p.ID] {
+			return p, true
+		}
+	}
 	for _, p := range st.r.prompts {
 		if p.Expired || !p.Expires.After(now) || st.promptLater[p.ID] {
 			continue
@@ -176,30 +182,37 @@ func (st *state) placePanel(h int) {
 // carries a warning or a hint (promptCard).
 func (st *state) panelHeight(p apitypes.Prompt) int {
 	h := panelH
-	if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
-		h += 36
-	}
 	if strings.HasPrefix(p.AppID, "dev:") && !st.settingBool("dev.mode") {
 		h += 26
 	}
-	if p.Caution != "" {
-		h += 36
+	if _, ok := st.groupOf(p); ok && len(st.r.prompts) >= 2 {
+		h += 26
 	}
-	if p.Cmdline != "" {
+	if st.promptMore == p.ID {
 		h += 18
-		if len([]rune(p.Cmdline)) > 48 {
-			h += 18 // two lines
+		if p.Signer != "" {
+			h += 18
+		}
+		if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
+			h += 18
+		}
+		if p.Cmdline != "" {
+			h += 36
+		}
+		if p.StartedBy != "" {
+			h += 18
 		}
 	}
-	if background(p) {
-		h += 36
-	} else if p.StartedBy != "" {
-		h += 18
-	}
-	if p.Expired {
-		h += 18 // the note takes two lines
-	}
 	return h
+}
+
+// promptNote is the line above the buttons: time left, what happens then.
+func (st *state) promptNote(p apitypes.Prompt, secs int) string {
+	note := l10n.Tn(secs, "%d 秒后自动拒绝这次", secs)
+	if p.Expired {
+		note = l10n.T("首次连接已拦截，选择对后续连接生效")
+	}
+	return note // how many wait: 全部拒绝（N） next to it
 }
 
 func (st *state) panelView(c *ui.Context) {
@@ -234,14 +247,22 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 					ui.Text(c, p.AppName).FontSize(14).FontWeight(600).SingleLine()
 					ui.Text(c, l10n.T(" 想要联网")).FontSize(14).PreserveSpaces().Shrink(0)
 				})
-				target := l10n.T("第一次联网")
-				if p.Domain != "" {
-					target = p.Domain
-				}
-				ui.Text(c, target).FontSize(12).TextColor(tk.TextTertiary).SingleLine()
+				adv, why := advice(p)
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+					switch adv {
+					case "allow":
+						ui.Icon(c, lucide.CircleCheck()).FontSize(13).TextColor(tk.Success).Shrink(0)
+						ui.Text(c, l10n.Tf("建议允许 · %s", why)).FontSize(12).TextColor(tk.TextSecondary).SingleLine().Shrink(1).MinWidth(0)
+					case "deny":
+						ui.Icon(c, lucide.TriangleAlert()).FontSize(13).TextColor(tk.Warning).Shrink(0)
+						ui.Text(c, l10n.Tf("建议拒绝 · %s", why)).FontSize(12).TextColor(tk.Warning).SingleLine().Shrink(1).MinWidth(0)
+					default:
+						ui.Text(c, why).FontSize(12).TextColor(tk.TextTertiary).SingleLine().Shrink(1).MinWidth(0)
+					}
+				}).Tooltip(why)
 			})
 			close := ui.ButtonBase(c.Key("later")).Label(l10n.T("稍后决定")).Size(22, 22).Radius(6).Center().
-				Cursor(ui.CursorPointer).Tooltip(l10n.T("稍后决定（这次先拒绝）")).AlignSelf(ui.Start)
+				Cursor(ui.CursorPointer).Tooltip(l10n.T("稍后决定（暂时拒绝）")).AlignSelf(ui.Start)
 			if close.Hovered() {
 				close.Background(tk.FillTertiary)
 			}
@@ -251,82 +272,124 @@ func (st *state) promptCard(c *ui.Context, tk *theme.Tokens, p apitypes.Prompt, 
 				st.syncPanel()
 			}
 		})
-		note := l10n.Tn(secs, "%d 秒内不选，就先拒绝这一次", secs)
-		if p.Expired {
-			note = l10n.T("你刚才不在，它的连接先被拒绝了。现在决定，它下次联网就照办")
-		}
-		if n := len(st.r.prompts) - 1; n > 0 {
-			note += " · " + l10n.Tn(n, "还有 %d 个在等", n)
-		}
-		ui.Column(c).Gap(3).Margin(0, 0, 0, 42).Children(func() {
-			st.pathLink(c, tk, p.AppPath, 12)
-			if p.Cmdline != "" {
-				ui.Text(c, p.Cmdline).FontSize(12).TextColor(tk.TextTertiary).MaxLines(2).Selectable()
+		ui.Column(c).Gap(4).Margin(0, 0, 0, 42).Children(func() {
+			target := l10n.T("首次联网")
+			if p.Domain != "" {
+				target = l10n.Tf("连接 %s", p.Domain)
 			}
 			if background(p) {
-				ui.Text(c, l10n.T("后台任务：开机或定时自己运行，你不在时也会联网。允许或拒绝后就不再问。")).
-					FontSize(12).LineHeight(1.5).TextColor(tk.TextSecondary)
-			} else if p.StartedBy != "" {
-				ui.Text(c, fromVia(viaName(p.StartedBy))).FontSize(12).TextColor(tk.TextTertiary)
+				target += " · " + l10n.T("后台任务")
 			}
-			if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
-				// recognized, but not where installed software lives
-				ui.Text(c, l10n.T("它的名字像 VPN 或代理软件，但放在下载或临时文件夹里。确认是你自己装的再允许。")).
-					FontSize(12).TextColor(tk.Warning)
+			ui.Text(c, target).FontSize(13).SingleLine()
+			if st.promptMore == p.ID {
+				if a, ok := st.r.appsByID[p.AppID]; ok && a.Kind == "vpn" {
+					// recognized, but not where installed software lives
+					ui.Text(c, l10n.T("疑似 VPN 或代理软件，但位于下载或临时文件夹")).FontSize(12).TextColor(tk.Warning)
+				}
+				if p.Signer != "" {
+					ui.Text(c, l10n.Tf("数字签名：%s", p.Signer)).FontSize(12).TextColor(tk.TextTertiary).SingleLine()
+				}
+				st.pathLink(c, tk, p.AppPath, 12)
+				if p.Cmdline != "" {
+					ui.Text(c, p.Cmdline).FontSize(12).TextColor(tk.TextTertiary).MaxLines(2).Selectable()
+				}
+				if p.StartedBy != "" {
+					ui.Text(c, fromVia(viaName(p.StartedBy))).FontSize(12).TextColor(tk.TextTertiary)
+				}
 			}
-			if p.Caution != "" {
-				ui.Text(c, p.Caution).FontSize(12).LineHeight(1.5).TextColor(tk.Warning)
-			}
-			if strings.HasPrefix(p.AppID, "dev:") && !st.settingBool("dev.mode") {
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, l10n.T("开发工具不想每次都问？")).FontSize(12).TextColor(tk.TextTertiary)
-					if action.Button(c, l10n.T("打开开发者模式"), action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
-						st.setSetting("dev.mode", true)
+			if g, ok := st.groupOf(p); ok && len(st.r.prompts) >= 2 {
+				ui.Row(c).Children(func() {
+					if action.Button(c.Key("group"), g.allowLabel(), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
+						Tooltip(l10n.Tf("均带有 %s 的已验证签名", g.vendor)).Clicked() {
+						st.answerAll(g.prompts, apitypes.DecideAllow)
 					}
 				})
 			}
-			ui.Text(c, note).FontSize(12).TextColor(tk.TextTertiary)
-			if len(st.r.prompts) >= 2 {
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					if g, ok := st.groupOf(p); ok {
-						if action.Button(c.Key("group"), g.allowLabel(), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
-							Tooltip(l10n.Tf("这几个程序都有 %s 经过验证的签名", g.vendor)).Clicked() {
-							st.answerAll(g.prompts, apitypes.DecideAllow)
-						}
-					}
-					if action.Button(c.Key("deny-all"), l10n.Tn(len(st.r.prompts), "全部拒绝（%d 个）", len(st.r.prompts)), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
-						Tooltip(l10n.T(denyAllNote)).Clicked() {
-						st.answerAll(st.r.prompts, apitypes.DecideDeny)
+			if strings.HasPrefix(p.AppID, "dev:") && !st.settingBool("dev.mode") {
+				ui.Row(c).Children(func() {
+					if action.Button(c, l10n.T("打开开发者模式，减少开发工具的询问"), action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
+						st.setSetting("dev.mode", true)
 					}
 				})
 			}
 		})
 		ui.Box(c).Grow(1)
+		// time left, then the links: one line
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Margin(0, 0, 0, 42).Children(func() {
+			ui.Text(c, st.promptNote(p, secs)).FontSize(12).TextColor(tk.TextTertiary).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+			label := l10n.T("详情")
+			if st.promptMore == p.ID {
+				label = l10n.T("收起")
+			}
+			if action.Button(c.Key("more"), label, action.ButtonProps{Variant: action.Link, Size: theme.Small}).Clicked() {
+				if st.promptMore == p.ID {
+					st.promptMore = ""
+				} else {
+					st.promptMore = p.ID
+				}
+				st.syncPanel() // taller or shorter
+			}
+			if len(st.r.prompts) >= 2 {
+				if action.Button(c.Key("deny-all"), l10n.Tn(len(st.r.prompts), "全部拒绝（%d）", len(st.r.prompts)), action.ButtonProps{Variant: action.Link, Size: theme.Small}).
+					Tooltip(l10n.T(denyAllNote)).Clicked() {
+					st.answerAll(st.r.prompts, apitypes.DecideDenyOnce)
+				}
+			}
+		})
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			// ticked again for every new question: unticking is a
-			// choice about this one, not a setting that sticks
-			remember := st.onceFor != p.ID
-			choice.Checkbox(c, &remember, l10n.T("记住我的选择"), choice.CheckboxProps{}).
-				Tooltip(l10n.T("勾上：以后不再问这个应用。不勾：只对这一次连接有效，下次还会问"))
+			// unticked for every new question: a lasting rule is a
+			// choice made on purpose, not under a countdown
+			remember := st.rememberFor == p.ID
+			choice.Checkbox(c, &remember, l10n.T("记住这个选择"), choice.CheckboxProps{}).
+				Tooltip(l10n.T("勾选后长期有效；否则仅限这次运行"))
 			if remember {
-				st.onceFor = ""
-			} else {
-				st.onceFor = p.ID
+				st.rememberFor = p.ID
+			} else if st.rememberFor == p.ID {
+				st.rememberFor = ""
 			}
 			ui.Box(c).Grow(1)
-			deny, allow := apitypes.DecideDeny, apitypes.DecideAllow
-			if !remember {
-				deny, allow = apitypes.DecideDenyOnce, apitypes.DecideOnce
+			deny, allow := apitypes.DecideDenyOnce, apitypes.DecideOnce
+			denyLabel, allowLabel := l10n.T("这次拒绝"), l10n.T("这次允许")
+			if remember {
+				deny, allow = apitypes.DecideDeny, apitypes.DecideAllow
+				denyLabel, allowLabel = l10n.T("始终拒绝"), l10n.T("始终允许")
 			}
-			if action.Button(c, l10n.T("拒绝"), action.ButtonProps{Size: theme.Small}).Clicked() {
+			// the advised choice is the strong one; allowing stays one
+			// click either way, nothing is chosen for the user
+			dv, av := action.ButtonProps{Size: theme.Small}, action.ButtonProps{Variant: action.Primary, Size: theme.Small}
+			if adv, _ := advice(p); adv == "deny" {
+				dv, av = av, dv
+			}
+			if action.Button(c, denyLabel, dv).Clicked() {
 				st.answerFromPanel(p, deny)
 			}
-			if action.Button(c, l10n.T("允许"), action.ButtonProps{Variant: action.Primary, Size: theme.Small}).Clicked() {
+			allowTip := ""
+			if st.r.status.Platform == "wfp" {
+				allowTip = l10n.T("首次连接已被拦截，允许后需应用重新连接")
+			}
+			if action.Button(c, allowLabel, av).Tooltip(allowTip).Clicked() {
 				st.answerFromPanel(p, allow)
 			}
 		})
 	})
 }
+
+// advice is the panel's second line: what the facts suggest and why, or
+// who signed the program when they suggest nothing.
+func advice(p apitypes.Prompt) (string, string) {
+	switch {
+	case p.Advice != "":
+		return p.Advice, p.AdviceWhy
+	case p.Caution != "": // a core from before advice
+		return "deny", l10n.T("未验证，从临时位置运行")
+	case p.Signer != "":
+		return "", l10n.Tf("已验证开发者 · %s", p.Signer)
+	}
+	return "", l10n.T("无法验证开发者")
+}
+
+// panelTitle names the prompt window, as the system's window lists show it.
+func panelTitle() string { return l10n.Tf("%s 询问", appName) }
 
 func (st *state) answerFromPanel(p apitypes.Prompt, decision string) {
 	st.answer(p, decision)
@@ -357,6 +420,3 @@ func (st *state) quiet() string {
 	}
 	return quiet.Reason()
 }
-
-// panelTitle names the prompt window, as the system's window lists show it.
-func panelTitle() string { return l10n.Tf("%s 询问", appName) }

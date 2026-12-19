@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	goruntime "runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,6 +30,10 @@ type remote struct {
 	privacy      apitypes.PrivacyReport
 	privacyAsked bool // asked for a first check
 	risk         apitypes.RiskReport
+	exposure     apitypes.ExposureReport  // 对外开放
+	netenv       apitypes.NetEnv          // the network now and its devices
+	capaccess    apitypes.CapReport       // 摄像头与麦克风
+	telemetry    apitypes.TelemetryReport // 遥测, also 设置 → 拦截遥测
 	agents       []apitypes.AgentSession
 	agentsSeen   bool                 // an AI agent connected this week: the page shows
 	behavior     apitypes.AppBehavior // of the open app
@@ -40,9 +45,10 @@ type remote struct {
 	prompts      []apitypes.Prompt
 	usage        apitypes.HistoryUsage
 	allowed      []string
+	trust        []string // developers whose new programs are allowed without asking
 	listInfo     []apitypes.ListInfo
 	scenarios    []apitypes.SimScenario // dev mode: "模拟联网"
-	// intercept is the built-in core's interception layer: "windivert"
+	// intercept is the built-in core's interception layer: "wfp"
 	// (real, Windows), "simulator", or "" (an outside core).
 	intercept, interceptWhy string
 	// the Windows service: older build than the app; installed but not
@@ -103,11 +109,11 @@ func (st *state) callFailed(method string, err error) {
 	if method == apitypes.MSettingSet || method == apitypes.MSettingReset {
 		st.loadSettings() // undo the optimistic change
 		if ae, ok := err.(*apitypes.Error); ok {
-			st.toast(l10n.T("没能保存设置"), ae.Message)
+			st.toast(l10n.T("设置保存失败"), ae.Message)
 			return
 		}
 	}
-	st.toast(l10n.T("操作没有成功"), l10n.Tf("%s：%v", method, err))
+	st.toast(l10n.T("操作失败"), l10n.Tf("%s：%v", method, err))
 }
 
 // attach starts using a connected client: subscribe and load everything.
@@ -158,6 +164,10 @@ func (st *state) attach(c *client.Client) {
 	}
 	sub(apitypes.TSettings, func(string, json.RawMessage) { st.loadSettings() })
 	sub(apitypes.TRisk, func(_ string, data json.RawMessage) { st.riskEvent(data) })
+	sub(apitypes.TExposure, func(_ string, data json.RawMessage) { st.exposureEvent(data); st.trayChanged() })
+	sub(apitypes.TNetEnv, func(_ string, data json.RawMessage) { st.netenvEvent(data) })
+	sub(apitypes.TMetered, st.meteredEvent)
+	sub(apitypes.TDiagnose, func(_ string, data json.RawMessage) { st.diagnoseEvent(data) })
 	sub(apitypes.TPrivacy, func(ev string, data json.RawMessage) { st.privacyEvent(ev, data); st.trayChanged() })
 	sub(apitypes.TLog, func(_ string, data json.RawMessage) {
 		st.r.dirty = true
@@ -176,7 +186,7 @@ func (st *state) attach(c *client.Client) {
 			st.postUI(func() {
 				if st.r.c == c {
 					st.r.c, st.r.connected = nil, false
-					st.r.connErr = l10n.T("和 Trafend 核心的连接断开了")
+					st.r.connErr = l10n.T("与 Trafend 核心的连接已断开")
 					st.trayChanged()
 				}
 			})
@@ -192,7 +202,10 @@ func (st *state) refreshAll() {
 	st.loadPrompts()
 	st.loadPrivacy()
 	st.loadRisk()
+	st.loadExposure()
+	st.loadNetenv()
 	st.checkAgents()
+	st.loadTimed()
 	call(st, apitypes.MSimScenarios, nil, func(s []apitypes.SimScenario) { st.r.scenarios = s; st.trayChanged() })
 	st.refreshPage()
 }
@@ -215,6 +228,7 @@ func (st *state) refreshPage() {
 	case "app":
 		st.loadDetail(st.route.appID)
 		st.loadBehavior(st.route.appID)
+		st.loadTimed()
 	case "log":
 		// news comes all the time: reload at most every five seconds
 		if time.Since(st.lastLQT) < 5*time.Second {
@@ -224,9 +238,15 @@ func (st *state) refreshPage() {
 		}
 	case "settings":
 		st.loadUsage()
+		st.loadTelemetry()
+		st.loadTimed()
 	case "privacy":
 		st.loadPrivacy()
 		st.loadRisk()
+		st.loadExposure()
+		st.loadNetenv()
+		st.loadCapAccess()
+		st.loadTelemetry()
 	case "agents":
 		st.loadAgents()
 	}
@@ -278,6 +298,7 @@ func (st *state) loadPrompts() {
 func (st *state) loadUsage() {
 	call(st, apitypes.MHistoryUsage, nil, func(u apitypes.HistoryUsage) { st.r.usage = u })
 	call(st, apitypes.MAllowedDomain, nil, func(d []string) { st.r.allowed = d })
+	call(st, apitypes.MTrustList, nil, func(l []string) { st.r.trust = l })
 	call(st, apitypes.MListsInfo, nil, func(l []apitypes.ListInfo) { st.r.listInfo = l })
 }
 
@@ -351,6 +372,26 @@ func (st *state) setAppState(id string, allow bool) {
 	if allow {
 		s = apitypes.Allowed
 	}
+	st.putAppState(id, s)
+}
+
+// switchApp flips an app's switch in the list: its row stays put until
+// the view changes, and the toast can take it back.
+func (st *state) switchApp(a apitypes.AppStats, on bool) {
+	if st.aq.kept == nil {
+		st.aq.kept = map[string]bool{}
+	}
+	st.aq.kept[a.ID] = true
+	prev := a.State
+	st.setAppState(a.ID, on)
+	msg := l10n.Tf("已拒绝 %s 联网", a.Name)
+	if on {
+		msg = l10n.Tf("已允许 %s 联网", a.Name)
+	}
+	st.toastUndo(msg, func() { st.putAppState(a.ID, prev) })
+}
+
+func (st *state) putAppState(id string, s apitypes.AppState) {
 	// optimistic: show it at once
 	for i := range st.r.apps {
 		if st.r.apps[i].ID == id {
@@ -365,7 +406,7 @@ func (st *state) setAppState(id string, allow bool) {
 
 func (st *state) forgetApp(id, name string) {
 	call(st, apitypes.MAppForget, map[string]string{"id": id}, func(bool) {
-		st.toast(l10n.Tf("已忘记 %s", name), l10n.T("它下次联网时会重新问你"))
+		st.toast(l10n.Tf("已忘记 %s", name), l10n.T("下次联网时将重新询问"))
 		st.back()
 		st.loadApps()
 	})
@@ -384,8 +425,8 @@ func (st *state) stopAll(minutes int) {
 	})
 }
 
-// canStopAll: the interceptor can be switched off and on (WinDivert).
-func (st *state) canStopAll() bool { return st.r.status.Platform == "windivert" }
+// canStopAll: the interceptor can be switched off and on (Windows).
+func (st *state) canStopAll() bool { return st.r.status.Platform == "wfp" }
 
 func (st *state) resume() {
 	call(st, apitypes.MResume, nil, func(s apitypes.Status) { st.r.status = s; st.trayChanged() })
@@ -393,6 +434,9 @@ func (st *state) resume() {
 
 func (st *state) answer(p apitypes.Prompt, decision string) {
 	st.r.prompts = removePrompt(st.r.prompts, p.ID)
+	if decision == apitypes.DecideOnce || decision == apitypes.DecideAllow {
+		st.watchAllowed(p, time.Now())
+	}
 	call(st, apitypes.MPromptAnswer, map[string]string{"id": p.ID, "decision": decision}, func(bool) {
 		st.loadPrompts()
 		st.r.dirty = true
@@ -443,7 +487,7 @@ func (st *state) allowDomain(domain string, allow bool) {
 	call(st, apitypes.MAllowDomain, map[string]any{"domain": domain, "allow": allow}, func(d []string) {
 		st.r.allowed = d
 		if allow {
-			st.toast(l10n.Tf("已放行 %s", domain), l10n.T("以后不再拦截这个网站"))
+			st.toast(l10n.Tf("已放行 %s", domain), l10n.T("此网站不再拦截"))
 		}
 	})
 }
@@ -476,4 +520,54 @@ func (st *state) settingBool(key string) bool {
 	s, _ := st.setting(key)
 	b, _ := s.Value.(bool)
 	return b
+}
+
+// allowCheckAfter is how long an app just allowed has to connect before
+// the user is told it may need to try again.
+var allowCheckAfter = 10 * time.Second
+
+// watchAllowed: where the first connection was stopped rather than held
+// (WFP), an app allowed may already have given up and shows an error.
+// If it has not connected within a few seconds, one notification says
+// so; an app that reconnected on its own says nothing.
+func (st *state) watchAllowed(p apitypes.Prompt, at time.Time) {
+	if st.r.status.Platform != "wfp" {
+		return
+	}
+	time.AfterFunc(allowCheckAfter, func() {
+		st.postUI(func() {
+			q := apitypes.LogQuery{Filter: "allowed", AppID: p.AppID, Limit: 20}
+			call(st, apitypes.MLog, q, func(page apitypes.LogPage) {
+				for _, c := range page.Items {
+					if c.Kind == "flow" && !c.Start.Before(at) {
+						return
+					}
+				}
+				st.notifyApp(p.AppID, l10n.Tf("已允许 %s 联网", p.AppName), l10n.T("尚未连上，可能需要在应用中重试"))
+			})
+		})
+	})
+}
+
+// trustDeveloper adds or removes a developer whose new programs are
+// allowed without asking; trusting one also allows its open questions.
+func (st *state) trustDeveloper(signer string, trust bool) {
+	call(st, apitypes.MTrustSet, map[string]any{"signer": signer, "trust": trust}, func(l []string) {
+		st.r.trust = l
+		st.loadPrompts()
+		st.r.dirty = true
+		if trust {
+			st.toast(l10n.Tf("已信任 %s", signerShort(signer)), l10n.T("其签名的应用将直接允许联网"))
+		}
+	})
+}
+
+func (st *state) trusts(signer string) bool { return slices.Contains(st.r.trust, signer) }
+
+// signerShort is a developer's name for a glance.
+func signerShort(s string) string {
+	if i := strings.IndexAny(s, "(（,"); i > 0 {
+		s = s[:i]
+	}
+	return strings.TrimSpace(s)
 }

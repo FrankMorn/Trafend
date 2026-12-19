@@ -51,7 +51,7 @@ The UI follows the system's languages, or the one chosen in Settings, and tells 
 |---|---|
 | `core/pkg/engine` | The engine: starts every part in order and serves the local API |
 | `core/pkg/apitypes`, `core/pkg/client` | The API's types and its Go client, used by the app and trafendctl |
-| `core/internal/*` | One package per job: `dns`, `lists`, `verdict` (the decision pipeline), `apps`, `netlog`, `privacy`, `risk`, `known` (what programs and agents are), `catalog` (the data that changes), `platform/windivert` (Windows interception) |
+| `core/internal/*` | One package per job: `dns`, `lists`, `verdict` (the decision pipeline), `apps`, `netlog`, `privacy`, `risk`, `known` (what programs and agents are), `catalog` (the data that changes), `platform/winfw` (Windows interception: WFP filters, ETW connection events) |
 | `core/cmd` | `trafend-core` (the core on its own), `trafendctl` (call the API), `catalogtool` (manifest and signing for the catalog) |
 | `app/` | The MyGo program: every page, the tray, notifications, and on Windows the TrafendCore service |
 | `app/brand/` | Logo and wordmark, with their licence notes |

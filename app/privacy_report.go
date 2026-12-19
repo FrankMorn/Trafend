@@ -11,7 +11,7 @@ import (
 	"trafend.local/core/pkg/l10n"
 )
 
-// 隐私体检的「复制给 AI」：把结果整理成一段可以直接粘贴给 AI 助手的提问，
+// 安全体检的「复制给 AI」：把结果整理成一段可以直接粘贴给 AI 助手的提问，
 // 用户名、电脑名、邮箱、IP 和公司域名都先换成占位符。
 
 var (
@@ -75,7 +75,7 @@ func privacyPrompt(r apitypes.PrivacyReport) string {
 	rd := newRedactor()
 	var b strings.Builder
 	w := func(format string, a ...any) { fmt.Fprintf(&b, format, a...) }
-	w("%s", l10n.T("我用防火墙软件 Trafend 给自己的电脑做了「隐私体检」，想知道有没有人在我不知情的情况下监视我。"))
+	w("%s", l10n.T("我用防火墙软件 Trafend 给自己的电脑做了「安全体检」，想知道有没有人在我不知情的情况下监视我。"))
 	w("%s\n\n", l10n.T("下面是检测结果（用户名、电脑名、邮箱、IP 等已替换成占位符）。"))
 	w("%s\n", l10n.T("请你："))
 	w("%s\n", l10n.T("1. 逐项判断它是什么软件或设置，正常用途是什么，在什么情况下才说明有人在监视我；"))

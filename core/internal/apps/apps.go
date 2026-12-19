@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	goruntime "runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -25,7 +26,12 @@ import (
 const (
 	UnknownID = "unknown"
 	SystemID  = "system"
-	SelfID    = "trafend"
+	// DeliveryID is Windows Delivery Optimization: a system service
+	// sharing updates with other PCs on port 7680, told apart from the
+	// rest of the system's traffic.
+	DeliveryID   = "system:delivery"
+	DeliveryPort = 7680
+	SelfID       = "trafend"
 )
 
 // Migrations of trafend.db owned by this package.
@@ -89,7 +95,10 @@ func Open(db *sql.DB, bus *runtime.Bus) (*Store, error) {
 		}
 	}
 	s.ensure(SystemID, l10n.N("系统服务"), "Apple / Microsoft", true, apitypes.Allowed)
-	s.ensure(UnknownID, l10n.N("认不出来的程序"), "", false, apitypes.Undecided)
+	if goruntime.GOOS == "windows" {
+		s.ensure(DeliveryID, l10n.N("传递优化"), "Microsoft", true, apitypes.Allowed)
+	}
+	s.ensure(UnknownID, l10n.N("无法识别的程序"), "", false, apitypes.Undecided)
 	s.ensure(SelfID, "Trafend", "Trafend", true, apitypes.Allowed)
 	return s, nil
 }
@@ -348,7 +357,7 @@ func DisplayName(p string) string {
 		b = b[:len(b)-4]
 	}
 	if b == "." || b == "/" || b == "" {
-		return l10n.N("认不出来的程序")
+		return l10n.N("无法识别的程序")
 	}
 	return b
 }
@@ -369,8 +378,21 @@ func vendorOf(signingID string) string {
 // said returns a with the built-in names and vendors ("系统服务",
 // "开发工具", …), which are stored in Chinese, in the language in use.
 func said(a apitypes.App) apitypes.App {
-	a.Name, a.Vendor = l10n.T(a.Name), l10n.T(a.Vendor)
+	a.Name, a.Vendor, a.Auto = l10n.T(a.Name), l10n.T(a.Vendor), SayAuto(a.Auto)
 	return a
+}
+
+// SayAuto says why an app was allowed on its own (prompt's advice, kept in
+// Chinese in the profile) in the language in use: a fixed text, or a
+// signer's name followed by " 签名的正规应用" or " 签名".
+func SayAuto(why string) string {
+	if n, ok := strings.CutSuffix(why, " 签名的正规应用"); ok { // l10n:keep: stored form
+		return l10n.Tf("%s 签名的正规应用", n)
+	}
+	if n, ok := strings.CutSuffix(why, " 签名"); ok { // l10n:keep: stored form
+		return l10n.Tf("%s 签名", n)
+	}
+	return l10n.T(why)
 }
 
 // Get returns a profile.
@@ -422,7 +444,7 @@ func (s *Store) SetState(id string, st apitypes.AppState) (apitypes.App, bool) {
 
 // Forget deletes a profile: the app is asked about again next time.
 func (s *Store) Forget(id string) bool {
-	if id == SystemID || id == UnknownID || id == SelfID {
+	if id == SystemID || id == UnknownID || id == SelfID || id == DeliveryID {
 		return false
 	}
 	s.mu.Lock()
@@ -479,4 +501,38 @@ func (s *Store) SetKV(key, value string) {
 		return
 	}
 	s.db.Exec(`INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
+}
+
+// Peek is the app a process would resolve to, without recording anything:
+// a program starting may never connect. An app not seen yet comes back
+// as Resolve would make it (undecided, unless an earlier version, a
+// sibling or its toolchain was decided).
+func (s *Store) Peek(p *platform.Process) apitypes.App {
+	id := s.Fingerprint(p)
+	if p != nil && known.SystemService(exeName(p.Path)) {
+		id = SystemID
+	}
+	if p != nil && s.self != nil && s.self(p) {
+		id = SelfID
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if a, ok := s.apps[id]; ok {
+		return *a
+	}
+	a := &apitypes.App{ID: id, State: apitypes.Undecided}
+	describe(a, p)
+	if o := s.sibling(a); o != nil {
+		a.State = o.State
+	}
+	tool, _, project := strings.Cut(strings.TrimPrefix(id, DevPrefix), ":")
+	if o, ok := s.apps[DevPrefix+tool]; ok && project && strings.HasPrefix(id, DevPrefix) {
+		a.State = o.State
+	}
+	for _, old := range s.legacyIDs(p) {
+		if o := s.apps[old]; a.State == apitypes.Undecided || o.State == apitypes.Denied {
+			a.State = o.State
+		}
+	}
+	return *a
 }
