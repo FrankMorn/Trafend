@@ -44,7 +44,11 @@ func winCategory(c string) string {
 // netFinding reports a finding of the network watch, shown in its own
 // group rather than with the apps' behaviour.
 func netFinding(f apitypes.RiskFinding) bool {
-	return f.Kind == "arp" || f.Kind == "dnschange" || f.Kind == "landevice"
+	switch f.Kind {
+	case "arp", "dnschange", "landevice", "proxy", "hosts", "hijack":
+		return true
+	}
+	return false
 }
 
 // netAck is the answer to a network finding, "" for others.
@@ -56,6 +60,12 @@ func netAck(f apitypes.RiskFinding) string {
 		return "是我修改的"
 	case "landevice":
 		return "认识此设备"
+	case "proxy":
+		return "这是我设置的"
+	case "hosts":
+		return "是我修改的"
+	case "hijack":
+		return "知道了"
 	}
 	return ""
 }
@@ -237,11 +247,21 @@ func (st *state) netCard(c *ui.Context, tk *theme.Tokens, env apitypes.NetEnv, c
 				local = strings.TrimPrefix(local+" · "+n.Interface, " · ")
 			}
 			fact("本机", local)
+			proxy := env.Proxy
+			if proxy == "" {
+				proxy = "未使用"
+			}
+			fact("代理", proxy)
+			hosts := "无自定义条目"
+			if env.Hosts > 0 {
+				hosts = fmt.Sprintf("%d 条自定义条目", env.Hosts)
+			}
+			fact("hosts", hosts)
 		})
 		if clean {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, lucide.CircleCheck()).FontSize(14).TextColor(tk.Success).Shrink(0)
-				ui.Text(c, "持续监测：网关未被冒充，DNS 服务器未被更换").FontSize(12).TextColor(tk.TextTertiary)
+				ui.Text(c, "持续监测：网关未被冒充，DNS 未被更换，代理和 hosts 文件无异常").FontSize(12).TextColor(tk.TextTertiary)
 			})
 		}
 	})

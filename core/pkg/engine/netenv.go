@@ -57,7 +57,7 @@ func (e *Engine) readNetwork(context.Context) {
 	n.mu.Lock()
 	save, alert := n.book.Observe(s, now)
 	e.netPublicLocked()
-	env := n.book.Env(now, e.netTight())
+	env := e.withTraffic(n.book.Env(now, e.netTight()))
 	var data []byte
 	if save || now.Sub(n.saved) > 5*time.Minute {
 		data, n.saved = n.book.Save(), now
@@ -108,7 +108,7 @@ func (e *Engine) netEnv() apitypes.NetEnv {
 	if n.book == nil {
 		return apitypes.NetEnv{}
 	}
-	n.env = n.book.Env(time.Now(), e.netTight())
+	n.env = e.withTraffic(n.book.Env(time.Now(), e.netTight()))
 	return n.env
 }
 
@@ -125,7 +125,7 @@ func (e *Engine) setNetType(id, typ string) (apitypes.NetEnv, error) {
 		return apitypes.NetEnv{}, apiError("bad_params", "%v", err)
 	}
 	e.netPublicLocked()
-	env := n.book.Env(time.Now(), e.netTight())
+	env := e.withTraffic(n.book.Env(time.Now(), e.netTight()))
 	n.env = env
 	data := n.book.Save()
 	n.saved = time.Now()

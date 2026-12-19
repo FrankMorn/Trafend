@@ -7,3 +7,10 @@ package platform
 type PortLister interface {
 	OpenPorts() []Listening
 }
+
+// PortOwner is an Interceptor that tells which process waits for TCP
+// connections on a port, on any address, loopback included (a proxy app
+// on 127.0.0.1:7890). nil: nobody listens there.
+type PortOwner interface {
+	ListenerOn(port uint16) *Process
+}

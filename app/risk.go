@@ -472,6 +472,8 @@ func (st *state) notifyRisk(r apitypes.RiskReport) {
 		cur = append(cur, f.ID)
 		switch {
 		case known[f.ID]:
+		case f.Kind == "hijack": // the strongest: told first
+			probes = append([]apitypes.RiskFinding{f}, probes...)
 		case probing(f) || f.Kind == "arp": // someone outside, or posing as the gateway
 			probes = append(probes, f)
 		default:
@@ -584,7 +586,7 @@ func (st *state) riskGroup(c *ui.Context, tk *theme.Tokens, title, desc, checked
 
 // dotLevel is a finding's dot: red for someone probing from outside.
 func dotLevel(f apitypes.RiskFinding) string {
-	if probing(f) {
+	if probing(f) || f.Kind == "hijack" {
 		return "probe"
 	}
 	return f.Level

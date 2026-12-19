@@ -159,6 +159,12 @@ func TestSnapshots(t *testing.T) {
 		st.r.netenv, st.r.risk = sampleHomeEnv(), sampleNetRisk()
 		h.tt.SetSize(1120, 3400)
 		shot(mode + "-privacy-network")
+		env := sampleHomeEnv()
+		env.Proxy, env.Hosts = "203.0.113.9:3128", 2
+		st.r.netenv, st.r.risk = env, sampleHijack()
+		h.tt.SetSize(1120, 1400)
+		shot(mode + "-privacy-hijack")
+		h.tt.SetSize(1120, 3400)
 		st.r.netenv, st.r.risk = sampleNetEnv(), sampleRisk()
 		st.privOpen = map[string]bool{"net:devices": true, "grp:lan": true, "grp:telemetry": true}
 		shot(mode + "-privacy-network-public")

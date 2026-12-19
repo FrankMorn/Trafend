@@ -109,7 +109,8 @@ type Engine struct {
 	icpt     platform.Interceptor
 	caps     platform.Capabilities
 	portal   netenv.Detector
-	net      netState // the network watch (网络环境)
+	net      netState     // the network watch (网络环境)
+	traffic  trafficState // system proxy and hosts file (流量劫持)
 	checker  status.SelfChecker
 	features features.Gate
 

@@ -69,3 +69,48 @@ func TestNetEnv(t *testing.T) {
 		t.Fatalf("saved: %d profiles", len(b.Profiles))
 	}
 }
+
+// TestTraffic: a proxy out on the internet and a hosts entry sending a
+// payment site elsewhere are told; together they raise the traffic
+// hijack alarm, which goes once the user calls one of them theirs.
+func TestTraffic(t *testing.T) {
+	e, _, c := start(t)
+	ctx := context.Background()
+	e.traffic.mu.Lock()
+	e.traffic.readProxy = func() []netenv.Proxy { return []netenv.Proxy{{Server: "203.0.113.9:3128"}} }
+	e.traffic.hostsPath = "hosts"
+	e.traffic.readFile = func(string) ([]byte, error) { return []byte("10.9.9.9 www.alipay.com\n"), nil }
+	e.traffic.mu.Unlock()
+	e.net.book = netenv.NewBook()
+	s := netenv.Snapshot{Interface: "WLAN", Local: netip.MustParsePrefix("10.0.0.5/24"),
+		Gateway: netip.MustParseAddr("10.0.0.1"), GatewayMAC: "a0:00:00:00:00:01"}
+	e.net.read = func() (netenv.Snapshot, error) { return s, nil }
+	e.readNetwork(ctx)
+
+	var env apitypes.NetEnv
+	if err := c.Call(ctx, apitypes.MNetEnv, nil, &env); err != nil || env.Proxy != "203.0.113.9:3128" || env.Hosts != 1 {
+		t.Fatalf("netenv.get: proxy %q hosts %d %v", env.Proxy, env.Hosts, err)
+	}
+	report := func() map[string]apitypes.RiskFinding {
+		e.runRisk(ctx)
+		var r apitypes.RiskReport
+		if err := c.Call(ctx, apitypes.MRiskGet, nil, &r); err != nil {
+			t.Fatal(err)
+		}
+		m := map[string]apitypes.RiskFinding{}
+		for _, f := range r.Findings {
+			m[f.Kind] = f
+		}
+		return m
+	}
+	m := report()
+	if m["proxy"].Level != "notice" || m["hosts"].Level != "notice" || m["hijack"].ID == "" {
+		t.Fatalf("findings %+v", m)
+	}
+	if err := c.Call(ctx, apitypes.MRiskAck, map[string]any{"id": m["proxy"].ID, "ok": true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if m := report(); m["hijack"].ID != "" {
+		t.Fatalf("the proxy is the user's: no alarm, got %+v", m["hijack"])
+	}
+}

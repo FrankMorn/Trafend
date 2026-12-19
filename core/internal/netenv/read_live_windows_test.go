@@ -1,6 +1,9 @@
 package netenv
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
 // TestReadLive reads this computer's network (read only; needs no admin).
 func TestReadLive(t *testing.T) {
@@ -18,5 +21,21 @@ func TestReadLive(t *testing.T) {
 	}
 	if s.GatewayMAC == "" {
 		t.Log("the gateway has no neighbour entry yet")
+	}
+}
+
+// TestTrafficLive reads this computer's system proxy and hosts file.
+func TestTrafficLive(t *testing.T) {
+	for _, p := range ReadProxy() {
+		t.Logf("proxy %+v targets %+v", p, p.Targets())
+	}
+	b, err := os.ReadFile(HostsPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	es := ParseHosts(b)
+	t.Logf("hosts %s: %d entries", HostsPath(), len(es))
+	for _, f := range HostsFindings(es) {
+		t.Logf("  %s %s", f.Level, f.Title)
 	}
 }

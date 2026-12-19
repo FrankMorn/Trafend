@@ -785,6 +785,10 @@ type NetEnv struct {
 	Devices   []LANDevice `json:"devices,omitempty"` // the router first, then by address
 	Tightened bool        `json:"tightened"`         // public network: connections coming in are blocked
 	Learning  bool        `json:"learning"`          // the network's usual devices are still being learnt
+	// Proxy is the system proxy in use ("127.0.0.1:7890 · Clash Verge"),
+	// "" none; Hosts how many names the hosts file sets.
+	Proxy string `json:"proxy,omitempty"`
+	Hosts int    `json:"hosts,omitempty"`
 }
 
 // NetProfile is one network, remembered by its router's hardware address

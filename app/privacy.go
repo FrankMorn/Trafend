@@ -93,6 +93,16 @@ func (st *state) privacyEvent(ev string, data json.RawMessage) {
 	st.r.privacy = r
 }
 
+// hijack is the open traffic hijack alarm, nil when there is none.
+func (st *state) hijack() *apitypes.RiskFinding {
+	for i, f := range st.r.risk.Findings {
+		if f.Kind == "hijack" && !f.Acked {
+			return &st.r.risk.Findings[i]
+		}
+	}
+	return nil
+}
+
 // privacyAlerts is how many findings deserve a look (alert or warn).
 func (st *state) privacyAlerts() int {
 	n := st.probes() + st.exposureAlerts()
@@ -171,6 +181,9 @@ func (st *state) privacyVerdict(c *ui.Context, tk *theme.Tokens, r apitypes.Priv
 		title, desc = "无待处理项", fmt.Sprintf("%d 项均已确认，有新情况会再提醒。", acked)
 	}
 	switch {
+	case st.hijack() != nil: // from the network watch, checked or not
+		icon, color = lucide.ShieldAlert(), tk.Error
+		title, desc = "当前网络存在流量劫持风险", st.hijack().Advice
 	case r.At.IsZero() && r.Running:
 		icon, color, title, desc = lucide.Loader(), tk.TextTertiary, "正在检查…", "约需十几秒。"
 	case r.At.IsZero():

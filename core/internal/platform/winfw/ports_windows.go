@@ -58,3 +58,31 @@ func (w *WFP) OpenPorts() []platform.Listening {
 	add(udpSockets(), "udp")
 	return out
 }
+
+// ListenerOn is the process waiting for TCP connections on port, on any
+// address (loopback included), or nil.
+func (w *WFP) ListenerOn(p uint16) *platform.Process {
+	le := binary.LittleEndian
+	for _, v6 := range []bool{false, true} {
+		af, row, portAt, pidAt := uintptr(afInet), 24, 8, 20
+		if v6 {
+			af, row, portAt, pidAt = afInet6, 56, 20, 52
+		}
+		b, err := table(procGetExtendedTcp, af, tcpTableOwnerPIDListener)
+		if err != nil || len(b) < 4 {
+			continue
+		}
+		n := int(le.Uint32(b))
+		for i := 0; i < n && 4+(i+1)*row <= len(b); i++ {
+			r := b[4+i*row:]
+			if port(le.Uint32(r[portAt:])) == p {
+				pid := le.Uint32(r[pidAt:])
+				if proc := w.procs.get(pid); proc != nil {
+					return proc
+				}
+				return &platform.Process{PID: int(pid)} // someone listens, unnamed
+			}
+		}
+	}
+	return nil
+}

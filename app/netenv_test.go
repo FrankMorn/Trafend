@@ -53,6 +53,21 @@ func sampleNetRisk() apitypes.RiskReport {
 	return r
 }
 
+// sampleHijack: the gateway impersonated and a proxy out on the
+// internet at once.
+func sampleHijack() apitypes.RiskReport {
+	r := sampleNetRisk()
+	proxy := apitypes.RiskFinding{ID: "proxy:203.0.113.9:3128", Kind: "proxy", Level: "notice", Domain: "203.0.113.9",
+		Title: "系统代理指向外部服务器", Detail: "多数应用的联网经 203.0.113.9:3128 转发，它能看到你访问了哪些网站",
+		Evidence: []string{"系统代理：203.0.113.9:3128"},
+		Advice:   "如果不是你或公司设置的，请在「设置 → 网络和 Internet → 代理」中关闭，并检查最近安装的软件。"}
+	hijack := apitypes.RiskFinding{ID: "hijack:1", Kind: "hijack", Level: "notice", Title: "当前网络存在流量劫持风险",
+		Detail: "同时发现 2 项异常", Evidence: []string{"网关的硬件地址发生变化", "系统代理指向外部服务器"},
+		Advice: "暂停登录、支付等敏感操作，断开这个网络，改用手机热点后重新体检。各项异常的详情见下方。"}
+	r.Findings = append([]apitypes.RiskFinding{hijack, proxy}, r.Findings...)
+	return r
+}
+
 // TestNetenvViews: the overview names the network and its type; the
 // security check shows the network, the devices (folded beyond eight) and
 // the network's findings apart from the apps' behaviour.

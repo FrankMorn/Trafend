@@ -14,6 +14,7 @@ import (
 
 	"trafend.local/core/internal/apps"
 	"trafend.local/core/internal/config"
+	"trafend.local/core/internal/netenv"
 	"trafend.local/core/internal/netlog"
 	"trafend.local/core/internal/platform"
 	"trafend.local/core/internal/risk"
@@ -311,6 +312,8 @@ func (e *Engine) runRisk(ctx context.Context) {
 	out := risk.Analyze(in)
 	out.Findings = withPersist(out.Findings, e.persistFindings(now, in))
 	out.Findings = append(out.Findings, e.netFindings(in.Alerts)...)
+	out.Findings = append(out.Findings, e.trafficFindings(ctx, in.Alerts)...)
+	https := e.httpsSignals()
 	e.extraFindings(ctx, in, &out)
 	for _, f := range out.Flags {
 		var err error
@@ -334,6 +337,10 @@ func (e *Engine) runRisk(ctx context.Context) {
 	e.riskLoad()
 	if r.since == nil {
 		r.since = map[string]time.Time{}
+	}
+	sigs := append(netenv.Signals(out.Findings, func(id string) bool { return r.acks[id] }), https...)
+	if f, ok := netenv.Correlate(sigs); ok {
+		out.Findings = append(out.Findings, f)
 	}
 	live := map[string]bool{}
 	for i, f := range out.Findings {
