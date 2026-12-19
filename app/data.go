@@ -20,6 +20,8 @@ import (
 type remote struct {
 	c         *client.Client
 	connected bool
+	toldLang  string         // the language this core was told, by told
+	told      *client.Client // the connection toldLang was told on
 	connErr   string
 	embedded  bool // the core runs inside this process (development mode)
 
@@ -196,7 +198,9 @@ func (st *state) attach(c *client.Client) {
 }
 
 func (st *state) refreshAll() {
-	st.tellCoreLang()
+	if st.tellCoreLang() {
+		return // again once the core speaks the new language
+	}
 	call(st, apitypes.MStatus, nil, func(s apitypes.Status) { st.r.status = s; st.trayChanged(); st.syncLearn(s) })
 	st.loadSettings()
 	st.loadPrompts()

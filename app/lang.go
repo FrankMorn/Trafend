@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"sync/atomic"
+	"time"
 
 	"github.com/egoist/mygo"
 	"trafend.local/core/pkg/apitypes"
@@ -69,15 +71,30 @@ func (st *state) applyLang(tag string) {
 // tellCoreLang tells the core the language its texts are to be in.
 // An embedded core shares package l10n with the UI and sets the language it
 // kept as it starts: the UI's own choice is in shownLang, set again here.
-func (st *state) tellCoreLang() {
+// It reports whether the core is being told a new language: refreshAll then
+// waits for it, or the texts it asks for at once would come in the old one.
+func (st *state) tellCoreLang() bool {
 	lang := shownLang.Load()
 	if lang == nil {
-		return
+		return false
 	}
 	l10n.SetLang(*lang)
-	if st.r.connected {
-		call(st, apitypes.MLang, map[string]string{"lang": *lang}, func(any) {})
+	if !st.r.connected || (st.r.told == st.r.c && st.r.toldLang == *lang) {
+		return false
 	}
+	c, tag := st.r.c, *lang
+	st.r.told, st.r.toldLang = c, tag // once: a core too old to know ui.lang fails every time
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		c.Call(ctx, apitypes.MLang, map[string]string{"lang": tag}, nil)
+		cancel()
+		st.postUI(func() {
+			if st.r.c == c {
+				st.refreshAll()
+			}
+		})
+	}()
+	return true
 }
 
 // shownLang is the language the UI shows, once setupLang chose it.
