@@ -56,9 +56,19 @@ func (e *Engine) riskScale() float64 {
 
 // inboundSeen counts a connection coming in for the scan and password
 // guessing watch.
-func (e *Engine) inboundSeen(remote, local netip.AddrPort, proto string, blocked bool) {
+func (e *Engine) inboundSeen(remote, local netip.AddrPort, proto, app string, blocked bool) {
 	if w := e.risk.inbound; w != nil && e.riskOn() {
-		w.Observe(remote, local, proto, blocked)
+		w.Observe(remote, local, proto, app, blocked)
+	}
+}
+
+// discoverySent notes an app sending UDP to everyone nearby (multicast or
+// broadcast): the devices' answers that follow are not a scan.
+func (e *Engine) discoverySent(f platform.Flow, app string) {
+	a := f.Remote.Addr().Unmap()
+	if w := e.risk.inbound; w != nil && !f.Inbound && f.Protocol == "udp" &&
+		(a.IsMulticast() || a.Is4() && a.As4()[3] == 255) {
+		w.Discovery(app)
 	}
 }
 

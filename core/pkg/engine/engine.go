@@ -1116,7 +1116,7 @@ func (h handler) NewFlow(f platform.Flow) platform.Decision { return h.e.newFlow
 func (h handler) Prejudge(p *platform.Process) bool         { return h.e.prejudge(p) }
 func (h handler) BlockInbound(p *platform.Process) bool     { return h.e.blockInbound(p) }
 func (h handler) InboundDropped(remote, local netip.AddrPort, proto string) {
-	h.e.inboundSeen(remote, local, proto, true)
+	h.e.inboundSeen(remote, local, proto, "", true)
 }
 
 // blockInbound: are connections coming in to this program stopped? As
@@ -1242,8 +1242,9 @@ func (e *Engine) newFlow(f platform.Flow) platform.Decision {
 	if f.Inbound && !f.Self && (res.Verdict == apitypes.Allow || !e.reportsDrops()) {
 		// scans and password guessing: what a firewall stopped the
 		// platform reports itself (InboundDropped)
-		e.inboundSeen(f.Remote, f.Local, f.Protocol, res.Verdict == apitypes.Block)
+		e.inboundSeen(f.Remote, f.Local, f.Protocol, app.ID, res.Verdict == apitypes.Block)
 	}
+	e.discoverySent(f, app.ID)
 	if f.Self || res.Reason.Decider == apitypes.DeciderInternal && s.IP.IsLoopback() {
 		// not worth a log line
 		if res.Verdict == apitypes.Block {

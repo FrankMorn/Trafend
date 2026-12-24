@@ -29,6 +29,9 @@ const (
 	ScanPorts  = 12 // different ports
 	BruteTries = 20 // attempts on one login port
 	inWindow   = 10 * time.Minute
+	// Devices answer a discovery broadcast (UPnP, Bonjour…) this long
+	// after it, each from a port of its own, to the port it came from.
+	discoveryWindow = 2 * time.Minute
 )
 
 type inKey struct {
@@ -54,6 +57,7 @@ type InboundWatch struct {
 	start   time.Time
 	cur     map[inKey]*inCount
 	attacks map[string]*seenAttack // by kind:remote[:port]
+	asked   map[string]time.Time   // app → when it last sent a discovery broadcast
 	now     func() time.Time
 	scale   func() float64
 	// OnAttack is told about a new attack, or one that grew, at once.
@@ -66,7 +70,7 @@ func NewInboundWatch(scale func() float64) *InboundWatch {
 	if scale == nil {
 		scale = func() float64 { return 1 }
 	}
-	return &InboundWatch{cur: map[inKey]*inCount{}, attacks: map[string]*seenAttack{}, now: time.Now, scale: scale}
+	return &InboundWatch{cur: map[inKey]*inCount{}, attacks: map[string]*seenAttack{}, asked: map[string]time.Time{}, now: time.Now, scale: scale}
 }
 
 // noise is what devices on a network send to everyone: discovery, name
@@ -96,8 +100,26 @@ func reply(remotePort int) bool {
 	return remotePort <= 1023
 }
 
-// Observe notes a connection that came in from remote to local.
-func (w *InboundWatch) Observe(from, to netip.AddrPort, proto string, blocked bool) {
+// Discovery notes app sending UDP to a multicast or broadcast address:
+// looking for devices nearby (UPnP, Bonjour, WS-Discovery). VPNs such as
+// Tailscale look for the router's UPnP every few seconds, each time from
+// a new port, and every UPnP device (a NAS, a TV) answers each time.
+func (w *InboundWatch) Discovery(app string) {
+	if app == "" {
+		return
+	}
+	w.mu.Lock()
+	if len(w.asked) < 1000 {
+		w.asked[app] = w.now()
+	} else if _, ok := w.asked[app]; ok {
+		w.asked[app] = w.now()
+	}
+	w.mu.Unlock()
+}
+
+// Observe notes a connection that came in from remote to local; app is
+// the program it came to ("" when none or not known).
+func (w *InboundWatch) Observe(from, to netip.AddrPort, proto, app string, blocked bool) {
 	remote, dst, local := from.Addr().Unmap(), to.Addr().Unmap(), int(to.Port())
 	if !remote.IsValid() || remote.IsLoopback() || remote.IsMulticast() || remote.IsUnspecified() || local == 0 ||
 		dst.IsMulticast() || dst.Is4() && dst.As4()[3] == 255 || noise(proto, local) || reply(int(from.Port())) {
@@ -105,6 +127,12 @@ func (w *InboundWatch) Observe(from, to netip.AddrPort, proto string, blocked bo
 	}
 	w.mu.Lock()
 	now := w.now()
+	if at, ok := w.asked[app]; ok && proto == "udp" && lan(remote) && now.Sub(at) <= discoveryWindow {
+		// a device nearby answering what this program asked everyone: a
+		// scanner's packets to ports no program uses reach none
+		w.mu.Unlock()
+		return
+	}
 	if now.Sub(w.start) >= inWindow {
 		w.start, w.cur = now, map[inKey]*inCount{}
 	}

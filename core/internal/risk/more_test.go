@@ -155,22 +155,22 @@ func TestInboundWatch(t *testing.T) {
 	at := func(p int) netip.AddrPort { return netip.AddrPortFrom(me, uint16(p)) }
 	lan := netip.MustParseAddrPort("192.168.1.50:51000")
 	for p := 1; p <= 20; p++ {
-		w.Observe(lan, at(1000+p), "tcp", true)
+		w.Observe(lan, at(1000+p), "tcp", "", true)
 	}
 	for range 3 { // discovery noise is not counted
-		w.Observe(lan, at(5353), "udp", true)
-		w.Observe(lan, netip.MustParseAddrPort("239.255.255.250:1900"), "udp", true)
+		w.Observe(lan, at(5353), "udp", "", true)
+		w.Observe(lan, netip.MustParseAddrPort("239.255.255.250:1900"), "udp", "", true)
 	}
 	for p := range 30 { // a server answering late to closed ports is no scan
-		w.Observe(netip.MustParseAddrPort("9.9.9.9:853"), at(9000+p), "tcp", true)
+		w.Observe(netip.MustParseAddrPort("9.9.9.9:853"), at(9000+p), "tcp", "", true)
 	}
 	for p := range 50 { // the router answering port mapping and UPnP late
-		w.Observe(netip.MustParseAddrPort("192.168.1.1:5351"), at(49300+p), "udp", true)
-		w.Observe(netip.MustParseAddrPort("192.168.1.1:1900"), at(53300+p), "udp", true)
+		w.Observe(netip.MustParseAddrPort("192.168.1.1:5351"), at(49300+p), "udp", "", true)
+		w.Observe(netip.MustParseAddrPort("192.168.1.1:1900"), at(53300+p), "udp", "", true)
 	}
 	wan := netip.MustParseAddrPort("203.0.113.66:40000")
 	for range 25 {
-		w.Observe(wan, at(3389), "tcp", false)
+		w.Observe(wan, at(3389), "tcp", "", false)
 		clock = clock.Add(time.Second)
 	}
 	as := w.Attacks()
@@ -188,7 +188,7 @@ func TestInboundWatch(t *testing.T) {
 	}
 	// it doubles before it is told again
 	for range 30 {
-		w.Observe(wan, at(3389), "tcp", false)
+		w.Observe(wan, at(3389), "tcp", "", false)
 	}
 	if len(told) != 3 {
 		t.Fatalf("told %d", len(told))
@@ -206,4 +206,35 @@ func findPrefix(o Output, p string) (apitypes.RiskFinding, bool) {
 		}
 	}
 	return apitypes.RiskFinding{}, false
+}
+
+// A VPN asking for the router's UPnP every few seconds from a new port:
+// the NAS and the TV answer each time, from ports of their own.
+func TestDiscoveryAnswersAreNoScan(t *testing.T) {
+	clock := now
+	w := NewInboundWatch(nil)
+	w.now = func() time.Time { return clock }
+	me := netip.MustParseAddr("192.168.0.20")
+	nas := netip.MustParseAddr("192.168.0.212")
+	for i := range 30 {
+		w.Discovery("tailscale")
+		port := netip.AddrPortFrom(me, uint16(50000+i))
+		w.Observe(netip.AddrPortFrom(nas, uint16(40000+i)), port, "udp", "tailscale", false)
+		clock = clock.Add(20 * time.Second)
+	}
+	if as := w.Attacks(); len(as) != 0 {
+		t.Fatalf("answers taken for a scan: %+v", as)
+	}
+	// long after the last broadcast, or to ports no program uses: counted
+	clock = clock.Add(discoveryWindow + time.Second)
+	for p := range 15 {
+		w.Observe(netip.AddrPortFrom(nas, 40000), netip.AddrPortFrom(me, uint16(1000+p)), "udp", "tailscale", false)
+	}
+	w.Discovery("tailscale")
+	for p := range 15 {
+		w.Observe(netip.AddrPortFrom(nas, 40000), netip.AddrPortFrom(me, uint16(2000+p)), "udp", "", false)
+	}
+	if as := w.Attacks(); len(as) != 1 || as[0].NPorts != 30 {
+		t.Fatalf("scan after the window: %+v", as)
+	}
 }
