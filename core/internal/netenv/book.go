@@ -6,10 +6,12 @@ import (
 	"net/netip"
 	goruntime "runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"trafend.local/core/pkg/apitypes"
+	"trafend.local/core/pkg/l10n"
 )
 
 // What the user calls a network.
@@ -30,6 +32,14 @@ const (
 	// The gateway's address must read the same this many times in a row
 	// before a change counts: one odd read is not an attack.
 	confirmReads = 2
+
+	// Many devices turning up at once on a network already learnt is the
+	// network changing (an office filling in the morning, a wider
+	// subnet), not someone breaking in: it is learnt afresh, quietly.
+	burstDevices = 10
+	burstWindow  = time.Hour
+	// More new devices than this on a network share one finding.
+	batchDevices = 3
 
 	maxProfiles  = 64
 	maxDevices   = 512
@@ -64,7 +74,8 @@ type Profile struct {
 	Type       string               `json:"type,omitempty"` // the user's choice; "" follows Category
 	First      time.Time            `json:"first"`
 	Last       time.Time            `json:"last"`
-	Seen       int64                `json:"seen"` // seconds this computer has watched it
+	Seen       int64                `json:"seen"`             // seconds this computer has watched it
+	Relearn    time.Time            `json:"relearn,omitzero"` // learning started again here (many devices at once)
 	Devices    map[string]*Device   `json:"devices,omitempty"`
 	ARP        []ARPChange          `json:"arp,omitempty"`
 }
@@ -148,8 +159,16 @@ var UnknownType = func() string {
 }()
 
 func (p *Profile) learned(now time.Time) bool {
-	return time.Duration(p.Seen)*time.Second >= learnSeen && now.Sub(p.First) >= learnDays
+	since := p.First
+	if p.Relearn.After(since) {
+		since = p.Relearn
+	}
+	return time.Duration(p.Seen)*time.Second >= learnSeen && now.Sub(since) >= learnDays
 }
+
+// muted: new devices are not told on this network. Strangers are normal
+// on a public network, and an office's devices come and go all day.
+func (p *Profile) muted() bool { return p.EffectiveType() != Home }
 
 // SetType records what the user calls a network ("" follows Windows).
 func (b *Book) SetType(key, typ string) error {
@@ -205,6 +224,11 @@ func (b *Book) Observe(s Snapshot, now time.Time) (save, alert bool) {
 	}
 	p.Last = now
 	name := first(s.SSID, s.Name, s.Interface)
+	if s.SSID == "" && s.Name == "" && s.Gateway.IsValid() {
+		// macOS hides the Wi-Fi name from the system extension: the router's
+		// address tells home from office
+		name = l10n.Tf("%s（%s）", name, s.Gateway)
+	}
 	if p.Name != name || p.Category != s.Category || p.Gateway != s.Gateway.String() {
 		p.Name, p.Category, p.Gateway = name, s.Category, s.Gateway.String()
 		save = true
@@ -305,7 +329,7 @@ func (p *Profile) devices(s Snapshot, now time.Time) (save, alert bool) {
 			d = &Device{First: now, Last: now, New: learned}
 			p.Devices[n.MAC] = d
 			save = true
-			if learned && p.EffectiveType() != Public {
+			if learned && !p.muted() {
 				alert = true
 			}
 		}
@@ -322,7 +346,62 @@ func (p *Profile) devices(s Snapshot, now time.Time) (save, alert bool) {
 			save = true
 		}
 	}
+	if learned && p.burst(now) {
+		p.Relearn = now
+		for _, d := range p.Devices {
+			d.New = false
+		}
+		return true, false
+	}
 	return save, alert
+}
+
+// Known takes the answer to a device finding (its ID): the devices it
+// speaks of are usual from now on. ok: the finding was one of this book's.
+func (b *Book) Known(id string) bool {
+	rest, ok := strings.CutPrefix(id, "landevice:")
+	if !ok {
+		return false
+	}
+	for key, p := range b.Profiles {
+		which, ok := strings.CutPrefix(rest, key+":")
+		if !ok {
+			continue
+		}
+		var upTo time.Time
+		if ts, ok := strings.CutPrefix(which, "batch:"); ok {
+			n, err := strconv.ParseInt(ts, 10, 64)
+			if err != nil {
+				return false
+			}
+			upTo = time.Unix(n, 0)
+		}
+		found := false
+		for mac, d := range p.Devices {
+			switch {
+			case !d.New:
+				continue
+			case which == "random" && !RandomMAC(mac),
+				which != "random" && upTo.IsZero() && which != mac,
+				!upTo.IsZero() && d.First.Truncate(time.Second).After(upTo):
+				continue
+			}
+			d.New, found = false, true
+		}
+		return found
+	}
+	return false
+}
+
+// burst: many devices new in the last hour.
+func (p *Profile) burst(now time.Time) bool {
+	n := 0
+	for _, d := range p.Devices {
+		if d.New && now.Sub(d.First) <= burstWindow {
+			n++
+		}
+	}
+	return n >= burstDevices
 }
 
 // prune keeps the networks used most recently.

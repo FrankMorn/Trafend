@@ -3,6 +3,7 @@ package netenv
 import (
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -42,7 +43,7 @@ func (b *Book) Findings(now time.Time, encrypted bool, alerts string) []apitypes
 				add(f)
 			}
 		}
-		if p.EffectiveType() != Public { // strangers are normal on a public network
+		if !p.muted() {
 			for _, f := range deviceFindings(p, now) {
 				add(f)
 			}
@@ -110,21 +111,30 @@ func (b *Book) dnsFinding(p *Profile, encrypted bool) (apitypes.RiskFinding, boo
 // deviceFindings are devices that joined a network after its usual set
 // was learnt, in the last day. Devices with made-up (random) addresses
 // share one finding per network: a phone makes up a new one now and
-// then, and one answer covers them all.
+// then, and one answer covers them all. More than batchDevices new ones
+// share one finding too, so a busy day does not fill the page; its ID
+// carries the latest one's time, so a device after the answer is told.
 func deviceFindings(p *Profile, now time.Time) []apitypes.RiskFinding {
+	var fresh []string
+	for mac, d := range p.Devices {
+		if d.New && now.Sub(d.First) <= keep && mac != p.GatewayMAC {
+			fresh = append(fresh, mac)
+		}
+	}
+	slices.SortFunc(fresh, func(a, b string) int {
+		if c := p.Devices[a].First.Compare(p.Devices[b].First); c != 0 {
+			return c
+		}
+		return strings.Compare(a, b)
+	})
+	if len(fresh) > batchDevices {
+		return []apitypes.RiskFinding{batchFinding(p, fresh)}
+	}
 	var out []apitypes.RiskFinding
 	var random []string
-	macs := make([]string, 0, len(p.Devices))
-	for mac := range p.Devices {
-		macs = append(macs, mac)
-	}
-	slices.SortFunc(macs, func(a, b string) int { return p.Devices[a].First.Compare(p.Devices[b].First) })
 	advice := l10n.T("如不认识这台设备，可在路由器管理页面查看已连接的设备，必要时修改 Wi‑Fi 密码。")
-	for _, mac := range macs {
+	for _, mac := range fresh {
 		d := p.Devices[mac]
-		if !d.New || now.Sub(d.First) > keep || mac == p.GatewayMAC {
-			continue
-		}
 		if RandomMAC(mac) {
 			random = append(random, mac)
 			continue
@@ -152,6 +162,27 @@ func deviceFindings(p *Profile, now time.Time) []apitypes.RiskFinding {
 			Advice:   l10n.T("随机硬件地址通常来自开启了隐私功能的手机或电脑，同一设备可能隔段时间换一个，此类设备只提醒一次。如不认识这台设备，可在路由器管理页面查看已连接的设备，必要时修改 Wi‑Fi 密码。")})
 	}
 	return out
+}
+
+// batchFinding is several new devices on a network as one finding,
+// oldest first.
+func batchFinding(p *Profile, macs []string) apitypes.RiskFinding {
+	last := p.Devices[macs[len(macs)-1]]
+	ev := []string{l10n.Tf("网络：%s", p.Name)}
+	for _, mac := range macs {
+		d := p.Devices[mac]
+		line := d.IP + " · " + mac
+		if RandomMAC(mac) {
+			line = l10n.Tf("%s（随机地址）", line)
+		}
+		ev = append(ev, line+" · "+d.First.Local().Format("15:04"))
+	}
+	return apitypes.RiskFinding{ID: "landevice:" + p.Key + ":batch:" + strconv.FormatInt(last.First.Unix(), 10),
+		Kind: "landevice", Level: "info", Domain: last.IP,
+		Title:    l10n.Tn(len(macs), "局域网新增 %d 台设备", len(macs)),
+		Detail:   l10n.Tf("%s · 最近一台出现于 %s", p.Name, last.First.Local().Format("15:04")),
+		Evidence: ev,
+		Advice:   l10n.T("一天内此网络出现了多台新设备，展开可查看清单。都认识的话点「都认识」；如有不认识的，可在路由器管理页面查看已连接的设备，必要时修改 Wi‑Fi 密码。")}
 }
 
 // Env is the current network and its devices for the app. tight: inbound

@@ -342,3 +342,95 @@ func TestMain(m *testing.M) {
 	UnknownType = Public
 	os.Exit(m.Run())
 }
+
+// devs makes n new neighbours on the home network, from 192.168.1.100.
+func devs(n int) []Neighbor {
+	var out []Neighbor
+	for i := range n {
+		out = append(out, Neighbor{IP: netip.AddrFrom4([4]byte{192, 168, 1, byte(100 + i)}),
+			MAC: "c8:22:00:00:00:" + string("0123456789abcdef"[i/16]) + string("0123456789abcdef"[i%16]), Reachable: true})
+	}
+	return out
+}
+
+func TestManyNewDevicesShareOneFinding(t *testing.T) {
+	b := NewBook()
+	now := time.Now()
+	b.Observe(home(), now)
+	learn(b, now)
+	ns := devs(5)
+	// four over the afternoon, then the fifth after the answer
+	for i := range 4 {
+		now = now.Add(20 * time.Minute)
+		b.Observe(with(home(), ns[:i+1]...), now)
+	}
+	fs := b.Findings(now, true, "normal")
+	if len(fs) != 1 || !strings.Contains(fs[0].ID, ":batch:") || fs[0].Title != "局域网新增 4 台设备" ||
+		len(fs[0].Evidence) != 5 {
+		t.Fatalf("batch: %+v", fs)
+	}
+	if !b.Known(fs[0].ID) {
+		t.Fatal("the answer to the batch should be taken")
+	}
+	if fs := b.Findings(now, true, "normal"); len(fs) != 0 {
+		t.Fatalf("after the answer: %v", kinds(fs))
+	}
+	now = now.Add(20 * time.Minute)
+	b.Observe(with(home(), ns...), now)
+	fs = b.Findings(now, true, "normal")
+	if len(fs) != 1 || fs[0].Domain != "192.168.1.104" || strings.Contains(fs[0].ID, ":batch:") {
+		t.Fatalf("one more: %+v", fs)
+	}
+	if !b.Known(fs[0].ID) || b.Known(fs[0].ID) || b.Known("landevice:nope:"+evilMAC) {
+		t.Fatal("known: a single device once, an unknown network never")
+	}
+}
+
+func TestBurstRelearns(t *testing.T) {
+	b := NewBook()
+	now := time.Now()
+	b.Observe(home(), now)
+	learn(b, now)
+	ns := devs(burstDevices)
+	for i := range ns {
+		now = now.Add(netPollGap)
+		if _, alert := b.Observe(with(home(), ns[:i+1]...), now); alert != (i+1 < burstDevices) {
+			t.Fatalf("device %d: alert=%v", i+1, alert)
+		}
+	}
+	if fs := b.Findings(now, true, "normal"); len(fs) != 0 {
+		t.Fatalf("a burst is the network changing: %v", kinds(fs))
+	}
+	if !b.Env(now, false).Learning {
+		t.Fatal("learning again after a burst")
+	}
+	now = now.Add(learnDays + time.Minute)
+	b.Observe(with(with(home(), ns...), Neighbor{IP: ip("192.168.1.50"), MAC: evilMAC}), now)
+	if fs := b.Findings(now, true, "normal"); len(fs) != 1 || fs[0].Domain != "192.168.1.50" {
+		t.Fatalf("after learning again: %v", kinds(fs))
+	}
+}
+
+func TestWorkNetworkMutesDevices(t *testing.T) {
+	b := NewBook()
+	now := time.Now()
+	b.Observe(home(), now)
+	learn(b, now)
+	b.SetType(b.Current().Key, Work)
+	if _, alert := b.Observe(with(home(), Neighbor{IP: ip("192.168.1.50"), MAC: evilMAC}), now.Add(netPollGap)); alert {
+		t.Fatal("an office's devices come and go")
+	}
+	if fs := b.Findings(now, true, "normal"); len(fs) != 0 {
+		t.Fatalf("work: %v", kinds(fs))
+	}
+}
+
+func TestNameWithoutSSID(t *testing.T) {
+	b := NewBook()
+	s := home()
+	s.SSID, s.Interface = "", "Wi-Fi" // macOS hides it from the extension
+	b.Observe(s, time.Now())
+	if n := b.Current().Name; n != "Wi-Fi（192.168.1.1）" {
+		t.Fatalf("name %q", n)
+	}
+}

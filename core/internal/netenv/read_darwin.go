@@ -16,8 +16,8 @@ import (
 // macOS ships: the route (netstat), the adapter's address, the neighbour
 // table (arp), the DNS servers (scutil --dns), whether it is Wi-Fi and
 // its name (ipconfig getsummary). macOS has no network category: it is
-// left "" (the network counts as 公共 until the user says otherwise). A
-// part that cannot be read is left empty.
+// left "" (the network counts as 家庭 until the user says otherwise:
+// UnknownType). A part that cannot be read is left empty.
 func Read() (Snapshot, error) {
 	out, err := run("/usr/sbin/netstat", "-rnf", "inet")
 	if err != nil {

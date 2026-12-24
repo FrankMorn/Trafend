@@ -235,6 +235,9 @@ func (e *Engine) ackRisk(id string, ok bool) apitypes.RiskReport {
 	r.mu.Unlock()
 	e.apps.SetKV("riskAck", string(b))
 	e.bus.Publish(apitypes.TRisk, "ack", rep)
+	if ok {
+		e.netKnown(id)
+	}
 	return rep
 }
 

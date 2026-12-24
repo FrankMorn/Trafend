@@ -68,6 +68,9 @@ func netAck(f apitypes.RiskFinding) string {
 	case "dnschange":
 		return l10n.T("是我修改的")
 	case "landevice":
+		if strings.Contains(f.ID, ":batch:") {
+			return l10n.T("都认识")
+		}
 		return l10n.T("认识此设备")
 	case "proxy":
 		return l10n.T("这是我设置的")
@@ -119,8 +122,9 @@ func (st *state) netTypeMenu(c *ui.Context, tk *theme.Tokens, where string, n *a
 	if n.TypeSet {
 		auto := overlay.MenuItem{Key: "auto", Label: l10n.T("跟随 Windows"), Extra: winCategory(n.Category)}
 		if goruntime.GOOS != "windows" {
-			// macOS has no category of its own: back to the default
-			auto = overlay.MenuItem{Key: "auto", Label: l10n.T("恢复默认"), Extra: netTypeLabel(apitypes.NetPublic)}
+			// macOS has no category of its own: back to the default (家庭,
+			// netenv.UnknownType)
+			auto = overlay.MenuItem{Key: "auto", Label: l10n.T("恢复默认"), Extra: netTypeLabel(apitypes.NetHome)}
 		}
 		items = append(items, overlay.MenuItem{Divider: true}, auto)
 	}
@@ -358,6 +362,8 @@ func (st *state) lanSection(c *ui.Context, tk *theme.Tokens, title string, env a
 			switch {
 			case n.Type == apitypes.NetPublic:
 				note = l10n.Tf("公共网络中出现陌生设备属正常，不提醒。%s", note)
+			case n.Type == apitypes.NetWork:
+				note = l10n.Tf("公司网络中设备进出频繁，不提醒新设备。%s", note)
 			case env.Learning:
 				note = l10n.Tf("正在熟悉此网络中的设备，之后出现的新设备会提醒。%s", note)
 			}

@@ -152,6 +152,26 @@ func (e *Engine) setNetType(id, typ string) (apitypes.NetEnv, error) {
 	return env, nil
 }
 
+// netKnown takes the answer to a device finding: its devices are usual
+// from now on, so one that turns up later is told on its own, and a
+// merged finding does not come back as single ones when some age out.
+func (e *Engine) netKnown(id string) {
+	n := &e.net
+	n.mu.Lock()
+	if n.book == nil || !n.book.Known(id) {
+		n.mu.Unlock()
+		return
+	}
+	env := e.withTraffic(n.book.Env(time.Now(), e.netTight()))
+	n.env = env
+	data := n.book.Save()
+	n.saved = time.Now()
+	n.mu.Unlock()
+	e.apps.SetKV("netenv", string(data))
+	e.bus.Publish(apitypes.TNetEnv, "update", env)
+	e.kickRisk()
+}
+
 // netFindings are the network watch's findings for the behaviour
 // analysis's report.
 func (e *Engine) netFindings(alerts string) []apitypes.RiskFinding {

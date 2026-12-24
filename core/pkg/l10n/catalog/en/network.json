@@ -23,6 +23,7 @@
   "%s · 之前被拦截：%s": "%s · Blocked earlier: %s",
   "%s · 应用已拒绝": "%s · App not allowed",
   "%s · 待决定": "%s · Pending",
+  "%s · 最近一台出现于 %s": "%s · Latest seen at %s",
   "%s · 现在为 %s": "%s · Now %s",
   "%s · 网关 %s 由 %s 变为 %s": "%s · Gateway %s changed from %s to %s",
   "%s · 被拦截：%s": "%s · Blocked: %s",
@@ -46,6 +47,7 @@
   "%s指向外部服务器": "%s points to an outside server",
   "%s指向的程序没有运行": "%s points to a program that isn't running",
   "%s由「%s」处理": "%s is handled by “%s”",
+  "%s（随机地址）": "%s (random address)",
   "%s，无法联网。在设备管理器中更新或重新安装它的驱动，或重启电脑。": "%s, so you can't get online. Update or reinstall its driver in Device Manager, or restart the computer.",
   "%s：%s": "%s: %s",
   "DNS 服务商": "DNS provider",
@@ -78,6 +80,7 @@
     "You turned off internet access for “%s”; its connections were blocked in the last %d minutes."
   ],
   "「%s」被 Trafend 挡住了": "Trafend is blocking “%s”",
+  "一天内此网络出现了多台新设备，展开可查看清单。都认识的话点「都认识」；如有不认识的，可在路由器管理页面查看已连接的设备，必要时修改 Wi‑Fi 密码。": "Several new devices joined this network within a day; expand to see the list. If you know them all, click “I know them all”. If not, check the connected devices on your router's admin page and change the Wi‑Fi password if needed.",
   "上不了网。看看 Wi‑Fi 或网线有没有连好。": "Can't get online. Check that Wi‑Fi or the network cable is connected.",
   "上网流量都经它转发：连不上或变慢时，先断开它再试": "All internet traffic goes through it: if you can't connect or things are slow, disconnect it and try again",
   "不在允许联网的时间": "Outside allowed online hours",
@@ -123,6 +126,10 @@
   "始终允许": "Always allow",
   "始终放行此网站": "Always allow this site",
   "它的连接在等你决定，暂时停着": "Its connections are on hold until you decide",
+  "局域网新增 %d 台设备": [
+    "%d new device on the local network",
+    "%d new devices on the local network"
+  ],
   "局域网新设备：%s %s": "New device on the local network: %s %s",
   "局域网新设备：%s 随机地址": "New device on the local network: %s, random address",
   "已连接%s，但没有拿到网关地址。断开重连这个网络，或重启路由器。": "Connected to %s, but no gateway address was received. Disconnect and reconnect to this network, or restart the router.",
