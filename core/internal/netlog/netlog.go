@@ -586,6 +586,48 @@ func (l *Log) Clear() error {
 	return err
 }
 
+// Redact runs hide over the command lines already in the log (its rules
+// learnt something new) and writes back those it changes. Then the file is
+// rebuilt: SQLite leaves what a row held in the page it was in. It returns
+// how many different command lines changed.
+func (l *Log) Redact(ctx context.Context, hide func(string) string) (int, error) {
+	rows, err := l.db.QueryContext(ctx, `SELECT DISTINCT cmdline FROM connections WHERE cmdline != ''`)
+	if err != nil {
+		return 0, err
+	}
+	change := map[string]string{}
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if h := hide(s); h != s {
+			change[s] = h
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || len(change) == 0 {
+		return 0, err
+	}
+	n := 0
+	for from, to := range change {
+		if _, err := l.db.ExecContext(ctx, `UPDATE connections SET cmdline = ? WHERE cmdline = ?`, to, from); err != nil {
+			return n, err
+		}
+		n++
+	}
+	// VACUUM copies the whole history: once through a file, not memory
+	// (one connection, store.Open, so the setting holds for it)
+	defer l.db.Exec(`PRAGMA temp_store = MEMORY`)
+	for _, q := range []string{`PRAGMA temp_store = FILE`, `VACUUM`, `PRAGMA wal_checkpoint(TRUNCATE)`} {
+		if _, err := l.db.ExecContext(ctx, q); err != nil {
+			return n, err
+		}
+	}
+	return n, nil
+}
+
 // Usage reports the disk use of the history.
 func (l *Log) Usage() (apitypes.HistoryUsage, error) {
 	var u apitypes.HistoryUsage

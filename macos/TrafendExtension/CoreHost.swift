@@ -42,6 +42,8 @@ final class CoreHost {
         let data = CoreHost.home.appendingPathComponent("Data", isDirectory: true)
         try? FileManager.default.createDirectory(at: data, withIntermediateDirectories: true,
                                                  attributes: [.posixPermissions: 0o755])
+        // The app needs the socket next to Data; Data itself is root's only
+        // (engine.PrivateDir).
         try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: CoreHost.home.path)
         TrafendSetCallbacks(trafendVerdict, trafendVerify)
         TrafendSetDescribe(trafendDescribe)

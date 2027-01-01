@@ -1,6 +1,11 @@
 package netlog
 
 import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,5 +105,44 @@ func TestOpenLeftOver(t *testing.T) {
 	}
 	if m, _ := l.Flow(true, false); len(m.Apps) != 0 {
 		t.Fatalf("left-over connection still live: %+v", m.Apps)
+	}
+}
+
+// TestRedactOld: secrets already in the log are hidden, and gone from the
+// files, not only from the rows.
+func TestRedactOld(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "history.db")
+	db, err := store.Open(path, Migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	l, err := New(db, nil, func(string) (apitypes.App, bool) { return apitypes.App{}, false }, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 300 {
+		cmd := "curl https://a.example/plain"
+		if i%2 == 0 {
+			cmd = "curl https://a.example/?token=hunter2hunter2"
+		}
+		l.Add(apitypes.Connection{Kind: "flow", AppID: "curl", AppName: "curl", Verdict: apitypes.Allow, Cmdline: cmd})
+	}
+	if err := l.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	hide := func(s string) string { return strings.ReplaceAll(s, "hunter2hunter2", "…") }
+	if n, err := l.Redact(context.Background(), hide); n != 1 || err != nil {
+		t.Fatalf("changed %d, %v", n, err)
+	}
+	var left, plain int
+	db.QueryRow(`SELECT SUM(cmdline LIKE '%hunter2%'), SUM(cmdline LIKE '%plain') FROM connections`).Scan(&left, &plain)
+	if left != 0 || plain != 150 {
+		t.Errorf("left %d, plain %d", left, plain)
+	}
+	for _, f := range []string{path, path + "-wal"} {
+		if b, _ := os.ReadFile(f); bytes.Contains(b, []byte("hunter2")) {
+			t.Errorf("%s still holds the secret", filepath.Base(f))
+		}
 	}
 }

@@ -234,8 +234,12 @@ func TrafendStart(dataDir, socketPath *C.char) C.int {
 		return 0
 	}
 	dir := C.GoString(dataDir)
+	private := engine.PrivateDir(dir)
 	logger := openLog(dir)
 	slog.SetDefault(logger)
+	if private != nil {
+		slog.Warn("could not close the data folder to others", "err", private)
+	}
 	e, err := engine.New(engine.Options{DataDir: dir, Interceptor: icpt, Logger: logger,
 		LearnFirstRun: 15 * time.Minute, SelfCheckByClients: true})
 	if err != nil {

@@ -154,16 +154,79 @@ var secretArg = regexp.MustCompile(`(?i)^(-{0,2}[a-z0-9_.-]*(token|secret|passw(
 // sk-…, ghp_…, xoxb-…, long hex or base64.
 var secretValue = regexp.MustCompile(`(?i)^(sk-|ghp_|gho_|github_pat_|xox[abp]-|AKIA)|^[A-Za-z0-9+_=-]{40,}$`)
 
+// secretName is a name whose value is a secret, in a URL's query, a
+// header or JSON.
+const secretName = `[a-z0-9_.-]*(?:token|secret|passw(?:or)?d|pwd|api[_-]?key|access[_-]?key|auth|credential|private[_-]?key|signature|cookie|session)[a-z0-9_.-]*`
+
+var (
+	// scheme://user:password@host
+	urlUser = regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://)[^/\s?#]*@`)
+	// ?token=…&sig=…; "key", "sig" and "code" alone are secrets too in a URL
+	urlQuery = regexp.MustCompile(`(?i)([?&#](?:` + secretName + `|key|sig|code)=)[^&#\s"']+`)
+	// {"password":"…"}
+	jsonValue = regexp.MustCompile(`(?i)(["']` + secretName + `["']\s*:\s*)(?:"[^"]*"?|'[^']*'?|[^\s,}"']+)`)
+	// Authorization: …, X-Api-Key:…
+	header = regexp.MustCompile(`(?i)^["']?` + secretName + `:`)
+	// Bearer …, Basic …
+	scheme = regexp.MustCompile(`(?i)^["']?(bearer|basic)$`)
+	// -uname:password, as curl takes it
+	userArg = regexp.MustCompile(`^(-u|--user=|--proxy-user=)([^:\s]+):.+$`)
+	// programs whose -p is a password written right after it
+	dashP = map[string]bool{"mysql": true, "mysqldump": true, "mysqladmin": true, "mariadb": true, "mariadb-dump": true, "sshpass": true}
+)
+
 // Redact shortens a command line for the log and hides values that look
-// like secrets: --token=…, --password …, key-like strings.
+// like secrets: --token=…, --password …, key-like strings, a password or
+// token in a URL, a header or JSON. Redacting twice changes nothing.
 func Redact(cmdline string) string {
+	cmdline = urlUser.ReplaceAllString(cmdline, "${1}…@")
+	cmdline = urlQuery.ReplaceAllString(cmdline, "${1}…")
+	cmdline = jsonValue.ReplaceAllString(cmdline, "${1}…")
 	args := strings.Fields(cmdline)
+	prog := ""
+	if len(args) > 0 {
+		prog = strings.TrimSuffix(strings.ToLower(path.Base(strings.ReplaceAll(strings.Trim(args[0], `"`), `\`, "/"))), ".exe")
+	}
 	for i := 0; i < len(args); i++ {
 		a := args[i]
+		next := i+1 < len(args)
+		switch {
+		case header.MatchString(a) && !strings.Contains(a, "://"):
+			// the value runs to the next option or the address
+			args[i] = header.FindString(a)
+			j := i + 1
+			for j < len(args) && !strings.HasPrefix(args[j], "-") && !strings.Contains(args[j], "://") {
+				j++
+			}
+			args = append(append(args[:i+1:i+1], "…"), args[j:]...)
+			i++
+			continue
+		case scheme.MatchString(a) && next:
+			args[i+1] = "…"
+			i++
+			continue
+		case (a == "-u" || a == "-U" || a == "--user" || a == "--proxy-user") && next && !strings.Contains(args[i+1], "://"):
+			if name, _, ok := strings.Cut(args[i+1], ":"); ok {
+				args[i+1] = name + ":…"
+				i++
+				continue
+			}
+		case userArg.MatchString(a):
+			args[i] = userArg.ReplaceAllString(a, "${1}${2}:…")
+			continue
+		case dashP[prog] && i > 0 && strings.HasPrefix(a, "-p"):
+			if len(a) > 2 {
+				args[i] = "-p…"
+			} else if prog == "sshpass" && next {
+				args[i+1] = "…"
+				i++
+			}
+			continue
+		}
 		if m := secretArg.FindStringSubmatch(a); m != nil {
 			if m[4] != "" {
 				args[i] = m[1] + "=…"
-			} else if strings.HasPrefix(a, "-") && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+			} else if strings.HasPrefix(a, "-") && next && !strings.HasPrefix(args[i+1], "-") {
 				args[i+1] = "…"
 				i++
 			}

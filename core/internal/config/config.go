@@ -373,6 +373,12 @@ func (c *Config) saveLocked() error {
 
 // WriteFileAtomic writes a temp file next to path and renames it over path.
 func WriteFileAtomic(path string, data []byte) error {
+	return WriteFileAtomicWith(path, data, nil)
+}
+
+// WriteFileAtomicWith is WriteFileAtomic with a last step on the finished
+// file (its access rights) before it appears under its name.
+func WriteFileAtomicWith(path string, data []byte, prepare func(tmp string) error) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -393,6 +399,12 @@ func WriteFileAtomic(path string, data []byte) error {
 	if err := tmp.Close(); err != nil {
 		os.Remove(tmp.Name())
 		return err
+	}
+	if prepare != nil {
+		if err := prepare(tmp.Name()); err != nil {
+			os.Remove(tmp.Name())
+			return err
+		}
 	}
 	return os.Rename(tmp.Name(), path)
 }

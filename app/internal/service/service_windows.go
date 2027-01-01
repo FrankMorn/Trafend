@@ -185,7 +185,7 @@ func (coreService) Execute(_ []string, req <-chan svc.ChangeRequest, status chan
 		return true, 1
 	}
 	e, err := engine.New(engine.Options{DataDir: dir, Interceptor: icpt, Logger: log, DNSAddr: dnsAddr,
-		LearnFirstRun: learnFirstRun, Self: sameProgram(exe),
+		LearnFirstRun: learnFirstRun, Self: sameProgram(exe), ShareEndpoint: shareEndpoint,
 		// the watchdog switched interception off: exit, Windows restarts us
 		OnFailOpen: func() { clearDNSRule(); log.Error("watchdog: exiting for a restart"); os.Exit(3) }})
 	if err == nil {

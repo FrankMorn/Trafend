@@ -50,15 +50,18 @@ const Version = "0.1.1"
 
 // Options configure an engine.
 type Options struct {
-	DataDir     string               // settings.json, trafend.db, history.db, lists/
-	DNSAddr     string               // local DNS server (development mode); "" for none
-	Interceptor platform.Interceptor // nil: none
-	Sources     []lists.Source       // nil: lists.DefaultSources()
-	NoDownload  bool                 // never download lists (tests, offline)
-	NoNetwork   bool                 // no network watcher, portal check or upstream probes (tests)
-	Upstreams   []dns.Upstream       // override the configured resolvers (tests)
-	NoUpstream  bool                 // no resolvers at all: every lookup fails at once (offline tests)
-	Logger      *slog.Logger
+	DataDir string // settings.json, trafend.db, history.db, lists/
+	// ShareEndpoint lets the app read api.json where the rest of DataDir
+	// is closed to it (the Windows service); nil: as the folder has it.
+	ShareEndpoint func(path string) error
+	DNSAddr       string               // local DNS server (development mode); "" for none
+	Interceptor   platform.Interceptor // nil: none
+	Sources       []lists.Source       // nil: lists.DefaultSources()
+	NoDownload    bool                 // never download lists (tests, offline)
+	NoNetwork     bool                 // no network watcher, portal check or upstream probes (tests)
+	Upstreams     []dns.Upstream       // override the configured resolvers (tests)
+	NoUpstream    bool                 // no resolvers at all: every lookup fails at once (offline tests)
+	Logger        *slog.Logger
 	// LearnFirstRun: on the very first start, new apps are allowed on
 	// their own for this long instead of being asked about (the burst of
 	// apps already installed). 0: never.
@@ -390,6 +393,7 @@ func (e *Engine) startNetlog(context.Context) error {
 		})
 	}
 	e.tasks.Go("netlog", e.netlog.Run)
+	e.tasks.Go("netlog.redact", e.redactHistory)
 	e.tasks.Go("apps.tidy", func(ctx context.Context) error {
 		for wait := time.Minute; ; wait = 24 * time.Hour {
 			select {
@@ -1470,6 +1474,24 @@ func init() {
 		}
 		return nil
 	}
+}
+
+// redactRules goes up when known.Redact learns to hide more: the history
+// then goes through it once more.
+const redactRules = "2"
+
+func (e *Engine) redactHistory(ctx context.Context) error {
+	if e.apps.KV("redactRules") == redactRules {
+		return nil
+	}
+	n, err := e.netlog.Redact(ctx, known.Redact)
+	if err != nil {
+		e.log.Warn("history: hide secrets in command lines", "err", err)
+		return nil // again at the next start
+	}
+	e.apps.SetKV("redactRules", redactRules)
+	e.log.Info("history: hid secrets in command lines", "changed", n)
+	return nil
 }
 
 // tidyApps removes app profiles that no longer stand for anything

@@ -4,11 +4,30 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// dataDirACL lets the service (SYSTEM) and administrators change the data
-// folder and everyone else only read it, nothing inherited from
-// ProgramData, where any user may create files: a program without
-// admin rights must not plant a list, a catalog or a settings file there.
-const dataDirACL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FRFX;;;BU)"
+// dataDirACL leaves the data folder to the service (SYSTEM) and
+// administrators. Everyone else may open the folder but not the files in
+// it: the history says where every program went. Nothing is inherited from
+// ProgramData, where any user may create files: a program without admin
+// rights must not plant a list, a catalog or a settings file there.
+const dataDirACL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;FRFX;;;BU)"
+
+// endpointACL is api.json's: the app, which runs as the user, reads it to
+// find the service.
+const endpointACL = "D:PAI(A;;FA;;;SY)(A;;FA;;;BA)(A;;FR;;;BU)"
+
+// shareEndpoint puts endpointACL on a file (engine.Options.ShareEndpoint).
+func shareEndpoint(path string) error {
+	sd, err := windows.SecurityDescriptorFromString(endpointACL)
+	if err != nil {
+		return err
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		return err
+	}
+	return windows.SetNamedSecurityInfo(path, windows.SE_FILE_OBJECT,
+		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, dacl, nil)
+}
 
 // secureDataDir puts dataDirACL on dir and everything in it, and makes
 // the administrators its owner: a folder someone created before Trafend

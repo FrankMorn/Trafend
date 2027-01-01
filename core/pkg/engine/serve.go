@@ -55,7 +55,7 @@ func (e *Engine) ServeDev(ctx context.Context, addr string) (client.Endpoint, fu
 	if e.opts.DataDir != "" {
 		data, _ := json.MarshalIndent(ep, "", "  ")
 		path := filepath.Join(e.opts.DataDir, client.EndpointFile)
-		if err := config.WriteFileAtomic(path, data); err != nil {
+		if err := config.WriteFileAtomicWith(path, data, e.opts.ShareEndpoint); err != nil {
 			srv.Close()
 			return ep, nil, err
 		}
