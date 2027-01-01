@@ -15,11 +15,11 @@
     {
       "category": "malware",
       "name": "Phishing.Database",
-      "url": "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt",
+      "url": "https://phish.co.za/latest/phishing-domains-ACTIVE.txt",
       "mirrors": [
-        "https://cdn.jsdelivr.net/gh/Phishing-Database/Phishing.Database@master/phishing-domains-ACTIVE.txt",
-        "https://fastly.jsdelivr.net/gh/Phishing-Database/Phishing.Database@master/phishing-domains-ACTIVE.txt",
-        "https://gcore.jsdelivr.net/gh/Phishing-Database/Phishing.Database@master/phishing-domains-ACTIVE.txt"
+        "https://cdn.jsdelivr.net/gh/Phishing-Database/Phishing.Database@master/phishing-domains-ACTIVE/phishing-domains-ACTIVE1.txt",
+        "https://fastly.jsdelivr.net/gh/Phishing-Database/Phishing.Database@master/phishing-domains-ACTIVE/phishing-domains-ACTIVE1.txt",
+        "https://gcore.jsdelivr.net/gh/Phishing-Database/Phishing.Database@master/phishing-domains-ACTIVE/phishing-domains-ACTIVE1.txt"
       ],
       "license": "MIT",
       "guard": true,

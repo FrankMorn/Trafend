@@ -57,3 +57,8 @@ jobs:
           cache-dependency-path: core/go.sum
       - run: go vet ./...
       - run: go test -race -count=1 ./...
+      - name: the block lists are still at their addresses
+        if: always()
+        env:
+          TRAFEND_NET: "1"
+        run: go test -count=1 -v -run MirrorsLive ./internal/lists

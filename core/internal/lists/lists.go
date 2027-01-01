@@ -206,7 +206,7 @@ type Lists struct {
 // New makes empty lists that keep downloads in dir.
 func New(dir string, sources []Source, client *http.Client, log *slog.Logger) *Lists {
 	if client == nil {
-		client = &http.Client{Timeout: 60 * time.Second}
+		client = &http.Client{} // fetch limits each download
 	}
 	if log == nil {
 		log = slog.Default()
@@ -345,14 +345,66 @@ func (l *Lists) Info() []apitypes.ListInfo {
 
 // LoadCached compiles the lists already on disk (fast start).
 func (l *Lists) LoadCached() error {
-	return l.compile(false, context.Background())
+	l.adopt()
+	return l.compile(nil)
+}
+
+// adopt gives a source that moved to a new address the copy from its old
+// one, so its sites stay blocked until the new download is in. Only where
+// there is no doubt: one source of the category without a file, one file
+// of the category without a source.
+func (l *Lists) adopt() {
+	names := map[string]bool{}
+	missing, spare := map[string][]string{}, map[string][]string{}
+	for _, src := range l.sources {
+		name := fileName(src)
+		names[name] = true
+		if _, err := os.Stat(filepath.Join(l.dir, name)); errors.Is(err, os.ErrNotExist) {
+			missing[src.Category] = append(missing[src.Category], name)
+		}
+	}
+	entries, _ := os.ReadDir(l.dir)
+	for _, e := range entries {
+		if name := e.Name(); listFile.MatchString(name) && strings.HasSuffix(name, ".txt") && !names[name] {
+			cat, _, _ := strings.Cut(name, "-")
+			spare[cat] = append(spare[cat], name)
+		}
+	}
+	for cat, m := range missing {
+		if s := spare[cat]; len(m) == 1 && len(s) == 1 {
+			if os.Rename(filepath.Join(l.dir, s[0]), filepath.Join(l.dir, m[0])) == nil {
+				l.log.Info("list moved: using the copy from its old address until the new one is in", "file", m[0])
+			}
+		}
+	}
 }
 
 // Update downloads every list and recompiles. A list that fails to
-// download keeps its previous copy.
+// download keeps its previous copy. They download side by side, and the
+// very first time each is in use as soon as it is in: a large one on a
+// slow connection holds up no other.
 func (l *Lists) Update(ctx context.Context) error {
 	defer l.updated.Store(true)
-	err := l.compile(true, ctx)
+	first := !l.Ready()
+	failed := make(map[string]error, len(l.sources))
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for _, src := range l.sources {
+		l.mu.Lock()
+		prev := l.info[src.Name].Domains
+		l.mu.Unlock()
+		wg.Go(func() {
+			err := l.fetch(ctx, src, filepath.Join(l.dir, fileName(src)), prev)
+			mu.Lock()
+			defer mu.Unlock()
+			failed[src.Name] = err
+			if first && err == nil {
+				l.compile(nil)
+			}
+		})
+	}
+	wg.Wait()
+	err := l.compile(failed)
 	l.prune()
 	return err
 }
@@ -392,18 +444,27 @@ const StaleAfter = 7 * 24 * time.Hour
 
 // Problem describes, in plain words, what is wrong with the lists that
 // the user should know ("" when nothing): a list that has not been
-// updated for a week, or a download that was refused for shrinking.
+// updated for a week, one that never arrived while others did, or a
+// download that was refused for shrinking.
 // Before the first update since start nothing counts as stale: the
 // computer may just have been off.
 func (l *Lists) Problem(now time.Time) string {
 	var oldest time.Time
+	missing := ""
 	for _, i := range l.Info() {
 		if errors.Is(errorOf(i.Error), errShrank) {
 			return l10n.Tf("「%s」本次下载的内容大幅减少，可能已损坏，继续使用上一版", i.Source)
 		}
+		if i.Domains == 0 && i.Error != "" && missing == "" {
+			missing = i.Source
+		}
 		if i.Domains > 0 && !i.Updated.IsZero() && (oldest.IsZero() || i.Updated.Before(oldest)) {
 			oldest = i.Updated
 		}
+	}
+	if l.updated.Load() && missing != "" && !oldest.IsZero() {
+		// others came through: not the network, this list's address
+		return l10n.Tf("「%s」下载失败，它包含的网站暂时不会被拦截", missing)
 	}
 	if l.updated.Load() && !oldest.IsZero() && now.Sub(oldest) > StaleAfter {
 		days := int(now.Sub(oldest).Hours() / 24)
@@ -422,25 +483,22 @@ func errorOf(s string) error {
 	return nil
 }
 
-func (l *Lists) compile(download bool, ctx context.Context) error {
+// compile reads the lists on disk and puts them in use. failed is how
+// each download just went, nil when none was tried.
+func (l *Lists) compile(failed map[string]error) error {
 	next := newSet(700_000)
 	var errs []error
 	loaded := 0
 	for _, src := range l.sources {
 		path := filepath.Join(l.dir, fileName(src))
 		info := apitypes.ListInfo{Category: src.Category, Source: src.Name}
-		if download {
-			l.mu.Lock()
-			prev := l.info[src.Name].Domains
-			l.mu.Unlock()
-			if err := l.fetch(ctx, src, path, prev); err != nil {
-				info.Error = err.Error()
-				errs = append(errs, fmt.Errorf("%s: %w", src.Name, err))
-			}
+		if err := failed[src.Name]; err != nil {
+			info.Error = err.Error()
+			errs = append(errs, fmt.Errorf("%s: %w", src.Name, err))
 		}
 		f, err := os.Open(path)
 		if err != nil {
-			if info.Error == "" && download {
+			if info.Error == "" && failed != nil {
 				info.Error = err.Error()
 			}
 			l.setInfo(src.Name, info)
@@ -502,7 +560,7 @@ func fileName(s Source) string {
 func (l *Lists) fetch(ctx context.Context, src Source, path string, prev int) error {
 	var errs []error
 	for _, u := range append([]string{src.URL}, src.Mirrors...) {
-		cctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+		cctx, cancel := context.WithTimeout(ctx, fetchMax)
 		err := l.fetchURL(cctx, u, path, prev)
 		cancel()
 		if err == nil || errors.Is(err, errShrank) {
@@ -519,7 +577,31 @@ func (l *Lists) fetch(ctx context.Context, src Source, path string, prev int) er
 	return errs[0]
 }
 
+// A download may take long on a slow connection (the largest list is
+// 11 MB) as long as it moves: one that stalls gives way to a mirror.
+const fetchMax = 10 * time.Minute
+
+var fetchStall = 30 * time.Second
+
+// stallReader cancels the request when nothing arrives for fetchStall.
+type stallReader struct {
+	r io.Reader
+	t *time.Timer
+}
+
+func (s stallReader) Read(p []byte) (int, error) {
+	n, err := s.r.Read(p)
+	if n > 0 {
+		s.t.Reset(fetchStall)
+	}
+	return n, err
+}
+
 func (l *Lists) fetchURL(ctx context.Context, url, path string, prev int) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stall := time.AfterFunc(fetchStall, cancel)
+	defer stall.Stop()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
@@ -555,7 +637,7 @@ func (l *Lists) fetchURL(ctx context.Context, url, path string, prev int) error 
 	}
 	defer os.Remove(tmp.Name())
 	// Check it parses into something before replacing the old copy.
-	n, err := Parse(io.TeeReader(io.LimitReader(resp.Body, 64<<20), tmp), func(string) {})
+	n, err := Parse(io.TeeReader(io.LimitReader(stallReader{resp.Body, stall}, 64<<20), tmp), func(string) {})
 	tmp.Close()
 	if err != nil {
 		return err

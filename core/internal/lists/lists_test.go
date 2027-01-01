@@ -79,17 +79,24 @@ func TestParents(t *testing.T) {
 	}
 }
 
-// TestMirrorsLive downloads every built-in list: TRAFEND_NET=1 go test -run MirrorsLive ./internal/lists
+// TestMirrorsLive downloads every built-in list from every address and
+// fails for one that is gone (HTTP 4xx): TRAFEND_NET=1 go test -run MirrorsLive ./internal/lists
 func TestMirrorsLive(t *testing.T) {
 	if os.Getenv("TRAFEND_NET") == "" {
 		t.Skip("set TRAFEND_NET=1")
 	}
 	l := New(t.TempDir(), DefaultSources(), nil, nil)
 	for _, src := range DefaultSources() {
-		for _, u := range append([]string{src.URL}, src.Mirrors...) {
-			err := l.fetchURL(context.Background(), u, filepath.Join(t.TempDir(), "x.txt"), 0)
-			t.Logf("%-24s %v  %s", src.Name, err == nil, u)
-		}
+		t.Run(src.Name, func(t *testing.T) {
+			t.Parallel()
+			for _, u := range append([]string{src.URL}, src.Mirrors...) {
+				err := l.fetchURL(context.Background(), u, filepath.Join(t.TempDir(), "x.txt"), 0)
+				t.Logf("%v  %s", err, u)
+				if err != nil && strings.HasPrefix(err.Error(), "HTTP 4") {
+					t.Errorf("gone: %s: %v", u, err)
+				}
+			}
+		})
 	}
 }
 
@@ -223,7 +230,7 @@ func TestMatchSources(t *testing.T) {
 		os.WriteFile(filepath.Join(dir, fileName(s)), []byte(files[i]), 0o644)
 	}
 	l := New(dir, srcs, nil, nil)
-	if err := l.compile(false, context.Background()); err != nil {
+	if err := l.compile(nil); err != nil {
 		t.Fatal(err)
 	}
 	all := func(string) bool { return true }
@@ -237,5 +244,95 @@ func TestMatchSources(t *testing.T) {
 	}
 	if cat, _, srcs, _ := l.MatchSources("bad.example", func(c string) bool { return c == apitypes.ListAds }); cat != apitypes.ListAds || len(srcs) != 1 || srcs[0] != "anti-AD" {
 		t.Errorf("ads only: %s %v", cat, srcs)
+	}
+}
+
+// TestMovedList: a list whose address changed keeps blocking from the old
+// copy; with none, the status says what is missing.
+func TestMovedList(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/ads" {
+			http.NotFound(w, r)
+			return
+		}
+		io.WriteString(w, "ads.example.com\n")
+	}))
+	defer srv.Close()
+	ads := Source{Category: "ads", Name: "ads", URL: srv.URL + "/ads"}
+	old := Source{Category: "malware", Name: "phish", URL: "https://old.example/p.txt"}
+	moved := Source{Category: "malware", Name: "phish", URL: srv.URL + "/gone"}
+	all := func(string) bool { return true }
+
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, fileName(old)), []byte("bad.example.net\n"), 0o644)
+	l := New(dir, []Source{ads, moved}, nil, nil)
+	l.LoadCached()
+	l.Update(context.Background())
+	if _, _, ok := l.Match("bad.example.net", all); !ok {
+		t.Error("the copy from the old address is not in use")
+	}
+	if p := l.Problem(time.Now()); p != "" {
+		t.Errorf("problem with a fresh copy: %s", p)
+	}
+
+	l = New(t.TempDir(), []Source{ads, moved}, nil, nil)
+	l.LoadCached()
+	l.Update(context.Background())
+	if p := l.Problem(time.Now()); !strings.Contains(p, "phish") {
+		t.Errorf("a list that never arrived is not reported: %q", p)
+	}
+	// nothing arrived at all: the network, not a list
+	l = New(t.TempDir(), []Source{moved}, nil, nil)
+	l.Update(context.Background())
+	if p := l.Problem(time.Now()); p != "" {
+		t.Errorf("offline: %q", p)
+	}
+}
+
+// TestStalledDownload: a server that stops sending gives way to a mirror,
+// a slow one that keeps sending does not; and the first time, a list in is
+// in use while another is still on its way.
+func TestStalledDownload(t *testing.T) {
+	defer func(d time.Duration) { fetchStall = d }(fetchStall)
+	fetchStall = 300 * time.Millisecond
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f := w.(http.Flusher)
+		switch r.URL.Path {
+		case "/stall":
+			io.WriteString(w, "half.example.com\n")
+			f.Flush()
+			<-r.Context().Done()
+		case "/slow": // longer than fetchStall in all
+			for i := range 8 {
+				fmt.Fprintf(w, "slow%d.example.com\n", i)
+				f.Flush()
+				time.Sleep(80 * time.Millisecond)
+			}
+			<-release
+		default:
+			io.WriteString(w, "quick.example.org\n")
+		}
+	}))
+	defer srv.Close()
+	all := func(string) bool { return true }
+	l := New(t.TempDir(), []Source{{Category: "ads", Name: "a", URL: srv.URL + "/stall", Mirrors: []string{srv.URL + "/ok"}},
+		{Category: "adult", Name: "b", URL: srv.URL + "/slow"}}, nil, nil)
+	fetched := make(chan error, 1)
+	go func() { fetched <- l.Update(context.Background()) }()
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, _, ok := l.Match("quick.example.org", all); ok {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("the mirror's list is not in use")
+		}
+	}
+	close(release)
+	if err := <-fetched; err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := l.Match("slow7.example.com", all); !ok {
+		t.Error("the slow list was cut short")
 	}
 }

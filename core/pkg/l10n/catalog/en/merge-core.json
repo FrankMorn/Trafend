@@ -24,6 +24,7 @@
   "Trafend 通过加密连接向其查询域名": "Trafend looks up domains with it over an encrypted connection",
   "Windows 筛选平台（WFP）不可用": "Windows Filtering Platform (WFP) is unavailable",
   "Wi‑Fi 提供方和运营商可看到你访问的网站，并可能篡改结果。仅在其他选项均不可用时使用": "Whoever runs the Wi‑Fi and your internet provider can see which sites you visit, and may tamper with the answers. Use only when none of the other options work",
+  "「%s」下载失败，它包含的网站暂时不会被拦截": "“%s” could not be downloaded, so the sites on it are not blocked for now",
   "「%s」本次下载的内容大幅减少，可能已损坏，继续使用上一版": "“%s” downloaded with much less content than before and may be broken; the previous version stays in use",
   "一#weekday": "Mon",
   "一个应用最多 %d 条定时规则": [
