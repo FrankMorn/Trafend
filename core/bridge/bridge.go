@@ -335,7 +335,20 @@ func TrafendNewFlow(flowJSON *C.char) C.int {
 	f := platform.Flow{ID: in.ID, Inbound: in.Inbound, Protocol: in.Protocol, RemoteHost: in.RemoteHost, Proc: in.Proc, Self: in.Self}
 	f.Local, _ = netip.ParseAddrPort(in.Local)
 	f.Remote, _ = netip.ParseAddrPort(in.Remote)
+	if systemLookup(f) {
+		return C.int(platform.Allow)
+	}
 	return C.int(icpt.h.NewFlow(f))
+}
+
+// systemLookup: is this the system resolver asking a DNS server on an
+// app's behalf? macOS names such a flow after the domain it asks about, not
+// the server. Judged like a connection, the question about a blocked domain
+// was dropped before the DNS proxy could answer 0.0.0.0: the app waited 30
+// seconds, and the system took the server for dead. The DNS proxy gets
+// every one of these and judges it (TrafendDNSQuery).
+func systemLookup(f platform.Flow) bool {
+	return !f.Inbound && f.RemoteHost != "" && f.Remote.Port() == 53
 }
 
 // TrafendFlowStats reports cumulative byte counts.
