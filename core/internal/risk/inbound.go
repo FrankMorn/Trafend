@@ -3,6 +3,7 @@ package risk
 import (
 	"net/netip"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -125,6 +126,9 @@ func (w *InboundWatch) Observe(from, to netip.AddrPort, proto, app string, block
 		dst.IsMulticast() || dst.Is4() && dst.As4()[3] == 255 || noise(proto, local) || reply(int(from.Port())) {
 		return
 	}
+	if appleLink(remote, app) {
+		return
+	}
 	w.mu.Lock()
 	now := w.now()
 	if at, ok := w.asked[app]; ok && proto == "udp" && lan(remote) && now.Sub(at) <= discoveryWindow {
@@ -232,6 +236,16 @@ func (w *InboundWatch) Attacks() []Attack {
 }
 
 // lan reports an address on a local network.
+// appleLink: a nearby Apple device talking to one of macOS's own services
+// over the Apple-only peer-to-peer Wi-Fi (AWDL: AirDrop, Universal
+// Control, Sidecar, Handoff). Universal Control opens a new port for each
+// channel, so a session looks like a scan; those services accept only the
+// user's own devices. Third-party apps on that link are still counted.
+func appleLink(remote netip.Addr, app string) bool {
+	z := remote.Zone()
+	return strings.HasPrefix(app, "platform:") && (strings.HasPrefix(z, "awdl") || strings.HasPrefix(z, "llw"))
+}
+
 func lan(a netip.Addr) bool { return a.IsPrivate() || a.IsLinkLocalUnicast() }
 
 func itoa(n int) string {

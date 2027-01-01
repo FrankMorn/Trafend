@@ -238,3 +238,28 @@ func TestDiscoveryAnswersAreNoScan(t *testing.T) {
 		t.Fatalf("scan after the window: %+v", as)
 	}
 }
+
+// Universal Control from the user's iPad over AWDL opens a port per
+// channel; the same from an app of someone else's, or over Wi-Fi, counts.
+func TestAppleLinkIsNoScan(t *testing.T) {
+	w := NewInboundWatch(nil)
+	w.now = func() time.Time { return now }
+	me := netip.MustParseAddr("fe80::1%awdl0")
+	ipad := netip.MustParseAddr("fe80::e8f3:fdff:fe07:cd26%awdl0")
+	for p := range 30 {
+		w.Observe(netip.AddrPortFrom(ipad, 50000), netip.AddrPortFrom(me, uint16(60000+p)), "tcp", "platform:com.apple.universalcontrol", false)
+	}
+	if as := w.Attacks(); len(as) != 0 {
+		t.Fatalf("Universal Control taken for a scan: %+v", as)
+	}
+	for p := range 15 {
+		w.Observe(netip.AddrPortFrom(ipad, 50000), netip.AddrPortFrom(me, uint16(1000+p)), "tcp", "sig:TEAM:com.example.app", false)
+	}
+	wifi := netip.MustParseAddr("fe80::e8f3:fdff:fe07:cd26%en0")
+	for p := range 15 {
+		w.Observe(netip.AddrPortFrom(wifi, 50000), netip.AddrPortFrom(me, uint16(2000+p)), "tcp", "platform:com.apple.rapportd", false)
+	}
+	if as := w.Attacks(); len(as) != 2 {
+		t.Fatalf("other apps or links: %+v", as)
+	}
+}
