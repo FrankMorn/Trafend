@@ -35,8 +35,8 @@ jobs:
         env:
           GOFLAGS: -mod=mod
         run: |
-          go vet .
-          go test -count=1 .
+          go vet . ./internal/...
+          go test -count=1 . ./internal/...
       - name: app dependency licences
         working-directory: app
         env:
