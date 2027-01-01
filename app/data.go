@@ -67,7 +67,8 @@ type remote struct {
 	logLoading bool
 	logSeq     int
 
-	dirty bool // new log records since the last refresh
+	dirty bool // the user changed something: reload the page at the next tick
+	news  bool // new log records since the last refresh: reload when pageEvery says
 }
 
 // call runs a method in the background and applies the result on the UI
@@ -145,7 +146,7 @@ func (st *state) attach(c *client.Client) {
 			}
 		}
 	})
-	sub(apitypes.TApps, func(string, json.RawMessage) { st.r.dirty = true })
+	sub(apitypes.TApps, func(string, json.RawMessage) { st.r.news = true })
 	if !st.r.embedded {
 		// The core may ask us to look up its self-check name (macOS: the
 		// system extension cannot check its own DNS proxy).
@@ -173,7 +174,7 @@ func (st *state) attach(c *client.Client) {
 	sub(apitypes.TDiagnose, func(_ string, data json.RawMessage) { st.diagnoseEvent(data) })
 	sub(apitypes.TPrivacy, func(ev string, data json.RawMessage) { st.privacyEvent(ev, data); st.trayChanged() })
 	sub(apitypes.TLog, func(_ string, data json.RawMessage) {
-		st.r.dirty = true
+		st.r.news = true
 		var cs []apitypes.Connection
 		if json.Unmarshal(data, &cs) == nil {
 			if st.prefs.Notify {
@@ -221,9 +222,25 @@ func (st *state) simulate(key string) {
 	call(st, apitypes.MSimulate, map[string]string{"key": key}, func(string) { st.r.dirty = true })
 }
 
+// pageEvery is how often news from the core (new connections, which come
+// all the time) may reload a page. What the user does reloads it at once.
+// Security check's own parts also arrive as events of their own, and its
+// queries read days of history. A window behind others is hardly read.
+func pageEvery(page string, focused bool) time.Duration {
+	switch {
+	case page == "privacy" && focused:
+		return 30 * time.Second
+	case page == "privacy":
+		return time.Minute
+	case !focused:
+		return 15 * time.Second
+	}
+	return 0 // every tick of the loop
+}
+
 // refreshPage reloads what the visible page shows.
 func (st *state) refreshPage() {
-	st.r.dirty = false
+	st.r.dirty, st.r.news, st.refreshed = false, false, time.Now()
 	switch st.route.page {
 	case "home":
 		st.loadSummary()

@@ -60,3 +60,21 @@ func TestMemory(t *testing.T) {
 		t.Errorf("in-memory version %d", v)
 	}
 }
+
+// Queries over a long history must not spill to temporary files: that
+// wrote over 100 GB a day to the disk. Every connection needs the setting,
+// one opened again later too.
+func TestTemporaryDataInMemory(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "x.db"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for range 2 {
+		var v int
+		if err := db.QueryRow("PRAGMA temp_store").Scan(&v); err != nil || v != 2 {
+			t.Fatalf("temp_store = %d (%v), want 2 (MEMORY)", v, err)
+		}
+		db.SetMaxIdleConns(0) // drops the connection: the next one is new
+	}
+}

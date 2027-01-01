@@ -21,7 +21,9 @@ func Open(path string, migrations []string) (*sql.DB, error) {
 		}
 		dsn = "file:" + filepath.ToSlash(path)
 	}
-	dsn += sep(dsn) + "_pragma=auto_vacuum(INCREMENTAL)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"
+	// temp_store: sorting and grouping a long history spills past the page
+	// cache; as files that was over 100 GB of disk writes a day
+	dsn += sep(dsn) + "_pragma=temp_store(MEMORY)&_pragma=auto_vacuum(INCREMENTAL)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err

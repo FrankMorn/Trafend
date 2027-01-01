@@ -169,20 +169,21 @@ type state struct {
 	revealed    string // last path shown in the file manager (tests)
 
 	// platform
-	post    func(func()) // run on the UI thread (win.Update); nil in tests
-	win     *mygo.Window
-	tray    *mygo.Tray
-	trayKey string // the menu last set (trayChanged)
-	ctx     *ui.Context
-	toastFn func(title, desc string)
-	undoFn  func(title string, undo func())
-	alertFn func(title, desc string, look func())
-	quit    func()
-	dataDir string
-	lastLQ  string    // the log query last asked for
-	lastLQT time.Time // when the log was last loaded
-	lqKey   string    // the log query without its search text
-	lqText  string    // the search text, to wait for typing to pause
+	post      func(func()) // run on the UI thread (win.Update); nil in tests
+	win       *mygo.Window
+	tray      *mygo.Tray
+	trayKey   string // the menu last set (trayChanged)
+	ctx       *ui.Context
+	toastFn   func(title, desc string)
+	undoFn    func(title string, undo func())
+	alertFn   func(title, desc string, look func())
+	quit      func()
+	dataDir   string
+	lastLQ    string    // the log query last asked for
+	lastLQT   time.Time // when the log was last loaded
+	refreshed time.Time // when the visible page was last reloaded
+	lqKey     string    // the log query without its search text
+	lqText    string    // the search text, to wait for typing to pause
 }
 
 func newState() *state {
@@ -426,10 +427,14 @@ func (st *state) loop(embed bool) {
 		reconnect := false
 		st.postUI(func() {
 			if st.r.connected {
-				if st.r.dirty && st.win != nil && st.win.IsVisible() {
-					st.refreshPage()
-				} else if st.route.page == "home" && st.fl.rng == 0 && st.win != nil && st.win.IsVisible() {
-					st.loadFlow() // the live picture moves on its own
+				if st.win != nil && st.win.IsVisible() && !st.win.IsMinimized() {
+					due := time.Since(st.refreshed) >= pageEvery(st.route.page, st.win.IsFocused())
+					if st.r.dirty || st.r.news && due {
+						st.refreshPage()
+					} else if st.route.page == "home" && st.fl.rng == 0 && due {
+						st.refreshed = time.Now()
+						st.loadFlow() // the live picture moves on its own
+					}
 				}
 				// the live log follows the search box after a short pause
 				st.debounceLog()

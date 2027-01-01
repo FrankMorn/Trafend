@@ -10,6 +10,11 @@ import (
 	"trafend.local/core/pkg/l10n"
 )
 
+// telemetryStale is how long a report is good for: it reads a week of
+// history, and the page asks again and again while it is open. Changing a
+// switch makes a new one at once.
+const telemetryStale = 10 * time.Minute
+
 // telemetryReport is which apps reached listed telemetry over the last 7
 // days and what is blocked. The log is read at most once a minute unless
 // fresh is asked for.
@@ -17,7 +22,7 @@ func (e *Engine) telemetryReport(fresh bool) (apitypes.TelemetryReport, error) {
 	now := time.Now()
 	x := &e.extras
 	x.mu.Lock()
-	if !fresh && now.Sub(x.telAt) < time.Minute {
+	if !fresh && now.Sub(x.telAt) < telemetryStale {
 		r := x.tel
 		x.mu.Unlock()
 		return e.telemetrySwitches(r), nil
